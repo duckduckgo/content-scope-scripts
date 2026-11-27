@@ -1,8 +1,3 @@
-/**
- * Picks each picker site's URL for the user's region and language: the `urlByRegion` entry for `init.region` first,
- * then `urlTemplate` filled with the two-letter language code, then `url`.
- */
-
 /** @typedef {import('../../../types/onboarding.ts').TopSitesPickerSite} TopSitesPickerSite */
 
 /**

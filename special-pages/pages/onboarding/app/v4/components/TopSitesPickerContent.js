@@ -17,9 +17,6 @@ import styles from './TopSitesPickerContent.module.css';
 const SECTIONS = ['email', 'popular'];
 
 /**
- * Lets the user pick suggested sites to add as favorites. Sites the user already has as favorites show as picked
- * and locked, and stay out of addFavorites.
- *
  * @param {object} props
  * @param {TopSitesPickerStep} props.step
  * @param {(params: AddFavoritesParams) => void} props.addFavorites
@@ -29,14 +26,10 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
     const { t } = useTypedTranslation();
     const idPrefix = useId();
     const [pickedIds, setPickedIds] = useState(/** @type {string[]} */ ([]));
-    // Set by Add or Skip. The step stays mounted through its exit fade, so every control is off from then on.
     const [done, setDone] = useState(false);
-    // Guards a second click landing before the `done` render
     const finished = useRef(false);
 
-    // A native override could send null for either field; fall back rather than break the page
     const sites = step.sites ?? [];
-    // Worked out on every render, not stored, so a late config update locks a site the user already toggled
     const existingIds = existingSiteIds(sites, step.existingFavorites ?? []);
     const picks = sites.filter((site) => pickedIds.includes(site.id) && !existingIds.includes(site.id));
 
@@ -69,7 +62,6 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
         popular: { heading: t('topSitesPicker_section_popular'), description: t('topSitesPicker_section_popular_description') },
     };
 
-    // Only popular sites carry a line of copy. A site without one, like Wikipedia for now, shows its name alone.
     /** @type {Record<string, string>} */
     const siteDescriptions = {
         youtube: t('topSitesPicker_site_youtube'),
@@ -96,8 +88,6 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                                 const existing = existingIds.includes(site.id);
                                 const on = existing || pickedIds.includes(site.id);
                                 const description = siteDescriptions[site.id];
-                                // The description sits inside the switch, so name it by the title alone
-                                // Built from the position, as native can send any string as a site id
                                 const titleId = `${idPrefix}-${section}-${index}-title`;
                                 const descriptionId = `${idPrefix}-${section}-${index}-description`;
                                 return (
@@ -113,7 +103,6 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                                         disabled={done || existing}
                                         onClick={() => toggle(site)}
                                     >
-                                        {/* Placeholder until the favicon decision lands */}
                                         <span class={styles.icon} aria-hidden="true">
                                             {site.title.charAt(0)}
                                             <span class={cn(styles.badge, styles.plus)}>
@@ -151,9 +140,6 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
         </Container>
     );
 }
-
-// Figma's badges: a disc in the badge colour, a glyph and a 2px white ring. The disc and plus glyph colours come
-// from CSS; the ring and check glyph are always white. The plus glyph is white too, except in dark, where it's 78%.
 
 function PlusBadge() {
     return (

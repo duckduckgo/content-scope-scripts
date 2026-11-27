@@ -115,9 +115,7 @@ export class OnboardingPage {
     }
 
     /**
-     * Sent when the user is about to reach the topSitesPicker step. Native checks the favorites threshold and,
-     * only when the user is under it, enrolls them in the experiment, then answers whether to show the step.
-     *
+     * Native enrolls the user in the experiment if they're under the favorites threshold, then answers.
      * @returns {Promise<import('../types/onboarding.ts').ShouldShowTopSitesPickerRequest['result']>}
      */
     shouldShowTopSitesPicker() {
@@ -169,7 +167,7 @@ export class OnboardingPage {
     }
 
     /**
-     * Sent once when the user clicks Add to Favorites on the topSitesPicker step. Native creates the favorites.
+     * Sent when the user clicks Add on the topSitesPicker step.
      * @param {import('../types/onboarding.ts').AddFavorites} params
      */
     addFavorites(params) {

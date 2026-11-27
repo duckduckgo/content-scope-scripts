@@ -1,9 +1,4 @@
 /**
- * Hostnames match after dropping one leading `www.`. A site URL with a path, such as `https://www.bbc.com/news`,
- * also needs the favorite's path to sit under it.
- */
-
-/**
  * @param {string} url
  * @returns {{ host: string, path: string } | null}
  */
@@ -19,7 +14,7 @@ function urlKey(url) {
 /**
  * @param {import('../../../types/onboarding.ts').TopSitesPickerSite[]} sites
  * @param {string[]} existingFavorites
- * @returns {string[]} the ids of the sites that are already favorites
+ * @returns {string[]}
  */
 export function existingSiteIds(sites, existingFavorites) {
     const existing = existingFavorites.map(urlKey).filter((key) => key !== null);

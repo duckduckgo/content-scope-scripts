@@ -77,10 +77,7 @@ export const STEPS_ORDER = [
     'searchOrChat',
 ];
 
-/**
- * Steps a client must opt into by listing them in `init.steps`.
- * @type {Step['id'][]}
- */
+/** @type {Step['id'][]} */
 const OPT_IN_STEPS = ['topSitesPicker', 'searchOrChat'];
 
 /**

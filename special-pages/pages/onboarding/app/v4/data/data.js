@@ -123,11 +123,9 @@ export const stepsConfig = {
             bounceKey: `${activeStep}-${activeRow}`,
         };
     },
-    // Only shown to clients that list it in `init.steps`.
     topSitesPicker: ({ t, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
         const { order, activeStep } = globalState;
         const step = /** @type {import('../../types').TopSitesPickerStep} */ (globalState.step);
-        // With no step after the picker, Add and Skip finish onboarding, as they would hit the end of the order
         const isLastStep = order[order.length - 1] === activeStep;
         return {
             topBubble: {
@@ -331,11 +329,7 @@ export const stepDefinitions = {
     topSitesPicker: {
         id: 'topSitesPicker',
         kind: 'info',
-        // The experiment's list. Each id keys the site's copy and bundled icon. Gmail and Outlook use the hosts
-        // their short domains redirect to, so they match the favorites people import. Settings.withResolvedSiteUrls
-        // resolves each url (see site-urls.js). Amazon stores follow no pattern, so they're listed by OS region, and
-        // any other region gets amazon.com, where Amazon offers to switch store. Wikipedia editions follow the
-        // language, so a template covers every one of them.
+        // Gmail and Outlook use the hosts their short domains redirect to, so they match imported favorites
         sites: [
             { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail', section: 'email' },
             { id: 'outlook', url: 'https://outlook.live.com', title: 'Outlook', section: 'email' },
@@ -385,7 +379,6 @@ export const stepDefinitions = {
                 section: 'popular',
             },
         ],
-        // Native sends these in its shouldShowTopSitesPicker answer.
         existingFavorites: [],
     },
 };

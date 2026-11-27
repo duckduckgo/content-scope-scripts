@@ -125,9 +125,6 @@ export class Settings {
     }
 
     /**
-     * Resolves each picker site's URL for the user's region and language, from its `urlByRegion` and `urlTemplate`.
-     * Call it after `withStepDefinitions`, so a site list native sends is resolved the same way as the default one.
-     *
      * @param {{ locale?: string | null, region?: string | null }} where
      * @return {Settings}
      */

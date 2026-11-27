@@ -37,7 +37,7 @@ export function reducer(state, action) {
         }
         let nextOrder = state.order;
         if (action.exclude) {
-            // The active step stays in the order even when excluded, so leaving it still finds the step after it
+            // Keep the active step so advancing from it still finds the next one
             nextOrder = state.order.filter((id) => id === state.activeStep || !action.exclude?.includes(id));
         }
         return {
@@ -103,8 +103,6 @@ export function reducer(state, action) {
             }
         }
         case 'executing': {
-            // While the page waits for native's picker answer, the answer is the only way out. Clicks on the
-            // step before the picker are dropped, since the answer advances the page itself.
             if (state.status.action.kind === 'top-sites-picker-ask') {
                 if (action.kind !== 'top-sites-picker-answer') return state;
                 return { ...applyTopSitesPickerAnswer(state, action), status: { kind: 'idle' } };
@@ -112,8 +110,6 @@ export function reducer(state, action) {
             switch (action.kind) {
                 case 'telemetry':
                     return state;
-                // The title can finish typing while a value is saving, e.g. after a click lands on a new step's
-                // option straight away
                 case 'title-complete': {
                     return { ...state, activeStepVisible: true };
                 }
@@ -191,8 +187,6 @@ export function reducer(state, action) {
 }
 
 /**
- * Drops the picker from the order on a no, and hands the picker native's favorites on a yes.
- *
  * @param {GlobalState} state
  * @param {import('./types').TopSitesPickerAnswerEvent} action
  * @return {GlobalState}
@@ -254,7 +248,7 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
-            // Native enrolls the user when asked, so the page asks only on the way into the picker
+            // Native enrolls the user in the experiment when asked, so ask only on the way into the picker
             if (msg.kind === 'advance' && nextStepId(state.order, state.activeStep) === 'topSitesPicker') {
                 dispatch({ kind: 'top-sites-picker-ask' });
                 askTopSitesPicker(messaging)
@@ -379,17 +373,15 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
 /**
  * @param {import('./types').Step['id'][]} order
  * @param {import('./types').Step['id']} activeStep
- * @returns {import('./types').Step['id'] | null} the step after `activeStep` in `order`, or null if there is none
+ * @returns {import('./types').Step['id'] | null}
  */
 function nextStepId(order, activeStep) {
     return order[order.indexOf(activeStep) + 1] ?? null;
 }
 
 /**
- * Tells native the active step is done, and which step comes after it.
- *
  * @param {GlobalState} state
- * @param {import('./types').Step['id'][]} order - the order the step after the active one comes from
+ * @param {import('./types').Step['id'][]} order
  * @param {import("../src/index.js").OnboardingPage} messaging
  */
 function reportStepCompleted(state, order, messaging) {
@@ -404,16 +396,9 @@ function reportStepCompleted(state, order, messaging) {
     }
 }
 
-/**
- * How long the page waits for native's picker answer before skipping the step, so a missing answer can't
- * leave the user stuck on the step before the picker.
- */
 const PICKER_ANSWER_TIMEOUT_MS = 2000;
 
 /**
- * Asks native whether to show the picker. A failed request, an answer the page can't read, or no answer within
- * PICKER_ANSWER_TIMEOUT_MS skips the step. An answer that arrives after the timeout is ignored.
- *
  * @param {import("../src/index.js").OnboardingPage} messaging
  * @param {number} [timeoutMs]
  * @returns {Promise<Omit<import('./types').TopSitesPickerAnswerEvent, 'kind'>>}

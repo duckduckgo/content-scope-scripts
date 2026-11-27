@@ -98,8 +98,6 @@ export function mockTransport() {
                     });
                 }
                 case 'shouldShowTopSitesPicker': {
-                    // e.g. `?topSitesPicker=hide` answers no, as native does at 5 or more favorites or for the control cohort.
-                    // `?existingFavorites=https://www.youtube.com,https://mail.google.com` sends them along with a yes.
                     if (url.searchParams.get('topSitesPicker') === 'hide') {
                         return Promise.resolve({ show: false });
                     }

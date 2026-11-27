@@ -208,7 +208,6 @@ export class OnboardingV4Page extends OnboardingPage {
     }
 
     /**
-     * Asserts exactly one addFavorites was sent, with exactly these favorites.
      * @param {import('../types/onboarding.ts').AddFavorites['favorites']} favorites
      */
     async didAddFavorites(favorites) {
