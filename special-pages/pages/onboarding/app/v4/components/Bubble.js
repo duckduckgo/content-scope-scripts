@@ -129,13 +129,11 @@ export function Bubble({
         }
     };
 
-    // Reduced motion: no animation plays, so animationend won't fire. Advance immediately via ref callback.
-    const containerCallback = (/** @type {HTMLDivElement | null} */ el) => {
-        containerRef.current = el;
-        if (el && isReducedMotion && exiting) {
-            onExitComplete?.();
-        }
-    };
+    // Reduced motion: no animation plays, so animationend won't fire
+    useEffect(() => {
+        if (isReducedMotion && exiting) onExitComplete?.();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once per exit, not on every new onExitComplete
+    }, [isReducedMotion, exiting]);
 
     return (
         <div class={cn(styles.bubble, className)} {...props}>
@@ -149,7 +147,7 @@ export function Bubble({
                 </div>
             )}
             <div
-                ref={containerCallback}
+                ref={containerRef}
                 class={cn(styles.container, {
                     [styles.fadeOut]: isMounted.current && exiting,
                     [styles.deferred]: isMounted.current && !exiting && fadeInMode === 'deferred',
