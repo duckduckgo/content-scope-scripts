@@ -254,22 +254,23 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
-            /**
-             * Right before the picker, ask native whether to show it. Native enrolls the user at this point, so
-             * the page asks only when the user is about to reach the step, and drops it if the answer is no.
-             * The ask runs in the effect below, and its answer advances the page.
-             */
+            // Native enrolls the user when asked, so the page asks only on the way into the picker
             if (msg.kind === 'advance' && nextStepId(state.order, state.activeStep) === 'topSitesPicker') {
                 dispatch({ kind: 'top-sites-picker-ask' });
-                return;
-            }
-
-            /**
-             * Past the last step there is nowhere to go. Under reduced motion, Bubble's ref callback calls onExitComplete
-             * again on every re-render while `exiting` is true, e.g. after a no from native finished onboarding. This
-             * drops those repeats so the step isn't reported twice.
-             */
-            if (msg.kind === 'advance' && nextStepId(state.order, state.activeStep) === null) {
+                askTopSitesPicker(messaging)
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .then((answer) => {
+                        const nextOrder = answer.show ? state.order : state.order.filter((id) => id !== 'topSitesPicker');
+                        dispatch({ kind: 'top-sites-picker-answer', ...answer });
+                        if (nextStepId(nextOrder, state.activeStep) === null) {
+                            messaging.dismissToAddressBar();
+                            return;
+                        }
+                        dispatch({ kind: 'advance' });
+                        reportStepCompleted(state, nextOrder, messaging);
+                    })
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .catch((e) => console.warn('handling the picker answer failed', e));
                 return;
             }
 
@@ -331,29 +332,6 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
         const { error } = state.status.action;
         messaging.reportPageException(error);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- workaround during eslint react rollout; consider removing and addressing deps
-    }, [state.status.kind, messaging]);
-
-    // handle 'top-sites-picker-ask': ask native, then advance past the step before the picker with its answer applied.
-    // A no with nothing after the picker finishes onboarding, since there is no step left to advance to.
-    useEffect(() => {
-        if (state.status.kind !== 'executing' || state.status.action.kind !== 'top-sites-picker-ask') return;
-        const order = state.order;
-        askTopSitesPicker(messaging)
-            // eslint-disable-next-line promise/prefer-await-to-then
-            .then((answer) => {
-                const nextOrder = answer.show ? order : order.filter((id) => id !== 'topSitesPicker');
-                dispatch({ kind: 'top-sites-picker-answer', ...answer });
-                if (nextStepId(nextOrder, state.activeStep) !== null) {
-                    dispatch({ kind: 'advance' });
-                    reportStepCompleted(state, nextOrder, messaging);
-                } else {
-                    // Like Start Browsing on a last step, this sends no stepCompleted
-                    messaging.dismissToAddressBar();
-                }
-            })
-            // eslint-disable-next-line promise/prefer-await-to-then
-            .catch((e) => console.warn('handling the picker answer failed', e));
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per ask, like the update-system-value effect below
     }, [state.status.kind, messaging]);
 
     // handle 'update-system-value' messages from the UI
