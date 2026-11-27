@@ -75,11 +75,10 @@ export class OnboardingPage {
     }
 
     /**
-     * Sets native's answer to shouldShowTopSitesPicker. Call this before `openPage`.
-     * @param {Partial<import('../types/onboarding.ts').TopSitesPickerAnswer>} answer - can leave out `show`, to test an answer the page can't read
+     * @param {import('../types/onboarding.ts').TopSitesPickerAnswer} answer
      */
     withTopSitesPickerAnswer(answer) {
-        this.defaultResponses = { ...this.defaultResponses, shouldShowTopSitesPicker: /** @type {{ show: boolean }} */ (answer) };
+        this.defaultResponses = { ...this.defaultResponses, shouldShowTopSitesPicker: answer };
         this.mocks.defaultResponses(this.defaultResponses);
     }
 
@@ -344,11 +343,6 @@ export class OnboardingPage {
                 },
             },
         ]);
-    }
-
-    async didNotFireStepCompleted() {
-        const calls = await this.mocks.outgoing({ names: ['stepCompleted'] });
-        expect(calls).toHaveLength(0);
     }
 
     /**

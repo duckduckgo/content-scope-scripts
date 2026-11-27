@@ -231,24 +231,17 @@ export class OnboardingV4Page extends OnboardingPage {
     }
 
     /**
-     * Opens the picker step, with customize before it and addressBarMode after it.
-     * @param {{ reducedMotion?: boolean, init?: Record<string, any> }} [options] - without reduced motion the step stays
-     *   mounted through its exit fade; `init` adds to or replaces fields of the init response
+     * @param {{ steps?: string[], region?: string }} [options]
      */
-    async goToTopSitesPicker({ reducedMotion = true, init = {} } = {}) {
-        this.withInitData({
-            stepDefinitions: null,
-            steps: ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'],
-            ...init,
-        });
-        if (reducedMotion) await this.reducedMotion();
+    async goToTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'], region } = {}) {
+        this.withInitData({ stepDefinitions: null, steps, region });
+        await this.reducedMotion();
         await this.openPage({ env: 'app', page: 'topSitesPicker' });
         await this.page.getByRole('button', { name: 'Skip' }).waitFor({ timeout: 1000 });
     }
 
     /**
-     * Opens customize with the picker listed after it, so leaving customize asks native about the picker.
-     * @param {{ steps?: string[] }} [options] - replaces the default steps, which put addressBarMode after the picker
+     * @param {{ steps?: string[] }} [options]
      */
     async goToStepBeforeTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'] } = {}) {
         this.withInitData({ stepDefinitions: null, steps });
