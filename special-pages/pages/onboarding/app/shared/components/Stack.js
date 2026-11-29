@@ -17,9 +17,10 @@ import { useEnv } from '../../../../../shared/components/EnvironmentProvider';
 export function Stack({ children, gap = 'var(--sp-6)', className = '', animate = false, debug = false }) {
     const { isReducedMotion } = useEnv();
     const [parent] = useAutoAnimate({ duration: isReducedMotion ? 0 : 300 });
+    const parentRef = /** @type {import("preact").RefObject<HTMLDivElement>} */ (parent);
     const classNames = [styles.stack, className].filter(Boolean).join(' ');
     return (
-        <div class={classNames} ref={animate ? parent : null} data-debug={String(debug)} style={{ gap }}>
+        <div class={classNames} ref={animate ? parentRef : null} data-debug={String(debug)} style={{ gap }}>
             {children}
         </div>
     );
