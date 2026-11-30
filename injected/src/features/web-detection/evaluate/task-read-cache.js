@@ -1,4 +1,4 @@
-import { ReflectApply } from '../../../captured-globals.js';
+import { ReflectApply, getOwnPropertyDescriptor } from '../../../captured-globals.js';
 import { getOrCreate, newMap } from '../model/core.js';
 
 /**
@@ -32,8 +32,8 @@ export class TaskReadCache {
 }
 
 /**
- * `MutationObserver` with the methods the cache calls, and `Node.prototype.getRootNode`, captured from
- * a global.
+ * `MutationObserver` with the methods the cache calls, and `Node.prototype.getRootNode` and the `nodeType`
+ * getter, captured from a global.
  *
  * @typedef {object} Watcher
  * @property {typeof MutationObserver} Observer
@@ -41,6 +41,7 @@ export class TaskReadCache {
  * @property {Function} takeRecords
  * @property {Function} disconnect
  * @property {Function} getRootNode
+ * @property {Function} nodeType
  */
 
 /**
@@ -61,8 +62,10 @@ export class TaskReadCache {
  * - `null`: until the page changes or `release`
  * - `undefined`, before `configure` too: until the call stack that read it ends, with no check for changes
  *
- * Except with `undefined`, a `MutationObserver` watches the root of each node read: the document, a shadow root or a detached
- * subtree. A change in a watched tree drops every value, through the observer's callback, or through
+ * Except with `undefined`, a `MutationObserver` watches the root of each node read: the document or a
+ * shadow root. A value read in a detached subtree isn't kept, because inserting the subtree into the page
+ * makes no record in it, and an expression such as `ancestor::*[@hidden]` would then give a different
+ * value. A change in a watched tree drops every value, through the observer's callback, or through
  * the records not yet delivered that each read takes first. The callback disconnects the observer, so
  * a page that keeps changing pays for the records of each change until the end of the task that first
  * changes it after a value is kept.
@@ -101,15 +104,18 @@ export class FrameReadCache {
 
     /**
      * @param {Partial<Pick<typeof globalThis, 'MutationObserver' | 'Node' | 'setTimeout' | 'clearTimeout' | 'queueMicrotask'>>} global -
-     * the global object to capture `MutationObserver`, `Node.prototype.getRootNode` and the timer functions
-     * from, before page scripts can replace them. No observer is created until a value is kept.
+     * the global object to capture `MutationObserver`, `Node.prototype.getRootNode`, the `nodeType` getter
+     * and the timer functions from, before page scripts can replace them. No observer is created until a
+     * value is kept.
      */
     constructor(global) {
         const Observer = global.MutationObserver;
-        const getRootNode = global.Node?.prototype.getRootNode;
-        if (typeof Observer === 'function' && typeof getRootNode === 'function') {
+        const NodePrototype = global.Node?.prototype;
+        const getRootNode = NodePrototype?.getRootNode;
+        const nodeType = NodePrototype && getOwnPropertyDescriptor(NodePrototype, 'nodeType')?.get;
+        if (typeof Observer === 'function' && typeof getRootNode === 'function' && typeof nodeType === 'function') {
             const { observe, takeRecords, disconnect } = Observer.prototype;
-            this.#watcher = { Observer, observe, takeRecords, disconnect, getRootNode };
+            this.#watcher = { Observer, observe, takeRecords, disconnect, getRootNode, nodeType };
         }
         this.#timers = {
             setTimeout: global.setTimeout?.bind(global),
@@ -173,26 +179,33 @@ export class FrameReadCache {
      * @returns {boolean} whether the value can be kept
      */
     _keep(node, attributes) {
-        if (this.#released) return false;
-        this._watch(node, attributes);
+        if (this.#released || !this._watch(node, attributes)) return false;
         return this._scheduleExpiry();
     }
 
     /**
-     * Observe the root of `node`, with its attributes when `attributes`, unless it is already.
+     * Observe the root of `node`, with its attributes when `attributes`, unless it is already. Only a
+     * document or a fragment, such as a shadow root, is observed, since the page can't insert either into
+     * another tree, and inserting a fragment's children gives a record in it.
      *
      * @param {object} node
      * @param {boolean} attributes
+     * @returns {boolean} whether a value read from `node` can be kept: always with no check for changes,
+     * and otherwise when its root is observed
      */
     _watch(node, attributes) {
         const watcher = this.#watcher;
-        if (!watcher || this.#maxAgeMs === undefined) return;
+        if (!watcher || this.#maxAgeMs === undefined) return true;
         const root = /** @type {Node} */ (ReflectApply(watcher.getRootNode, node, []));
+        // 9 is `DOCUMENT_NODE` and 11 `DOCUMENT_FRAGMENT_NODE`, inlined like `outermost` in `sources/roots.js`
+        const type = ReflectApply(watcher.nodeType, root, []);
+        if (type !== 9 && type !== 11) return false;
         const observed = this.#roots.get(root);
-        if (observed !== undefined && (observed || !attributes)) return;
+        if (observed !== undefined && (observed || !attributes)) return true;
         this.#observer ??= new watcher.Observer(() => this._clear());
         ReflectApply(watcher.observe, this.#observer, [root, { childList: true, characterData: true, subtree: true, attributes }]);
         this.#roots.set(root, attributes);
+        return true;
     }
 
     /**

@@ -939,6 +939,39 @@ describe('WebDetection sources', () => {
             cache.of(node, 'k', compute);
             expect(compute).toHaveBeenCalledTimes(2);
         });
+
+        it('reads a detached root again after the page inserts it', () => {
+            const page = framePage({ maxAgeMs: null });
+            const { document } = page.window;
+            const overlay = document.createElement('div');
+            overlay.setAttribute('hidden', '');
+            document.body.append(overlay);
+            const dialog = document.createElement('div');
+            dialog.textContent = 'adblocker detected';
+            page.window.adwall = { dialog };
+            const detector = wall({ xpath: './/text()[not(ancestor::*[@hidden])]', root: { api: 'adwall.dialog' } });
+            expect(page.task([detector])).toEqual([true]);
+            overlay.append(dialog);
+            expect(page.task([detector])).toEqual([false]);
+        });
+
+        it('keeps no value read in a detached subtree while it checks for changes', () => {
+            const page = framePage({ maxAgeMs: null });
+            const compute = jasmine.createSpy('compute').and.returnValue('text');
+            const node = page.window.document.createElement('div');
+            page.cache.of(node, 'k', compute);
+            page.cache.of(node, 'k', compute);
+            expect(compute).toHaveBeenCalledTimes(2);
+        });
+
+        it('shares a value read in a detached subtree within a call stack with no check for changes', () => {
+            const page = framePage({ configured: false });
+            const compute = jasmine.createSpy('compute').and.returnValue('text');
+            const node = page.window.document.createElement('div');
+            page.cache.of(node, 'k', compute);
+            page.cache.of(node, 'k', compute);
+            expect(compute).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('readsAttributes', () => {
