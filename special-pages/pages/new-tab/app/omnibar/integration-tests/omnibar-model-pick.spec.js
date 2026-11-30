@@ -318,6 +318,26 @@ test.describe('omnibar per-tab model pick', () => {
         expect(await lastAnnounced(3)).toEqual({ active: true, modelId: 'claude-haiku-4-5' });
     });
 
+    test('turning Create Image off and on again announces it each time', async ({ page }, workerInfo) => {
+        const { omnibar } = await openPerTabOmnibar(page, workerInfo, { ...CREATE_IMAGE, 'omnibar.imageGenerationModelId': 'gpt-5-mini' });
+        const toggleCreateImage = async () => {
+            await omnibar.toolsMenuButton().click();
+            await omnibar.createImageMenuItem().click();
+        };
+
+        await toggleCreateImage();
+        await toggleCreateImage();
+        await toggleCreateImage();
+
+        await omnibar.expectExactMethodCallCount('omnibar_setImageGenerationActive', 3);
+        const calls = await omnibar.ntp.mocks.outgoing({ names: ['omnibar_setImageGenerationActive'] });
+        expect(calls.map((call) => call.payload.params)).toEqual([
+            { active: true, modelId: 'claude-haiku-4-5' },
+            { active: false },
+            { active: true, modelId: 'claude-haiku-4-5' },
+        ]);
+    });
+
     test('without the native capability, a pick is shared through setConfig as before', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = await openPerTabOmnibar(page, workerInfo, { 'omnibar.enablePerTabModelPick': 'false' });
 
