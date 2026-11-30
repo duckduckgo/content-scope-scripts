@@ -272,12 +272,13 @@ export default class WebDetection extends ContentFeature {
 
     /**
      * Once a detector is done: cancel the timers it no longer needs, and drop the page reads once every
-     * detector a trigger runs in the frame is done, as none will read the page again.
+     * detector a trigger runs in the frame is done or failed to parse, as none will read the page again.
      */
     _finishDetector() {
         this._cancelFinishedTimers();
-        for (const { detectorId, config } of this._eachDetector()) {
-            if (!this.#states.get(detectorId)?.done && this._runsInFrame(config)) return;
+        // Parsing compiles every detector a trigger runs in the frame, and only those
+        for (const [detectorId, compiled] of this.#compiled) {
+            if (!('error' in compiled) && !this.#states.get(detectorId)?.done) return;
         }
         this.#reads.release();
     }
