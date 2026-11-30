@@ -2147,9 +2147,6 @@ h2 {
   gap: var(--sp-2);
   align-self: stretch;
 }
-[data-platform-name=windows] .MakeDefaultContent_actions > *:last-child {
-  order: -1;
-}
 .MakeDefaultContent_skipButton {
   flex: 1;
 }
@@ -2543,9 +2540,6 @@ h2 {
   padding-left: var(--sp-10);
   gap: var(--sp-2);
 }
-[data-platform-name=windows] .SettingsContent_rowButtons > *:last-child {
-  order: -1;
-}
 .SettingsContent_actions {
   display: flex;
   justify-content: center;
@@ -2669,9 +2663,6 @@ h2 {
   align-items: flex-start;
   gap: var(--sp-2);
   align-self: stretch;
-}
-[data-platform-name=windows] .DuckPlayerContent_actions > *:last-child {
-  order: -1;
 }
 .DuckPlayerContent_toggleButton,
 .DuckPlayerContent_nextButton {
@@ -3338,6 +3329,11 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* pages/onboarding/app/v4/components/ButtonRow.module.css */
+[data-platform-name=windows] .ButtonRow_buttonRow > *:last-child {
+  order: -1;
+}
+
 /* pages/onboarding/app/v4/components/TopSitesPickerContent.module.css */
 .TopSitesPickerContent_section {
   --top-sites-picker-accent-alt-tertiary: #90c4ef;
@@ -3443,6 +3439,11 @@ h2 {
   width: 48px;
   height: 48px;
 }
+.TopSitesPickerContent_favicon {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
 .TopSitesPickerContent_badge {
   position: absolute;
   display: none;
@@ -3495,9 +3496,6 @@ h2 {
   display: flex;
   justify-content: flex-end;
   gap: var(--sp-2);
-}
-[data-platform-name=windows] .TopSitesPickerContent_actions > *:last-child {
-  order: -1;
 }
 
 /* pages/onboarding/app/v4/components/SingleStep.module.css */

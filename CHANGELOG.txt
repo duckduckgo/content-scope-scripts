@@ -1,1 +1,2 @@
-- NTP: keep the Duck.ai model pick per tab (#3253)
+- feat(onboarding): show bundled site icons in the top sites picker (#3255)
+- refactor(onboarding): share the Windows button-order rule across step rows (#3244)

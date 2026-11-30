@@ -21040,7 +21040,7 @@
     hidden: "MakeDefaultContent_hidden",
     content: "MakeDefaultContent_content",
     "stagger-fade-in": "MakeDefaultContent_stagger-fade-in",
-    actions: "MakeDefaultContent_actions",
+    actions: "ButtonRow_buttonRow MakeDefaultContent_actions",
     skipButton: "MakeDefaultContent_skipButton",
     revealable: "MakeDefaultContent_revealable"
   };
@@ -21219,7 +21219,7 @@
     rowSubtitle: "SettingsContent_rowSubtitle",
     rowInline: "SettingsContent_rowInline",
     divider: "SettingsContent_divider",
-    rowButtons: "SettingsContent_rowButtons",
+    rowButtons: "ButtonRow_buttonRow SettingsContent_rowButtons",
     actions: "SettingsContent_actions",
     fadeIn: "SettingsContent_fadeIn",
     fadeInDelayed: "SettingsContent_fadeInDelayed"
@@ -21358,7 +21358,7 @@
     videoContainer: "DuckPlayerContent_videoContainer",
     video: "DuckPlayerContent_video",
     hidden: "DuckPlayerContent_hidden",
-    actions: "DuckPlayerContent_actions",
+    actions: "ButtonRow_buttonRow DuckPlayerContent_actions",
     toggleButton: "DuckPlayerContent_toggleButton",
     nextButton: "DuckPlayerContent_nextButton"
   };
@@ -22356,6 +22356,7 @@
     email: "TopSitesPickerContent_email",
     site: "TopSitesPickerContent_site",
     icon: "TopSitesPickerContent_icon",
+    favicon: "TopSitesPickerContent_favicon",
     badge: "TopSitesPickerContent_badge",
     check: "TopSitesPickerContent_check",
     plus: "TopSitesPickerContent_plus",
@@ -22363,11 +22364,24 @@
     text: "TopSitesPickerContent_text",
     title: "TopSitesPickerContent_title",
     siteDescription: "TopSitesPickerContent_siteDescription",
-    actions: "TopSitesPickerContent_actions"
+    actions: "ButtonRow_buttonRow TopSitesPickerContent_actions"
   };
 
   // pages/onboarding/app/v4/components/TopSitesPickerContent.js
   var SECTIONS = ["email", "popular"];
+  function SiteIcon({ site }) {
+    const [failed, setFailed] = d2(false);
+    if (failed) return site.title.charAt(0);
+    return /* @__PURE__ */ k(
+      "img",
+      {
+        class: TopSitesPickerContent_default.favicon,
+        src: `assets/img/v4/top-sites/${encodeURIComponent(site.id)}.png`,
+        alt: "",
+        onError: () => setFailed(true)
+      }
+    );
+  }
   function TopSitesPickerContent({ step, addFavorites, advance }) {
     const { t: t3 } = useTypedTranslation();
     const idPrefix2 = g2();
@@ -22435,7 +22449,7 @@
             disabled: done || existing,
             onClick: () => toggle(site)
           },
-          /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.icon, "aria-hidden": "true" }, site.title.charAt(0), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.plus) }, /* @__PURE__ */ k(PlusBadge, null)), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.check) }, /* @__PURE__ */ k(CheckBadge, null))),
+          /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.icon, "aria-hidden": "true" }, /* @__PURE__ */ k(SiteIcon, { site }), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.plus) }, /* @__PURE__ */ k(PlusBadge, null)), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.check) }, /* @__PURE__ */ k(CheckBadge, null))),
           /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.text }, /* @__PURE__ */ k("span", { id: titleId, class: TopSitesPickerContent_default.title }, site.title), description && /* @__PURE__ */ k("span", { id: descriptionId, class: TopSitesPickerContent_default.siteDescription }, description))
         );
       })));
