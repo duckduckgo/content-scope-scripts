@@ -189,7 +189,7 @@ export function readsAttributes(expression) {
  * @returns {SelectedText}
  */
 function selectedText({ expression, readsAttributes }, contextNode, ctx) {
-    return ctx.task.of(
+    return ctx.reads.of(
         contextNode,
         `xpath:${expression}`,
         () => {
@@ -389,7 +389,7 @@ function* textSegments(bodies, ctx) {
                 return;
             }
             for (const element of elements) {
-                const text = ctx.task.of(element, 'textContent', () => element.textContent || '');
+                const text = ctx.reads.of(element, 'textContent', () => element.textContent || '');
                 pattern.lastIndex = 0;
                 yield { pattern, chunk: { text, end: Infinity, next: text.length } };
             }

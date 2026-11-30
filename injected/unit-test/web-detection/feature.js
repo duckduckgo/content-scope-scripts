@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import WebDetection from '../../src/features/web-detection.js';
 import { NativeReader } from '../../src/features/web-detection/evaluate/native-reader.js';
-import { FrameReadCache } from '../../src/features/web-detection/evaluate/task-read-cache.js';
+import { FrameReadCache } from '../../src/features/web-detection/evaluate/read-cache.js';
 import WebEvents from '../../src/features/web-events.js';
 import {
     FAILING,

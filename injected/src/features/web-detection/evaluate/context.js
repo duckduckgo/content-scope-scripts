@@ -1,11 +1,11 @@
 import { isFailure } from '../model/core.js';
 import { asList, isItemBuffer } from '../model/lists.js';
 import { allItems, evaluate, evaluateOccurrence, single } from './evaluate.js';
-import { TaskReadCache } from './task-read-cache.js';
+import { ContextReadCache } from './read-cache.js';
 
 /**
  * @import { Failure } from '../model/core.js'
- * @import { ActionOutcome, ItemBinder, ActionSink, Node, PredicateContext, Reader, TaskReads } from '../model/types.js'
+ * @import { ActionOutcome, ItemBinder, ActionSink, Node, PredicateContext, Reader, PageReads } from '../model/types.js'
  */
 
 /** @type {ActionSink} for a run whose actions go nowhere */
@@ -33,14 +33,14 @@ export class EvaluationContext {
     /**
      * @param {Reader} reader
      * @param {Map<string, unknown>} [detectorNames] - the detector's names, which outlive the run
-     * @param {TaskReads} [task] - the page reads shared with other runs
+     * @param {PageReads} [reads] - the page reads shared with other runs
      * @param {ActionSink} [sink] - where `fireEvent` and `breakageReportData` send, as each runs
      */
-    constructor(reader, detectorNames = new Map(), task = new TaskReadCache(), sink = NO_SINK) {
+    constructor(reader, detectorNames = new Map(), reads = new ContextReadCache(), sink = NO_SINK) {
         this.reader = reader;
         reader.beginRun();
         this.detectorNames = detectorNames;
-        this.task = task;
+        this.reads = reads;
         this.sink = sink;
     }
 
