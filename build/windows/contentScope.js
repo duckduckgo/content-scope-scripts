@@ -24704,7 +24704,13 @@ ${iframeContent}
   // src/features/segment-skip/assets/Undo-16.svg
   var Undo_16_default = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">\n<circle cx="8" cy="8" r="8" fill="#454443"/>\n<path d="M6.2 5.6H9a2.6 2.6 0 0 1 0 5.2H5.8" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>\n<path d="M7.6 4 6 5.6l1.6 1.6" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n';
 
+  // ../build/locales/segment-skip-locales.js
+  init_define_import_meta_trackerLookup();
+  var segment_skip_locales_default = `{"bg":{"segment-skip.json":{"skipButton":"\u041F\u0440\u043E\u043F\u0443\u0441\u043D\u0438","undoSkipButton":"\u041E\u0442\u043C\u0435\u043D\u0438 \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430\u043D\u0435\u0442\u043E"}},"cs":{"segment-skip.json":{"skipButton":"P\u0159esko\u010Dit","undoSkipButton":"Vr\xE1tit p\u0159esko\u010Den\xED"}},"da":{"segment-skip.json":{"skipButton":"Spring over","undoSkipButton":"Fortryd Spring over"}},"de":{"segment-skip.json":{"skipButton":"\xDCberspringen","undoSkipButton":"\xDCberspringen r\xFCckg\xE4ngig"}},"el":{"segment-skip.json":{"skipButton":"\u03A0\u03B1\u03C1\u03AC\u03BB\u03B5\u03B9\u03C8\u03B7","undoSkipButton":"\u0391\u03BD\u03B1\u03AF\u03C1\u03B5\u03C3\u03B7 \u03C0\u03B1\u03C1\u03AC\u03BB\u03B5\u03B9\u03C8\u03B7\u03C2"}},"en":{"segment-skip.json":{"skipButton":"Skip","undoSkipButton":"Undo Skip"}},"es":{"segment-skip.json":{"skipButton":"Omitir","undoSkipButton":"Deshacer omisi\xF3n"}},"et":{"segment-skip.json":{"skipButton":"J\xE4ta vahele","undoSkipButton":"T\xFChista vahelej\xE4tmine"}},"fi":{"segment-skip.json":{"skipButton":"Ohita","undoSkipButton":"Kumoa ohitus"}},"fr":{"segment-skip.json":{"skipButton":"Ignorer","undoSkipButton":"Annuler le saut"}},"hr":{"segment-skip.json":{"skipButton":"Presko\u010Di","undoSkipButton":"Poni\u0161ti preskakanje"}},"hu":{"segment-skip.json":{"skipButton":"Kihagy\xE1s","undoSkipButton":"\xC1tugr\xE1s visszavon\xE1sa"}},"it":{"segment-skip.json":{"skipButton":"Salta","undoSkipButton":"Annulla salto"}},"lt":{"segment-skip.json":{"skipButton":"Praleisti","undoSkipButton":"At\u0161aukti praleidim\u0105"}},"lv":{"segment-skip.json":{"skipButton":"Izlaist","undoSkipButton":"Atsaukt izlai\u0161anu"}},"nb":{"segment-skip.json":{"skipButton":"Hopp over","undoSkipButton":"Angre hopp over"}},"nl":{"segment-skip.json":{"skipButton":"Overslaan","undoSkipButton":"Overslaan ongedaan maken"}},"pl":{"segment-skip.json":{"skipButton":"Pomi\u0144","undoSkipButton":"Cofnij pomini\u0119cie"}},"pt":{"segment-skip.json":{"skipButton":"Ignorar","undoSkipButton":"Anular salto"}},"ro":{"segment-skip.json":{"skipButton":"Ignorare","undoSkipButton":"Anuleaz\u0103 omiterea"}},"ru":{"segment-skip.json":{"skipButton":"\u041F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C","undoSkipButton":"\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u0440\u043E\u043F\u0443\u0441\u043A"}},"sk":{"segment-skip.json":{"skipButton":"Presko\u010Di\u0165","undoSkipButton":"Zru\u0161i\u0165 presko\u010Denie"}},"sl":{"segment-skip.json":{"skipButton":"Presko\u010Di","undoSkipButton":"Razveljavi preskok"}},"sv":{"segment-skip.json":{"skipButton":"Hoppa \xF6ver","undoSkipButton":"\xC5ngra \xF6verhoppning"}},"tr":{"segment-skip.json":{"skipButton":"Atla","undoSkipButton":"Atlamay\u0131 Geri Al"}}}`;
+
   // src/features/segment-skip.js
+  var STRINGS2 = JSON.parse(segment_skip_locales_default);
+  var STRINGS_FILE2 = "segment-skip.json";
   var DEFAULT_PROGRESS_BAR_SELECTORS = [
     ".ytp-progress-bar",
     ".ytChapteredProgressBarHost",
@@ -24836,7 +24842,7 @@ img { display: block; width: 16px; height: 16px; }
       });
     });
   }
-  var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _controlsObserver, _controlsObserved, _doc;
+  var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _controlsObserver, _controlsObserved, _doc, _locale;
   var SegmentSkip = class extends ContentFeature {
     constructor() {
       super(...arguments);
@@ -24889,6 +24895,7 @@ img { display: block; width: 16px; height: 16px; }
       __privateAdd(this, _controlsObserved, null);
       // The document holding the player. On Android Duck Player it is the embed's, since the script runs only in the top frame.
       __privateAdd(this, _doc, document);
+      __privateAdd(this, _locale, "en");
     }
     /**
      * Selector list from feature settings, falling back to `defaults` when the key is absent. Remote config is a
@@ -24900,7 +24907,11 @@ img { display: block; width: 16px; height: 16px; }
     selectorsSetting(key, defaults) {
       return validSelectors(this.getFeatureSetting(key), defaults);
     }
-    async init() {
+    /**
+     * @param {{ locale?: string, language?: string }} [args]
+     */
+    async init(args) {
+      __privateSet(this, _locale, String(args?.locale || args?.language || "en").toLowerCase().split(/[-_]/)[0] || "en");
       const { hostname, origin, ancestorOrigins } = window.location;
       const frame = {
         hostname,
@@ -25113,7 +25124,7 @@ img { display: block; width: 16px; height: 16px; }
       const kindChanged = host.classList.contains("undo") !== (kind === "undo");
       if (kindChanged) {
         host.classList.toggle("undo", kind === "undo");
-        label.textContent = kind === "undo" ? "Undo Skip" : "Skip";
+        label.textContent = this.localized(kind === "undo" ? "undoSkipButton" : "skipButton");
       }
       const moved = host.parentElement !== parent;
       if (moved) parent.append(host);
@@ -25252,6 +25263,14 @@ img { display: block; width: 16px; height: 16px; }
       const row = host.querySelector(".player-controls-bottom");
       if (row) skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
     }
+    /**
+     * Localized copy for a key: the bundled locale, then bundled English.
+     * @param {string} key
+     * @returns {string}
+     */
+    localized(key) {
+      return STRINGS2[__privateGet(this, _locale)]?.[STRINGS_FILE2]?.[key] ?? STRINGS2.en?.[STRINGS_FILE2]?.[key] ?? key;
+    }
     // A closed shadow root keeps the button's markup and listeners out of reach of YouTube's scripts. Built with DOM
     // calls, not innerHTML: YouTube enforces Trusted Types, which blocks assigning a plain string to innerHTML.
     /** @returns {SkipButton} */
@@ -25266,7 +25285,7 @@ img { display: block; width: 16px; height: 16px; }
       button.setAttribute("aria-live", "polite");
       const logo = createIcon(__privateGet(this, _doc), DAX_ICON_URI);
       const label = __privateGet(this, _doc).createElement("span");
-      label.textContent = "Skip";
+      label.textContent = this.localized("skipButton");
       const sweep = __privateGet(this, _doc).createElement("span");
       sweep.className = "sweep";
       for (const el of [logo, label]) el.className = "collapsible";
@@ -25324,6 +25343,7 @@ img { display: block; width: 16px; height: 16px; }
   _controlsObserver = new WeakMap();
   _controlsObserved = new WeakMap();
   _doc = new WeakMap();
+  _locale = new WeakMap();
   var segment_skip_default = SegmentSkip;
 
   // ddg:platformFeatures:ddg:platformFeatures
@@ -25441,7 +25461,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "windows",
-      contentScopeScriptsVersion: "23.8.0"
+      contentScopeScriptsVersion: "23.9.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

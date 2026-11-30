@@ -3281,7 +3281,7 @@ h2 {
 }
 .SearchOrChatContent_submit {
   position: absolute;
-  right: var(--sp-3);
+  right: var(--sp-2);
   bottom: var(--sp-2);
   display: flex;
   align-items: center;

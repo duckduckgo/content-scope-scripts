@@ -1,1 +1,3 @@
-- Add an extension messaging transport and a chrome-mv3 New Tab Page build (#3256)
+- SegmentSkip: add translations for the skip button labels (#3266)
+- SegmentSkip: make labels translatable (#3250)
+- Onboarding: center the searchOrChat submit arrow and corner inset (#3265)
