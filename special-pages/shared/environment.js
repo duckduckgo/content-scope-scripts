@@ -112,6 +112,6 @@ export class Environment {
  */
 function isInjectName(input) {
     /** @type {ImportMeta['injectName'][]} */
-    const allowed = ['windows', 'apple', 'integration', 'android'];
+    const allowed = ['windows', 'apple', 'integration', 'android', 'chrome-mv3'];
     return allowed.includes(input);
 }
