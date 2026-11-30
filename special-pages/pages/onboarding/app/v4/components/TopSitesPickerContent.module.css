@@ -28,13 +28,13 @@
     align-self: stretch;
     display: flex;
     flex-direction: column;
-    gap: var(--sp-6);
+    gap: var(--sp-6); /* 24px */
 }
 
 .header {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
+    gap: var(--sp-4); /* 16px */
 }
 
 .heading {
@@ -59,7 +59,7 @@
 .sites {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-2);
+    gap: var(--sp-2); /* 8px */
     align-items: start;
 
     &.email {
@@ -71,8 +71,8 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: var(--sp-4);
-    padding: var(--sp-4);
+    gap: var(--sp-4); /* 16px */
+    padding: var(--sp-4); /* 16px */
     border: none;
     border-radius: 24px;
     background: var(--ds-accent-alt-glow-primary);
@@ -82,7 +82,7 @@
     cursor: pointer;
 
     .email > & {
-        gap: var(--sp-3);
+        gap: var(--sp-3); /* 12px */
     }
 
     &:hover:not(:disabled, [data-on='true']) {
@@ -160,7 +160,7 @@
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
-    gap: var(--sp-3);
+    gap: var(--sp-3); /* 12px */
     min-width: 0;
 }
 
@@ -184,7 +184,7 @@
     align-self: stretch;
     display: flex;
     justify-content: flex-end;
-    gap: var(--sp-2);
+    gap: var(--sp-2); /* 8px */
 
     [data-platform-name='windows'] & > *:last-child {
         order: -1;
