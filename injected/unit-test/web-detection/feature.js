@@ -239,9 +239,13 @@ describe('WebDetection feature', () => {
             });
         }
 
-        it('drops the page reads once every detector a trigger runs in the frame is done', () => {
+        it('drops the page reads once every detector a trigger runs in the frame is done or failed to parse', () => {
             const release = spyOn(FrameReadCache.prototype, 'release').and.callThrough();
-            create({ done: detects(true, { triggers: auto }), off: detects(true, { state: 'disabled' }) });
+            create({
+                done: detects(true, { triggers: auto }),
+                broken: detects({ text: { pattern: '[invalid' } }, { triggers: auto }),
+                off: detects(true, { state: 'disabled' }),
+            });
             jasmine.clock().tick(1000);
             expect(release).toHaveBeenCalledTimes(1);
         });
