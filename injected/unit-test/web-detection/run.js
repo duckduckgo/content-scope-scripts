@@ -87,7 +87,9 @@ describe('WebDetection run', () => {
             expectRun(detector({ match: handled, actions: REPORT }).run(), { match: true, done: true });
         });
 
-        it('records a value of the wrong type under `any`, `all` or `none` at the operand that gave it', () => {
+        it('records a value of the wrong type under `sum`, `mul`, `any`, `all` or `none` at the operand that gave it', () => {
+            expect(detector({ match: { sum: [1, mistyped], is: 1 }, actions: REPORT }).run().failedAt).toBe('match.sum.1.api');
+            expect(detector({ match: { mul: [1, mistyped], is: 1 }, actions: REPORT }).run().failedAt).toBe('match.mul.1.api');
             expect(detector({ match: { any: [false, mistyped] }, actions: REPORT }).run().failedAt).toBe('match.any.1.api');
             expect(detector({ match: { all: [true, mistyped] }, actions: REPORT }).run().failedAt).toBe('match.all.1.api');
             expect(detector({ match: { none: [false, mistyped] }, actions: REPORT }).run().failedAt).toBe('match.none.1.api');
