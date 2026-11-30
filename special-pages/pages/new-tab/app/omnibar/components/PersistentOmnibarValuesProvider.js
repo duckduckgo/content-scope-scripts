@@ -1,5 +1,5 @@
 import { h, createContext } from 'preact';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'preact/hooks';
 import { OmnibarContext, useOmnibarService } from './OmnibarProvider.js';
 import { useTabState } from '../../tabs/TabsProvider.js';
 import { PersistentValue } from '../../tabs/PersistentValue.js';
@@ -99,30 +99,23 @@ function createPersistentList() {
  * @param {T} fallback - the value for a tab that has none yet
  */
 function createPersistentState(fallback) {
-    /**
-     * @typedef {object} PersistentState
-     * @property {PersistentValue<T>} store
-     * @property {number} generation - counts `clearAll` calls, for rendering
-     * @property {{ current: number }} latestGeneration - the same count, read by setters called after a clear
-     * @property {() => void} clearAll
-     */
+    /** @typedef {{ store: PersistentValue<T>, renderedVersion: number, clearAll: () => void }} PersistentState */
     const Context = createContext(/** @type {PersistentState|null} */ (null));
 
     /** @param {{ children: import('preact').ComponentChildren }} props */
     function Provider({ children }) {
         const [store] = useState(() => /** @type {PersistentValue<T>} */ (new PersistentValue()));
-        const latestGeneration = useRef(0);
-        const [generation, setGeneration] = useState(0);
+        // Mirrors `store.version` only to re-render consumers after a clear.
+        const [renderedVersion, setRenderedVersion] = useState(store.version);
         const { all } = useTabState();
         useEffect(() => {
             return all.subscribe((tabIds) => store.prune({ preserve: tabIds }));
         }, [all, store]);
         const clearAll = useCallback(() => {
-            store.prune({ preserve: [] });
-            latestGeneration.current += 1;
-            setGeneration(latestGeneration.current);
+            store.clear();
+            setRenderedVersion(store.version);
         }, [store]);
-        const value = useMemo(() => ({ store, generation, latestGeneration, clearAll }), [store, generation, clearAll]);
+        const value = useMemo(() => ({ store, renderedVersion, clearAll }), [store, renderedVersion, clearAll]);
 
         return <Context.Provider value={value}>{children}</Context.Provider>;
     }
@@ -130,18 +123,18 @@ function createPersistentState(fallback) {
     /** @param {string|null|undefined} tabId */
     function useStateWithLocalPersistence(tabId) {
         const persisted = useContext(Context);
-        const generation = persisted?.generation ?? 0;
-        const [state, setState] = useState(() => ({ generation, value: persisted?.store.byId(tabId) ?? fallback }));
+        const store = persisted?.store;
+        const [state, setState] = useState(() => ({ version: store?.version ?? 0, value: store?.byId(tabId) ?? fallback }));
         const setter = useCallback(
             /** @param {T} next */
             (next) => {
-                if (tabId) persisted?.store.update({ id: tabId, value: next });
-                setState({ generation: persisted?.latestGeneration.current ?? 0, value: next });
+                if (tabId) store?.update({ id: tabId, value: next });
+                setState({ version: store?.version ?? 0, value: next });
             },
-            [persisted, tabId],
+            [store, tabId],
         );
         // A value set before the latest `clearAll` is gone, including on the tab that is showing.
-        const value = state.generation === generation ? state.value : fallback;
+        const value = state.version === (store?.version ?? 0) ? state.value : fallback;
         return /** @type {const} */ ([value, setter]);
     }
 
