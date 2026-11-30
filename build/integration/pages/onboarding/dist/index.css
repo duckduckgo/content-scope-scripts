@@ -3338,6 +3338,168 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* pages/onboarding/app/v4/components/TopSitesPickerContent.module.css */
+.TopSitesPickerContent_section {
+  --top-sites-picker-accent-alt-tertiary: #90c4ef;
+  --top-sites-picker-text-primary: var(--ds-text-primary);
+  --top-sites-picker-text-secondary: var(--ds-text-secondary);
+  --top-sites-picker-hover-border: var(--ds-accent-alt-primary);
+  --top-sites-picker-picked-border: var(--top-sites-picker-accent-alt-tertiary);
+  --top-sites-picker-icon-background: #fff;
+  --top-sites-picker-plus-fill: var(--top-sites-picker-accent-alt-tertiary);
+  --top-sites-picker-plus-glyph: #fff;
+}
+.theme-dark .TopSitesPickerContent_section {
+  --top-sites-picker-accent-alt-tertiary: rgba(161, 207, 247, 0.24);
+  --top-sites-picker-text-primary: var(--color-white-at-84);
+  --top-sites-picker-text-secondary: var(--color-white-at-50);
+  --top-sites-picker-hover-border: rgba(161, 207, 247, 0.16);
+  --top-sites-picker-icon-background: #f5fbfe;
+  --top-sites-picker-plus-fill: var(--ds-accent-primary);
+  --top-sites-picker-plus-glyph: var(--ds-color-theme-default-dark-icons-primary);
+}
+.TopSitesPickerContent_section {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+.TopSitesPickerContent_header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.TopSitesPickerContent_heading {
+  margin: 0;
+  color: var(--top-sites-picker-text-primary);
+  font-size: calc(15 * var(--px-in-rem));
+  font-weight: 700;
+  line-height: calc(18 * var(--px-in-rem));
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+.TopSitesPickerContent_description {
+  margin: 0;
+  color: var(--top-sites-picker-text-secondary);
+  font-size: calc(14 * var(--px-in-rem));
+  line-height: calc(17 * var(--px-in-rem));
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+.TopSitesPickerContent_sites {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: start;
+}
+.TopSitesPickerContent_sites.TopSitesPickerContent_email {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.TopSitesPickerContent_site {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border: none;
+  border-radius: 24px;
+  background: var(--ds-accent-alt-glow-primary);
+  color: var(--top-sites-picker-text-primary);
+  font-family: var(--font-product);
+  text-align: left;
+  cursor: pointer;
+}
+.TopSitesPickerContent_email > .TopSitesPickerContent_site {
+  gap: var(--sp-3);
+}
+.TopSitesPickerContent_site:hover:not(:disabled, [data-on=true]) {
+  box-shadow: inset 0 0 0 2px var(--top-sites-picker-hover-border);
+}
+.TopSitesPickerContent_site[data-on=true] {
+  box-shadow: inset 0 0 0 2px var(--top-sites-picker-picked-border);
+}
+.TopSitesPickerContent_site:focus-visible {
+  outline: 2px solid var(--ds-accent-primary);
+  outline-offset: 2px;
+}
+.TopSitesPickerContent_site:disabled {
+  cursor: default;
+}
+.TopSitesPickerContent_icon {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--top-sites-picker-icon-background);
+  color: rgba(0, 0, 0, 0.84);
+  font-size: calc(20 * var(--px-in-rem));
+  font-weight: 700;
+}
+.TopSitesPickerContent_email .TopSitesPickerContent_icon {
+  width: 48px;
+  height: 48px;
+}
+.TopSitesPickerContent_badge {
+  position: absolute;
+  display: none;
+}
+.TopSitesPickerContent_badge > svg {
+  display: block;
+}
+.TopSitesPickerContent_check {
+  top: -8px;
+  left: 30px;
+  color: var(--ds-accent-secondary);
+}
+.TopSitesPickerContent_site[data-on=true] .TopSitesPickerContent_check {
+  display: block;
+}
+.TopSitesPickerContent_plus {
+  top: -6.33px;
+  left: 31.67px;
+  color: var(--top-sites-picker-plus-fill);
+}
+.TopSitesPickerContent_site:hover:not(:disabled, [data-on=true]) .TopSitesPickerContent_plus {
+  display: block;
+}
+.TopSitesPickerContent_plusGlyph {
+  fill: var(--top-sites-picker-plus-glyph);
+}
+.TopSitesPickerContent_text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.TopSitesPickerContent_title {
+  font-size: calc(14 * var(--px-in-rem));
+  font-weight: 700;
+  line-height: calc(18 * var(--px-in-rem));
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+.TopSitesPickerContent_siteDescription {
+  color: var(--top-sites-picker-text-secondary);
+  font-size: calc(12 * var(--px-in-rem));
+  line-height: calc(17 * var(--px-in-rem));
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+.TopSitesPickerContent_actions {
+  align-self: stretch;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+[data-platform-name=windows] .TopSitesPickerContent_actions > *:last-child {
+  order: -1;
+}
+
 /* pages/onboarding/app/v4/components/SingleStep.module.css */
 .SingleStep_layout {
   --bubble-width: 530px;
@@ -3357,6 +3519,9 @@ h2 {
 }
 .SingleStep_layout.SingleStep_chromeExtension {
   --bubble-width: 397px;
+}
+.SingleStep_layout.SingleStep_topSitesPicker {
+  --bubble-width: 700px;
 }
 .SingleStep_layout.SingleStep_hasTop {
   --bubble-height: var(--bubble-top-height);

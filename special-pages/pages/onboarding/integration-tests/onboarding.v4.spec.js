@@ -423,6 +423,20 @@ test.describe('onboarding v4', () => {
             await onboarding.startBrowsing();
         });
 
+        test('Without steps, customize advances to addressBarMode and the picker never shows', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({ stepDefinitions: null, exclude: [] });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+            await onboarding.skippedBookmarksBar();
+            await onboarding.skippedSessionRestore();
+            await onboarding.skippedShowHomeButton();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'addressBarMode' });
+        });
+
         test('Shows only the listed steps in the page order, ignoring unknown entries and exclude', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             onboarding.withInitData({
@@ -438,6 +452,93 @@ test.describe('onboarding v4', () => {
             // counts only the listed steps
             await expect(page.getByText('1 of 1')).toBeVisible();
             await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'addressBarMode' });
+        });
+    });
+
+    test.describe('Given the Top Sites picker is in steps', () => {
+        const gmail = { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail' };
+        const youtube = { id: 'youtube', url: 'https://www.youtube.com', title: 'YouTube' };
+        const wikipedia = { id: 'wikipedia', url: 'https://en.wikipedia.org', title: 'Wikipedia' };
+
+        test('A yes shows the picker with existing favorites locked, and Add sends the other picks', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: true, existingFavorites: ['https://www.youtube.com'] });
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            const youtubeSwitch = page.getByRole('switch', { name: 'YouTube', exact: true });
+            await expect(youtubeSwitch).toBeDisabled();
+            await expect(youtubeSwitch).toHaveAttribute('aria-checked', 'true');
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'topSitesPicker' });
+
+            await page.getByRole('switch', { name: 'Wikipedia', exact: true }).click();
+            await page.getByRole('switch', { name: 'Gmail', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didAddFavorites([gmail, wikipedia]);
+        });
+
+        test('Skip moves on without adding favorites', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToTopSitesPicker();
+            await page.getByRole('switch', { name: 'YouTube', exact: true }).click();
+            await page.getByRole('button', { name: 'Skip' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didFireStepCompleted({ id: 'topSitesPicker', next: 'addressBarMode' });
+            await onboarding.didNotAddFavorites();
+        });
+
+        test('As the last step, Add finishes onboarding', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToTopSitesPicker({ steps: ['welcome', 'getStarted', 'customize', 'topSitesPicker'] });
+            await page.getByRole('switch', { name: 'YouTube', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await onboarding.didAddFavorites([youtube]);
+            await onboarding.didDismissToAddressBar();
+        });
+
+        test('Amazon points at the store for init.region', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToTopSitesPicker({ region: 'GB' });
+            await page.getByRole('switch', { name: 'Amazon', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await onboarding.didAddFavorites([{ id: 'amazon', url: 'https://www.amazon.co.uk', title: 'Amazon' }]);
+        });
+
+        test('A no skips the picker and shrinks the counter', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: false });
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await expect(page.getByText('1 of 3')).toBeVisible();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await expect(page.getByText('2 of 2')).toBeVisible();
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'addressBarMode' });
+        });
+
+        test('A no with nothing after the picker finishes onboarding', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: false });
+            await onboarding.goToStepBeforeTopSitesPicker({ steps: ['welcome', 'getStarted', 'customize', 'topSitesPicker'] });
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await onboarding.didDismissToAddressBar();
+        });
+
+        test('No answer skips the picker after the timeout', async ({ page }, workerInfo) => {
+            test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.holdRequests(['shouldShowTopSitesPicker']);
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 4000 });
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'addressBarMode' });
         });
     });
 

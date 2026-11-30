@@ -18447,7 +18447,7 @@
       }
       let nextOrder = state.order;
       if (action.exclude) {
-        nextOrder = state.order.filter((id) => !action.exclude?.includes(id));
+        nextOrder = state.order.filter((id) => id === state.activeStep || !action.exclude?.includes(id));
       }
       return {
         ...state,
@@ -18459,7 +18459,8 @@
     switch (state.status.kind) {
       case "idle": {
         switch (action.kind) {
-          case "update-system-value": {
+          case "update-system-value":
+          case "top-sites-picker-ask": {
             return { ...state, status: { kind: "executing", action } };
           }
           case "error-boundary": {
@@ -18511,9 +18512,16 @@
         }
       }
       case "executing": {
+        if (state.status.action.kind === "top-sites-picker-ask") {
+          if (action.kind !== "top-sites-picker-answer") return state;
+          return { ...applyTopSitesPickerAnswer(state, action), status: { kind: "idle" } };
+        }
         switch (action.kind) {
           case "telemetry":
             return state;
+          case "title-complete": {
+            return { ...state, activeStepVisible: true };
+          }
           case "exec-complete": {
             if (state.step.kind === "settings") {
               const currentRow = state.step.rows[state.activeRow];
@@ -18568,6 +18576,20 @@
     }
     return state;
   }
+  function applyTopSitesPickerAnswer(state, action) {
+    if (!action.show) {
+      return { ...state, order: state.order.filter((id) => id !== "topSitesPicker") };
+    }
+    const topSitesPicker = state.stepDefinitions.topSitesPicker;
+    if (!action.existingFavorites || topSitesPicker?.id !== "topSitesPicker") return state;
+    return {
+      ...state,
+      stepDefinitions: {
+        ...state.stepDefinitions,
+        topSitesPicker: { ...topSitesPicker, existingFavorites: action.existingFavorites }
+      }
+    };
+  }
   function GlobalProvider({ order, children, stepDefinitions: stepDefinitions2, messaging: messaging2, firstPage = "welcome" }) {
     const [state, dispatch] = y2(reducer, {
       status: { kind: "idle" },
@@ -18599,17 +18621,23 @@
     const platform = usePlatformName();
     const proxy = q2(
       (msg) => {
+        if (msg.kind === "advance" && nextStepId(state.order, state.activeStep) === "topSitesPicker") {
+          dispatch({ kind: "top-sites-picker-ask" });
+          askTopSitesPicker(messaging2).then((answer) => {
+            const nextOrder = answer.show ? state.order : state.order.filter((id) => id !== "topSitesPicker");
+            dispatch({ kind: "top-sites-picker-answer", ...answer });
+            if (nextStepId(nextOrder, state.activeStep) === null) {
+              messaging2.dismissToAddressBar();
+              return;
+            }
+            dispatch({ kind: "advance" });
+            reportStepCompleted(state, nextOrder, messaging2);
+          }).catch((e3) => console.warn("handling the picker answer failed", e3));
+          return;
+        }
         dispatch(msg);
         if (msg.kind === "advance") {
-          const currentIndex = state.order.indexOf(state.activeStep);
-          const next = state.order[currentIndex + 1] ?? null;
-          messaging2.stepCompleted({ id: state.activeStep, next });
-          if (next) {
-            const nextStepDef = state.stepDefinitions[next];
-            if (nextStepDef?.kind === "settings" && nextStepDef.rows[0]) {
-              messaging2.telemetryEvent({ attributes: { name: "row_shown", value: nextStepDef.rows[0] } });
-            }
-          }
+          reportStepCompleted(state, state.order, messaging2);
         }
         if (msg.kind === "show-overlay" && msg.overlay === "dock-instructions") {
           messaging2.telemetryEvent({ attributes: { name: "dock_instructions_shown" } });
@@ -18628,6 +18656,9 @@
         }
         if (msg.kind === "submit-query") {
           messaging2.submitQuery(msg.params);
+        }
+        if (msg.kind === "add-favorites") {
+          messaging2.addFavorites(msg.params);
         }
         if (msg.kind === "request-chrome-extension") {
           messaging2.requestChromeExtensionInstall();
@@ -18658,7 +18689,7 @@
     }, [state.status.kind, messaging2]);
     h2(() => {
       if (state.status.kind !== "executing") return;
-      if (state.status.action.kind !== "update-system-value") throw new Error("only update-system-value is currently supported");
+      if (state.status.action.kind !== "update-system-value") return;
       const action = state.status.action;
       handleSystemSettingUpdate(action, messaging2, platform).then((payload) => {
         dispatch({
@@ -18681,6 +18712,40 @@
       });
     }, [state.status.kind, messaging2]);
     return /* @__PURE__ */ k(GlobalContext.Provider, { value: state }, /* @__PURE__ */ k(GlobalDispatch.Provider, { value: proxy }, children));
+  }
+  function nextStepId(order, activeStep) {
+    return order[order.indexOf(activeStep) + 1] ?? null;
+  }
+  function reportStepCompleted(state, order, messaging2) {
+    const next = nextStepId(order, state.activeStep);
+    messaging2.stepCompleted({ id: state.activeStep, next });
+    if (next) {
+      const nextStepDef = state.stepDefinitions[next];
+      if (nextStepDef?.kind === "settings" && nextStepDef.rows[0]) {
+        messaging2.telemetryEvent({ attributes: { name: "row_shown", value: nextStepDef.rows[0] } });
+      }
+    }
+  }
+  var PICKER_ANSWER_TIMEOUT_MS = 2e3;
+  async function askTopSitesPicker(messaging2, timeoutMs = PICKER_ANSWER_TIMEOUT_MS) {
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+    });
+    try {
+      const answer = await Promise.race([messaging2.shouldShowTopSitesPicker(), timeout]);
+      if (answer === null) console.warn(`shouldShowTopSitesPicker got no answer within ${timeoutMs}ms, skipping the picker`);
+      if (answer?.show !== true) return { show: false };
+      return {
+        show: true,
+        existingFavorites: Array.isArray(answer.existingFavorites) ? answer.existingFavorites : void 0
+      };
+    } catch (e3) {
+      console.warn("shouldShowTopSitesPicker failed, skipping the picker", e3);
+      return { show: false };
+    } finally {
+      clearTimeout(timer);
+    }
   }
   async function handleSystemSettingUpdate(action, messaging2, platform) {
     const { id, payload } = action;
@@ -20036,6 +20101,62 @@
     getStarted_launchOnStartup_label: {
       title: "Open DuckDuckGo when your computer starts up",
       note: "Windows onboarding checkbox for opening the browser at Windows sign-in."
+    },
+    topSitesPicker_title: {
+      title: "Want to add some popular sites to your favorites?",
+      note: "Title of the onboarding step where the user picks popular sites to add to their favorites."
+    },
+    topSitesPicker_section_email: {
+      title: "Add your email",
+      note: "Heading above the email provider options on the Top Sites picker step. The user can pick several."
+    },
+    topSitesPicker_section_email_description: {
+      title: "DuckDuckGo blocks trackers on websites you visit from your emails.",
+      note: "Line under the email heading on the Top Sites picker step."
+    },
+    topSitesPicker_section_popular: {
+      title: "Add popular sites",
+      note: "Heading above the popular site options on the Top Sites picker step."
+    },
+    topSitesPicker_section_popular_description: {
+      title: "Here\u2019s how DuckDuckGo helps you on each site.",
+      note: "Line under the popular sites heading on the Top Sites picker step. Each site's card then says what DuckDuckGo does on that site."
+    },
+    topSitesPicker_site_youtube: {
+      title: "Free video ad blocking comes built into DuckDuckGo.",
+      note: "Line on the YouTube card of the Top Sites picker step."
+    },
+    topSitesPicker_site_reddit: {
+      title: "Block trackers on sites you open from Reddit.",
+      note: "Line on the Reddit card of the Top Sites picker step."
+    },
+    topSitesPicker_site_amazon: {
+      title: "Limit what Amazon learns about you elsewhere.",
+      note: "Line on the Amazon card of the Top Sites picker step."
+    },
+    topSitesPicker_site_facebook: {
+      title: "See fewer targeted ads in your feed.",
+      note: "Line on the Facebook card of the Top Sites picker step."
+    },
+    topSitesPicker_site_bbcNews: {
+      title: "No cookie pop-ups getting in the way of your news.",
+      note: "Line on the BBC News card of the Top Sites picker step."
+    },
+    topSitesPicker_site_netflix: {
+      title: "Netflix works just like it does in other browsers.",
+      note: "Line on the Netflix card of the Top Sites picker step."
+    },
+    topSitesPicker_add: {
+      title: "Add to Favorites",
+      note: "Button on the Top Sites picker step that adds the picked sites to the user's favorites and moves on."
+    },
+    topSitesPicker_skip: {
+      title: "Skip",
+      note: "Button on the Top Sites picker step that moves on without adding any favorites."
+    },
+    topSitesPicker_subtitle: {
+      title: "I\u2019ll keep them a click away on your home screen.",
+      note: "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
     }
   };
 
@@ -20106,11 +20227,23 @@
     "makeDefaultSingle",
     "duckPlayerSingle",
     "customize",
+    "topSitesPicker",
     "addressBarMode",
     "searchOrChat"
   ];
-  var ORDER_V4 = ["welcome", "getStarted", "makeDefaultSingle", "systemSettings", "duckPlayerSingle", "customize", "addressBarMode"];
-  var STEPS_ORDER = [...ORDER_V4, "searchOrChat"];
+  var STEPS_ORDER = [
+    "welcome",
+    "getStarted",
+    "makeDefaultSingle",
+    "systemSettings",
+    "duckPlayerSingle",
+    "customize",
+    "topSitesPicker",
+    "addressBarMode",
+    "searchOrChat"
+  ];
+  var OPT_IN_STEPS = ["topSitesPicker", "searchOrChat"];
+  var ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
   function useTypedTranslation() {
     return {
       t: x2(TranslationContext).t
@@ -20242,6 +20375,7 @@
     systemSettings: "background-02",
     duckPlayerSingle: "background-02",
     customize: "background-03",
+    topSitesPicker: "background-04",
     addressBarMode: "background-04",
     searchOrChat: "background-02"
   };
@@ -20282,7 +20416,7 @@
   }
 
   // pages/onboarding/app/v4/components/SingleStep.js
-  var import_classnames19 = __toESM(require_classnames(), 1);
+  var import_classnames20 = __toESM(require_classnames(), 1);
 
   // pages/onboarding/app/v4/components/Bubble.js
   var import_classnames4 = __toESM(require_classnames(), 1);
@@ -20442,16 +20576,13 @@
         onExitComplete?.();
       }
     };
-    const containerCallback = (el) => {
-      containerRef.current = el;
-      if (el && isReducedMotion && exiting) {
-        onExitComplete?.();
-      }
-    };
+    h2(() => {
+      if (isReducedMotion && exiting) onExitComplete?.();
+    }, [isReducedMotion, exiting]);
     return /* @__PURE__ */ k("div", { class: (0, import_classnames4.default)(Bubble_default.bubble, className), ...props }, /* @__PURE__ */ k("div", { ref: frameRef, class: Bubble_default.frame }, /* @__PURE__ */ k(BottomLeftTail, { active: tail === "bottom-left" }), /* @__PURE__ */ k(RightTail, { active: tail === "right" })), progress && /* @__PURE__ */ k("div", { ref: progressBadgeRef, class: Bubble_default.progressBadge }, /* @__PURE__ */ k(ProgressIndicator, { current: progress.current, total: progress.total })), /* @__PURE__ */ k(
       "div",
       {
-        ref: containerCallback,
+        ref: containerRef,
         class: (0, import_classnames4.default)(Bubble_default.container, {
           [Bubble_default.fadeOut]: isMounted.current && exiting,
           [Bubble_default.deferred]: isMounted.current && !exiting && fadeInMode === "deferred",
@@ -22192,6 +22323,143 @@
     return /* @__PURE__ */ k(SearchIcon, null);
   }
 
+  // pages/onboarding/app/v4/components/TopSitesPickerContent.js
+  var import_classnames19 = __toESM(require_classnames(), 1);
+
+  // pages/onboarding/app/v4/data/existing-favorites.js
+  function urlKey(url2) {
+    try {
+      const { hostname, pathname } = new URL(url2);
+      return { host: hostname.replace(/^www\./, ""), path: pathname.replace(/\/+$/, "") };
+    } catch {
+      return null;
+    }
+  }
+  function existingSiteIds(sites, existingFavorites) {
+    const existing = existingFavorites.map(urlKey).filter((key2) => key2 !== null);
+    return sites.filter((site) => {
+      const key2 = urlKey(site.url);
+      if (key2 === null) return false;
+      return existing.some(
+        (favorite) => favorite.host === key2.host && (favorite.path === key2.path || favorite.path.startsWith(key2.path + "/"))
+      );
+    }).map((site) => site.id);
+  }
+
+  // pages/onboarding/app/v4/components/TopSitesPickerContent.module.css
+  var TopSitesPickerContent_default = {
+    section: "TopSitesPickerContent_section",
+    header: "TopSitesPickerContent_header",
+    heading: "TopSitesPickerContent_heading",
+    description: "TopSitesPickerContent_description",
+    sites: "TopSitesPickerContent_sites",
+    email: "TopSitesPickerContent_email",
+    site: "TopSitesPickerContent_site",
+    icon: "TopSitesPickerContent_icon",
+    badge: "TopSitesPickerContent_badge",
+    check: "TopSitesPickerContent_check",
+    plus: "TopSitesPickerContent_plus",
+    plusGlyph: "TopSitesPickerContent_plusGlyph",
+    text: "TopSitesPickerContent_text",
+    title: "TopSitesPickerContent_title",
+    siteDescription: "TopSitesPickerContent_siteDescription",
+    actions: "TopSitesPickerContent_actions"
+  };
+
+  // pages/onboarding/app/v4/components/TopSitesPickerContent.js
+  var SECTIONS = ["email", "popular"];
+  function TopSitesPickerContent({ step, addFavorites, advance }) {
+    const { t: t3 } = useTypedTranslation();
+    const idPrefix2 = g2();
+    const [pickedIds, setPickedIds] = d2(
+      /** @type {string[]} */
+      []
+    );
+    const [done, setDone] = d2(false);
+    const finished = A2(false);
+    const sites = step.sites ?? [];
+    const existingIds = existingSiteIds(sites, step.existingFavorites ?? []);
+    const picks = sites.filter((site) => pickedIds.includes(site.id) && !existingIds.includes(site.id));
+    const toggle = (site) => {
+      setPickedIds((ids) => {
+        if (ids.includes(site.id)) return ids.filter((id) => id !== site.id);
+        return [...ids, site.id];
+      });
+    };
+    const add3 = () => {
+      const [first, ...rest] = picks.map(({ id, url: url2, title }) => ({ id, url: url2, title }));
+      if (finished.current || !first) return;
+      finished.current = true;
+      setDone(true);
+      addFavorites({ favorites: [first, ...rest] });
+      advance();
+    };
+    const skip = () => {
+      if (finished.current) return;
+      finished.current = true;
+      setDone(true);
+      advance();
+    };
+    const headers = {
+      email: { heading: t3("topSitesPicker_section_email"), description: t3("topSitesPicker_section_email_description") },
+      popular: { heading: t3("topSitesPicker_section_popular"), description: t3("topSitesPicker_section_popular_description") }
+    };
+    const siteDescriptions = {
+      youtube: t3("topSitesPicker_site_youtube"),
+      reddit: t3("topSitesPicker_site_reddit"),
+      amazon: t3("topSitesPicker_site_amazon"),
+      facebook: t3("topSitesPicker_site_facebook"),
+      bbcNews: t3("topSitesPicker_site_bbcNews"),
+      netflix: t3("topSitesPicker_site_netflix")
+    };
+    return /* @__PURE__ */ k(Container, null, SECTIONS.map((section) => {
+      const sectionSites = sites.filter((site) => site.section === section);
+      if (sectionSites.length === 0) return null;
+      return /* @__PURE__ */ k("div", { key: section, class: TopSitesPickerContent_default.section }, /* @__PURE__ */ k("div", { class: TopSitesPickerContent_default.header }, /* @__PURE__ */ k("h3", { class: TopSitesPickerContent_default.heading }, headers[section].heading), /* @__PURE__ */ k("p", { class: TopSitesPickerContent_default.description }, headers[section].description)), /* @__PURE__ */ k("div", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.sites, TopSitesPickerContent_default[section]) }, sectionSites.map((site, index2) => {
+        const existing = existingIds.includes(site.id);
+        const on = existing || pickedIds.includes(site.id);
+        const description = siteDescriptions[site.id];
+        const titleId = `${idPrefix2}-${section}-${index2}-title`;
+        const descriptionId = `${idPrefix2}-${section}-${index2}-description`;
+        return /* @__PURE__ */ k(
+          "button",
+          {
+            key: site.id,
+            type: "button",
+            role: "switch",
+            "aria-checked": on,
+            "aria-labelledby": titleId,
+            "aria-describedby": description ? descriptionId : void 0,
+            class: TopSitesPickerContent_default.site,
+            "data-on": on,
+            disabled: done || existing,
+            onClick: () => toggle(site)
+          },
+          /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.icon, "aria-hidden": "true" }, site.title.charAt(0), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.plus) }, /* @__PURE__ */ k(PlusBadge, null)), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.check) }, /* @__PURE__ */ k(CheckBadge, null))),
+          /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.text }, /* @__PURE__ */ k("span", { id: titleId, class: TopSitesPickerContent_default.title }, site.title), description && /* @__PURE__ */ k("span", { id: descriptionId, class: TopSitesPickerContent_default.siteDescription }, description))
+        );
+      })));
+    }), /* @__PURE__ */ k("div", { class: TopSitesPickerContent_default.actions }, /* @__PURE__ */ k(Button, { variant: "secondary", onClick: skip, disabled: done }, t3("topSitesPicker_skip")), /* @__PURE__ */ k(Button, { variant: "primary", onClick: add3, disabled: done || picks.length === 0 }, t3("topSitesPicker_add"))));
+  }
+  function PlusBadge() {
+    return /* @__PURE__ */ k("svg", { width: "20.6667", height: "20.6667", viewBox: "0 0 20.6667 20.6667", "aria-hidden": "true" }, /* @__PURE__ */ k("circle", { cx: "10.3333", cy: "10.3333", r: "10.3333", fill: "#fff" }), /* @__PURE__ */ k("circle", { cx: "10.3333", cy: "10.3333", r: "8.3333", fill: "currentColor" }), /* @__PURE__ */ k(
+      "path",
+      {
+        class: TopSitesPickerContent_default.plusGlyph,
+        d: "M9.58333 14.0833V11.0833H6.33333C5.91912 11.0833 5.58333 10.7475 5.58333 10.3333C5.58334 9.91913 5.91912 9.58333 6.33333 9.58333H9.58333V6.58333C9.58333 6.16912 9.91912 5.83333 10.3333 5.83333C10.7475 5.83333 11.0833 6.16912 11.0833 6.58333V9.58333H14.3333L14.3719 9.58431C14.7682 9.60439 15.0833 9.93206 15.0833 10.3333C15.0833 10.7346 14.7682 11.0623 14.3719 11.0824L14.3333 11.0833H11.0833V14.0833C11.0833 14.4975 10.7475 14.8333 10.3333 14.8333C9.91912 14.8333 9.58333 14.4975 9.58333 14.0833Z"
+      }
+    ));
+  }
+  function CheckBadge() {
+    return /* @__PURE__ */ k("svg", { width: "24", height: "24", viewBox: "0 0 24 24", "aria-hidden": "true" }, /* @__PURE__ */ k("circle", { cx: "12", cy: "12", r: "12", fill: "#fff" }), /* @__PURE__ */ k("circle", { cx: "12", cy: "12", r: "10", fill: "currentColor" }), /* @__PURE__ */ k(
+      "path",
+      {
+        fill: "#fff",
+        d: "M16.7858 10.2748C17.0756 9.97891 17.0707 9.50406 16.7748 9.2142C16.4789 8.92434 16.0041 8.92924 15.7142 9.22513L11.2201 13.8129C11.0237 14.0134 10.7008 14.0134 10.5043 13.8129L8.28577 11.5481C7.99591 11.2522 7.52106 11.2473 7.22516 11.5372C6.92927 11.827 6.92437 12.3019 7.21423 12.5978L9.43279 14.8625C10.2174 15.6635 11.507 15.6635 12.2916 14.8625L16.7858 10.2748Z"
+      }
+    ));
+  }
+
   // pages/onboarding/app/v4/data/data.js
   var stepsConfig = {
     welcome: ({ advance }) => {
@@ -22280,6 +22548,31 @@
         bottomBubble: { content: /* @__PURE__ */ k(SettingsContent, { advance: enqueueNext, dismiss, updateSystemValue }) },
         showProgress: true,
         bounceKey: `${activeStep}-${activeRow}`
+      };
+    },
+    topSitesPicker: ({ t: t3, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
+      const { order, activeStep } = globalState;
+      const step = (
+        /** @type {import('../../types').TopSitesPickerStep} */
+        globalState.step
+      );
+      const isLastStep = order[order.length - 1] === activeStep;
+      return {
+        topBubble: {
+          content: /* @__PURE__ */ k(
+            StepHeader,
+            {
+              title: t3("topSitesPicker_title"),
+              subtitle: t3("topSitesPicker_subtitle"),
+              onTitleComplete
+            }
+          )
+        },
+        bottomBubble: {
+          content: /* @__PURE__ */ k(TopSitesPickerContent, { step, addFavorites, advance: isLastStep ? dismiss : enqueueNext })
+        },
+        showProgress: true,
+        bubbleWidth: "topSitesPicker"
       };
     },
     addressBarMode: ({ t: t3, globalState, enqueueNext, dismiss, onTitleComplete, updateSystemValue }) => {
@@ -22442,6 +22735,61 @@
     searchOrChat: {
       id: "searchOrChat",
       kind: "info"
+    },
+    topSitesPicker: {
+      id: "topSitesPicker",
+      kind: "info",
+      // Gmail and Outlook use the hosts their short domains redirect to, so they match imported favorites
+      sites: [
+        { id: "gmail", url: "https://mail.google.com", title: "Gmail", section: "email" },
+        { id: "outlook", url: "https://outlook.live.com", title: "Outlook", section: "email" },
+        { id: "yahooMail", url: "https://mail.yahoo.com", title: "Yahoo Mail", section: "email" },
+        { id: "youtube", url: "https://www.youtube.com", title: "YouTube", section: "popular" },
+        { id: "reddit", url: "https://www.reddit.com", title: "Reddit", section: "popular" },
+        { id: "facebook", url: "https://www.facebook.com", title: "Facebook", section: "popular" },
+        { id: "netflix", url: "https://www.netflix.com", title: "Netflix", section: "popular" },
+        { id: "bbcNews", url: "https://www.bbc.com/news", title: "BBC News", section: "popular" },
+        {
+          id: "wikipedia",
+          url: "https://en.wikipedia.org",
+          urlTemplate: "https://{locale}.wikipedia.org",
+          title: "Wikipedia",
+          section: "popular"
+        },
+        {
+          id: "amazon",
+          url: "https://www.amazon.com",
+          urlByRegion: {
+            CA: "https://www.amazon.ca",
+            MX: "https://www.amazon.com.mx",
+            BR: "https://www.amazon.com.br",
+            GB: "https://www.amazon.co.uk",
+            IE: "https://www.amazon.ie",
+            DE: "https://www.amazon.de",
+            AT: "https://www.amazon.de",
+            CH: "https://www.amazon.de",
+            FR: "https://www.amazon.fr",
+            IT: "https://www.amazon.it",
+            ES: "https://www.amazon.es",
+            PT: "https://www.amazon.es",
+            NL: "https://www.amazon.nl",
+            BE: "https://www.amazon.com.be",
+            SE: "https://www.amazon.se",
+            PL: "https://www.amazon.pl",
+            TR: "https://www.amazon.com.tr",
+            IN: "https://www.amazon.in",
+            JP: "https://www.amazon.co.jp",
+            SG: "https://www.amazon.sg",
+            AU: "https://www.amazon.com.au",
+            NZ: "https://www.amazon.com.au",
+            AE: "https://www.amazon.ae",
+            SA: "https://www.amazon.sa"
+          },
+          title: "Amazon",
+          section: "popular"
+        }
+      ],
+      existingFavorites: []
     }
   };
 
@@ -22468,6 +22816,7 @@
     const enqueueNext = () => dispatch({ kind: "enqueue-next" });
     const dismiss = () => dispatch({ kind: "dismiss" });
     const submitQuery = (params) => dispatch({ kind: "submit-query", params });
+    const addFavorites = (params) => dispatch({ kind: "add-favorites", params });
     const onTitleComplete = () => dispatch({ kind: "title-complete" });
     const updateSystemValue = (id, payload, current) => dispatch({
       kind: "update-system-value",
@@ -22484,6 +22833,7 @@
       enqueueNext,
       dismiss,
       submitQuery,
+      addFavorites,
       onTitleComplete,
       updateSystemValue,
       isShortViewport
@@ -22502,6 +22852,7 @@
     layout: "SingleStep_layout",
     narrow: "SingleStep_narrow",
     chromeExtension: "SingleStep_chromeExtension",
+    topSitesPicker: "SingleStep_topSitesPicker",
     hasTop: "SingleStep_hasTop",
     hasBottom: "SingleStep_hasBottom",
     topBubble: "SingleStep_topBubble",
@@ -22560,11 +22911,12 @@
     return /* @__PURE__ */ k(
       "div",
       {
-        class: (0, import_classnames19.default)(SingleStep_default.layout, {
+        class: (0, import_classnames20.default)(SingleStep_default.layout, {
           [SingleStep_default.hasTop]: !!topBubble,
           [SingleStep_default.hasBottom]: !!bottomBubble,
           [SingleStep_default.narrow]: bubbleWidth === "narrow",
-          [SingleStep_default.chromeExtension]: bubbleWidth === "chromeExtension"
+          [SingleStep_default.chromeExtension]: bubbleWidth === "chromeExtension",
+          [SingleStep_default.topSitesPicker]: bubbleWidth === "topSitesPicker"
         }),
         style: layoutStyle
       },
@@ -22635,6 +22987,23 @@
       }
     };
     return /* @__PURE__ */ k("div", { style: "position: fixed; bottom: 0; left: 0; width: 50px; height: 50px", onClick: handler, "data-testid": "skip" });
+  }
+
+  // pages/onboarding/app/v4/data/site-urls.js
+  function resolveSiteUrl(site, { locale, region }) {
+    const regionUrl = region ? site.urlByRegion?.[region.toUpperCase()] : void 0;
+    if (regionUrl) return regionUrl;
+    const language = locale?.toLowerCase() ?? "";
+    if (site.urlTemplate && /^[a-z]{2}$/.test(language)) {
+      return site.urlTemplate.replace("{locale}", language);
+    }
+    return site.url;
+  }
+  function resolveSiteUrls(sites, where) {
+    return sites.map((site) => {
+      const url2 = resolveSiteUrl(site, where);
+      return url2 === site.url ? site : { ...site, url: url2 };
+    });
   }
 
   // pages/onboarding/app/settings.js
@@ -22769,6 +23138,21 @@
       return this;
     }
     /**
+     * @param {{ locale?: string | null, region?: string | null }} where
+     * @return {Settings}
+     */
+    withResolvedSiteUrls(where) {
+      const topSitesPicker = this.stepDefinitions.topSitesPicker;
+      if (topSitesPicker?.id !== "topSitesPicker" || !topSitesPicker.sites) return this;
+      return new _Settings({
+        ...this,
+        stepDefinitions: {
+          ...this.stepDefinitions,
+          topSitesPicker: { ...topSitesPicker, sites: resolveSiteUrls(topSitesPicker.sites, where) }
+        }
+      });
+    }
+    /**
      * @param {import('./types.js').StepDefinitions | Record<string, any> | null | undefined} stepDefinitions
      * @return {Settings}
      */
@@ -22823,7 +23207,7 @@
       console.error("Could not load locale", environment.locale, e3);
       return onboarding_default;
     });
-    const settings = new Settings().withPlatformName(baseEnvironment2.injectName).withPlatformName(init2.platform?.name).withPlatformName(baseEnvironment2.urlParams.get("platform")).withSteps(init2.steps).withSteps(environment.urlParams.getAll("steps")).withStepDefinitions(init2.stepDefinitions).withExcludedScreens(init2.exclude).withExcludedScreens(environment.urlParams.getAll("exclude")).withFirst(environment.urlParams.get("page")).withTypingEffect(environment.urlParams.get("typingEffect"));
+    const settings = new Settings().withPlatformName(baseEnvironment2.injectName).withPlatformName(init2.platform?.name).withPlatformName(baseEnvironment2.urlParams.get("platform")).withSteps(init2.steps).withSteps(environment.urlParams.getAll("steps")).withStepDefinitions(init2.stepDefinitions).withResolvedSiteUrls({ locale: environment.locale, region: environment.urlParams.get("region") ?? init2.region }).withExcludedScreens(init2.exclude).withExcludedScreens(environment.urlParams.getAll("exclude")).withFirst(environment.urlParams.get("page")).withTypingEffect(environment.urlParams.get("typingEffect"));
     const root2 = document.querySelector("#app");
     if (!root2) throw new Error("could not render, root element missing");
     if (environment.display === "app") {
@@ -22860,7 +23244,8 @@
         );
         switch (msg.method) {
           case "setOnboardingInstallOptions":
-          case "submitQuery": {
+          case "submitQuery":
+          case "addFavorites": {
             break;
           }
           default: {
@@ -22933,6 +23318,16 @@
               exclude: [],
               locale: "en",
               env: "development"
+            });
+          }
+          case "shouldShowTopSitesPicker": {
+            if (url.searchParams.get("topSitesPicker") === "hide") {
+              return Promise.resolve({ show: false });
+            }
+            const existingFavorites = url.searchParams.get("existingFavorites");
+            return Promise.resolve({
+              show: true,
+              ...existingFavorites ? { existingFavorites: existingFavorites.split(",") } : {}
             });
           }
           case "requestImport":
@@ -23065,6 +23460,13 @@
       return this.messaging.request("requestImport");
     }
     /**
+     * Native enrolls the user in the experiment if they're under the favorites threshold, then answers.
+     * @returns {Promise<import('../types/onboarding.ts').ShouldShowTopSitesPickerRequest['result']>}
+     */
+    shouldShowTopSitesPicker() {
+      return this.messaging.request("shouldShowTopSitesPicker");
+    }
+    /**
      * Sent when the user wants to set DuckDuckGo as their default browser. The UI will remain
      * in a loading state until the native layer sends a response.
      *
@@ -23102,6 +23504,13 @@
      */
     submitQuery(params) {
       this.messaging.notify("submitQuery", params);
+    }
+    /**
+     * Sent when the user clicks Add on the topSitesPicker step.
+     * @param {import('../types/onboarding.ts').AddFavorites} params
+     */
+    addFavorites(params) {
+      this.messaging.notify("addFavorites", params);
     }
     /**
      * This will be sent if the application has loaded, but a client-side error
