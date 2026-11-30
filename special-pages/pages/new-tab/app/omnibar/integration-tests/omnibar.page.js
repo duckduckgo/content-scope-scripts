@@ -405,6 +405,14 @@ export class OmnibarPage {
         return this.toolsMenu().getByRole('menuitemcheckbox', { name: /Create Image/ });
     }
 
+    createImageSuggestionsTab() {
+        return this.page.getByRole('tab', { name: 'Open create and edit images suggestions' });
+    }
+
+    editPhotoSuggestion() {
+        return this.page.getByRole('button', { name: 'Edit Photo' });
+    }
+
     createImageChip() {
         return this.context().getByRole('button', { name: 'Create Image' });
     }

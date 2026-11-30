@@ -20,36 +20,39 @@ function useTabModelId() {
  * @returns {(active: boolean) => void}
  */
 export function useSetImageGenerationActive() {
-    const { setImageGenerationActive, imageGenerationModelId } = useContext(OmnibarContext);
+    const { setImageGenerationActive, announcedImageGeneration } = useContext(OmnibarContext);
     const tabModelId = useTabModelId();
     return useCallback(
         (active) => {
             const modelId = active ? tabModelId : undefined;
-            imageGenerationModelId.current = active ? modelId : null;
+            announcedImageGeneration.current = active ? { modelId } : null;
             setImageGenerationActive(active, modelId);
         },
-        [setImageGenerationActive, imageGenerationModelId, tabModelId],
+        [setImageGenerationActive, announcedImageGeneration, tabModelId],
     );
 }
 
 /**
- * Create Image is one selection for every tab. With per-tab picks, while it stays on, native hears the shown tab's
- * model again when it differs from the one native last heard.
+ * Keeps native in step with Create Image when no toggle announced it: it's turned off when config takes the tool
+ * away, and with per-tab picks the shown tab's model is sent again when it differs from the one native last heard.
  */
 export function useAnnounceImageGenerationForShownTab() {
-    const { state, setImageGenerationActive, imageGenerationModelId } = useContext(OmnibarContext);
+    const { state, setImageGenerationActive, announcedImageGeneration } = useContext(OmnibarContext);
     const { keptPerTab } = useModelPick();
     const { imageGenerationActive } = useActiveTools();
     const tabModelId = useTabModelId();
-    const announcesShownTab = keptPerTab && state.config?.enableUpdatedCreateImage === true && imageGenerationActive;
+    const createImageOn = state.config?.enableUpdatedCreateImage === true && imageGenerationActive;
 
     useEffect(() => {
-        if (!announcesShownTab) {
-            imageGenerationModelId.current = null;
+        const announced = announcedImageGeneration.current;
+        if (!createImageOn) {
+            if (!announced) return;
+            announcedImageGeneration.current = null;
+            setImageGenerationActive(false);
             return;
         }
-        if (imageGenerationModelId.current === tabModelId) return;
-        imageGenerationModelId.current = tabModelId;
+        if (!keptPerTab || announced?.modelId === tabModelId) return;
+        announcedImageGeneration.current = { modelId: tabModelId };
         setImageGenerationActive(true, tabModelId);
-    }, [announcesShownTab, tabModelId, setImageGenerationActive, imageGenerationModelId]);
+    }, [createImageOn, keptPerTab, tabModelId, setImageGenerationActive, announcedImageGeneration]);
 }

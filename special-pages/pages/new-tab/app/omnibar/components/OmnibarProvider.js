@@ -113,10 +113,10 @@ export const OmnibarContext = createContext({
      */
     activeTool: null,
     /**
-     * The model native last heard for Create Image while it's on, `null` while it's off. Survives tab switches.
-     * @type {{ current: string | null | undefined }}
+     * What native last heard when Create Image was turned on, `null` once it's off. Survives tab switches.
+     * @type {{ current: { modelId?: string } | null }}
      */
-    imageGenerationModelId: { current: null },
+    announcedImageGeneration: { current: null },
     /** @type {(tool: import('./chat-tools/tools-menu/ToolsMenu').ToolId | null) => void} */
     setActiveTool: () => {
         throw new Error('must implement');
@@ -355,7 +355,7 @@ export function OmnibarProvider(props) {
 
     const [activeTool, setActiveTool] = useState(/** @type {import('./chat-tools/tools-menu/ToolsMenu').ToolId | null} */ (null));
 
-    const imageGenerationModelId = useRef(/** @type {string | null | undefined} */ (null));
+    const announcedImageGeneration = useRef(/** @type {{ modelId?: string } | null} */ (null));
 
     /** @type {(active: boolean, modelId?: string) => void} */
     const setImageGenerationActive = useCallback(
@@ -497,7 +497,7 @@ export function OmnibarProvider(props) {
                 dismissCreateImageModelSwitch,
                 setImageGenerationActive,
                 activeTool,
-                imageGenerationModelId,
+                announcedImageGeneration,
                 setActiveTool,
                 attachmentPrivacyDisclaimerShown,
                 openAttachmentPrivacyLearnMore,

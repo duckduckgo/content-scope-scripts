@@ -1,5 +1,5 @@
 import { h, createContext } from 'preact';
-import { useCallback, useContext, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { OmnibarContext, useOmnibarService } from './OmnibarProvider.js';
 import { useTabState } from '../../tabs/TabsProvider.js';
 import { PersistentValue } from '../../tabs/PersistentValue.js';
@@ -99,12 +99,19 @@ function createPersistentList() {
  * @param {T} fallback - the value for a tab that has none yet
  */
 function createPersistentState(fallback) {
-    /** @typedef {{ store: PersistentValue<T>, generation: number, clearAll: () => void }} PersistentState */
+    /**
+     * @typedef {object} PersistentState
+     * @property {PersistentValue<T>} store
+     * @property {number} generation - counts `clearAll` calls, for rendering
+     * @property {{ current: number }} latestGeneration - the same count, read by setters called after a clear
+     * @property {() => void} clearAll
+     */
     const Context = createContext(/** @type {PersistentState|null} */ (null));
 
     /** @param {{ children: import('preact').ComponentChildren }} props */
     function Provider({ children }) {
         const [store] = useState(() => /** @type {PersistentValue<T>} */ (new PersistentValue()));
+        const latestGeneration = useRef(0);
         const [generation, setGeneration] = useState(0);
         const { all } = useTabState();
         useEffect(() => {
@@ -112,9 +119,10 @@ function createPersistentState(fallback) {
         }, [all, store]);
         const clearAll = useCallback(() => {
             store.prune({ preserve: [] });
-            setGeneration((current) => current + 1);
+            latestGeneration.current += 1;
+            setGeneration(latestGeneration.current);
         }, [store]);
-        const value = useMemo(() => ({ store, generation, clearAll }), [store, generation, clearAll]);
+        const value = useMemo(() => ({ store, generation, latestGeneration, clearAll }), [store, generation, clearAll]);
 
         return <Context.Provider value={value}>{children}</Context.Provider>;
     }
@@ -128,9 +136,9 @@ function createPersistentState(fallback) {
             /** @param {T} next */
             (next) => {
                 if (tabId) persisted?.store.update({ id: tabId, value: next });
-                setState({ generation, value: next });
+                setState({ generation: persisted?.latestGeneration.current ?? 0, value: next });
             },
-            [persisted, tabId, generation],
+            [persisted, tabId],
         );
         // A value set before the latest `clearAll` is gone, including on the tab that is showing.
         const value = state.generation === generation ? state.value : fallback;

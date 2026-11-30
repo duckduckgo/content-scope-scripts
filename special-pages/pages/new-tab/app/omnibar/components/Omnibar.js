@@ -131,7 +131,7 @@ export function Omnibar({
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
     const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
-    const { keptPerTab, reasoningEffort } = useModelPick();
+    const { hasOwnPick, reasoningEffort } = useModelPick();
     const { pickedModel } = useSelectedModel();
     useAnnounceImageGenerationForShownTab();
     const { open: openCustomizer } = useDrawerControls();
@@ -175,11 +175,11 @@ export function Omnibar({
     };
 
     /**
-     * With per-tab picks, a plain chat sent without a model (e.g. Ask Duck.ai from search) still carries the tab's pick.
+     * A plain chat sent without a model (e.g. Ask Duck.ai from search) still carries the tab's own pick, if it has one.
      * @type {(params: SubmitChatAction) => SubmitChatAction}
      */
     const withTabModelPick = (params) => {
-        if (!keptPerTab || !pickedModel || params.modelId || params.mode) return params;
+        if (!hasOwnPick || !pickedModel || params.modelId || params.mode) return params;
         const effort = resolveReasoningEffort(pickedModel, reasoningEffort);
         return { ...params, modelId: pickedModel.id, ...(effort && { reasoningEffort: effort }) };
     };

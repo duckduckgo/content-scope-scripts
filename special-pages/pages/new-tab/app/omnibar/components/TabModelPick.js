@@ -10,6 +10,7 @@ import { resolveModel, resolveReasoningEffort } from './modelPick.js';
  * @typedef {import('../../../types/new-tab.js').ReasoningEffort} ReasoningEffort
  * @typedef {object} ModelPickActions
  * @property {boolean} keptPerTab - the page, not native, keeps the pick
+ * @property {boolean} hasOwnPick - the tab picked a model or effort, rather than showing the default
  * @property {string | undefined} modelId - the tab's pick, else the default
  * @property {ReasoningEffort | undefined} reasoningEffort - the tab's pick, else the default
  * @property {(modelId: string) => void} pickModel - the user picked a model
@@ -83,6 +84,7 @@ export function useModelPick() {
 function nativeModelPick({ config, omnibar }) {
     return {
         keptPerTab: false,
+        hasOwnPick: false,
         modelId: config?.selectedModelId,
         reasoningEffort: config?.selectedReasoningEffort,
         pickModel: omnibar.setSelectedModelId,
@@ -113,17 +115,20 @@ function tabModelPick({ pick, setPick, models, config, omnibar }) {
 
     return {
         keptPerTab: true,
+        hasOwnPick: pick !== null,
         modelId,
         reasoningEffort,
+        // A pick is kept even when it matches what the picker shows, which may stand in for an unavailable pick.
         pickModel: (nextModelId) => {
             const previousModelId = currentModel?.id;
-            if (nextModelId === previousModelId) return;
             switchToModel(nextModelId);
+            if (nextModelId === previousModelId) return;
             omnibar.selectModel(previousModelId ? { modelId: nextModelId, previousModelId } : { modelId: nextModelId });
         },
         pickReasoningEffort: (effort) => {
-            if (effort === resolveReasoningEffort(currentModel, reasoningEffort)) return;
+            const shownEffort = resolveReasoningEffort(currentModel, reasoningEffort);
             setPick({ ...pick, reasoningEffort: effort });
+            if (effort === shownEffort) return;
             omnibar.selectReasoningEffort(effort);
         },
         switchToModel,

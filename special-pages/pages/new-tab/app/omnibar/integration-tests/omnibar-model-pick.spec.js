@@ -201,7 +201,7 @@ test.describe('omnibar per-tab model pick', () => {
         expect(configWrites).toHaveLength(0);
     });
 
-    test('picking the model the tab already uses does not report a pick', async ({ page }, workerInfo) => {
+    test('picking the model the tab already shows does not report a pick', async ({ page }, workerInfo) => {
         const { omnibar } = await openPerTabOmnibar(page, workerInfo);
 
         await pickModel(omnibar, 'Haiku 4.5');
@@ -214,7 +214,7 @@ test.describe('omnibar per-tab model pick', () => {
         });
     });
 
-    test('picking the effort the tab already uses does not report a pick', async ({ page }, workerInfo) => {
+    test('picking the effort the tab already shows does not report a pick', async ({ page }, workerInfo) => {
         const { omnibar } = await openPerTabOmnibar(page, workerInfo, { 'omnibar.selectedModelId': 'gpt-5-mini' });
 
         await omnibar.reasoningPickerButton().click();
@@ -224,6 +224,83 @@ test.describe('omnibar per-tab model pick', () => {
 
         await omnibar.expectExactMethodCallCount('omnibar_selectReasoningEffort', 1);
         await omnibar.expectMethodCalledWith('omnibar_selectReasoningEffort', { reasoningEffort: 'low' });
+    });
+
+    test('picking the model shown in place of an unavailable pick keeps it', async ({ page }, workerInfo) => {
+        const { omnibar } = await openPerTabOmnibar(page, workerInfo);
+        await omnibar.didReceiveConfig(PER_TAB_CONFIG);
+        const [section] = PER_TAB_CONFIG.aiModelSections;
+        /** @param {boolean} isAvailable */
+        const withGptOss = (isAvailable) => ({
+            ...PER_TAB_CONFIG,
+            aiModelSections: [
+                { items: section.items.map((model) => (model.id === 'openai_gpt-oss-120b' ? { ...model, isAvailable } : model)) },
+            ],
+        });
+
+        await pickModel(omnibar, 'GPT-OSS');
+        await omnibar.didReceiveConfig(withGptOss(false));
+        await expect(omnibar.modelSelectorButton()).toContainText('Haiku 4.5');
+        await pickModel(omnibar, 'Haiku 4.5');
+        await omnibar.didReceiveConfig(withGptOss(true));
+
+        await expect(omnibar.modelSelectorButton()).toContainText('Haiku 4.5');
+        await omnibar.expectExactMethodCallCount('omnibar_selectModel', 1);
+    });
+
+    test('picking the effort shown in place of an unavailable pick keeps it', async ({ page }, workerInfo) => {
+        const { omnibar } = await openPerTabOmnibar(page, workerInfo);
+        const [section] = PER_TAB_CONFIG.aiModelSections;
+        /** @param {boolean} isAvailable */
+        const withReasoning = (isAvailable) => ({
+            ...PER_TAB_CONFIG,
+            selectedModelId: 'gpt-5-mini',
+            aiModelSections: [
+                {
+                    items: section.items.map((model) =>
+                        model.id === 'gpt-5-mini' ? { ...model, reasoningEfforts: [FAST, { ...REASONING, isAvailable }] } : model,
+                    ),
+                },
+            ],
+        });
+        await omnibar.didReceiveConfig(withReasoning(true));
+
+        await omnibar.reasoningPickerButton().click();
+        await omnibar.reasoningOption('Reasoning').click();
+        await omnibar.didReceiveConfig(withReasoning(false));
+        await expect(omnibar.reasoningPickerButton()).toContainText('Fast');
+        await omnibar.reasoningPickerButton().click();
+        await omnibar.reasoningOption('Fast').click();
+        await omnibar.didReceiveConfig(withReasoning(true));
+
+        await expect(omnibar.reasoningPickerButton()).toContainText('Fast');
+        await omnibar.expectExactMethodCallCount('omnibar_selectReasoningEffort', 1);
+    });
+
+    test('Ask Duck.ai from search leaves the model to native when the tab has no pick', async ({ page }, workerInfo) => {
+        const { omnibar } = await openPerTabOmnibar(page, workerInfo);
+
+        await omnibar.searchTab().click();
+        await omnibar.searchInput().fill('pizza dough');
+        await omnibar.expectSuggestionsCount(3);
+        await omnibar.suggestions().nth(2).click();
+
+        await omnibar.expectMethodCalledWith('omnibar_submitChat', { chat: 'pizza dough', target: 'same-tab' });
+    });
+
+    test('Create Image turned off by native config is announced as off', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = await openPerTabOmnibar(page, workerInfo, {
+            ...CREATE_IMAGE,
+            'omnibar.imageGenerationModelId': 'gpt-5-mini',
+        });
+
+        await omnibar.toolsMenuButton().click();
+        await omnibar.createImageMenuItem().click();
+        await omnibar.didReceiveConfig({ ...PER_TAB_CONFIG, enableUpdatedCreateImage: true, enableImageGeneration: false });
+
+        await omnibar.expectExactMethodCallCount('omnibar_setImageGenerationActive', 2);
+        const calls = await ntp.mocks.outgoing({ names: ['omnibar_setImageGenerationActive'] });
+        expect(calls[1].payload.params).toEqual({ active: false });
     });
 
     test('a new default from settings replaces the picks while the omnibar is hidden', async ({ page }, workerInfo) => {
@@ -279,9 +356,9 @@ test.describe('omnibar per-tab model pick', () => {
         const { omnibar } = await openPerTabOmnibar(page, workerInfo, { ...CREATE_IMAGE, 'omnibar.showSuggestedPrompts': 'true' });
 
         await pickModel(omnibar, 'GPT-OSS');
-        await page.getByRole('tab', { name: 'Open create and edit images suggestions' }).click();
+        await omnibar.createImageSuggestionsTab().click();
         const fileChooser = page.waitForEvent('filechooser');
-        await page.getByRole('button', { name: 'Edit Photo' }).click();
+        await omnibar.editPhotoSuggestion().click();
         await (await fileChooser).setFiles({ name: 'duck.png', mimeType: 'image/png', buffer: TINY_PNG });
 
         await omnibar.expectMethodCalledWith('omnibar_setImageGenerationActive', { active: true, modelId: 'openai_gpt-oss-120b' });

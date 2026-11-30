@@ -50,3 +50,7 @@ test('resolveImageGenerationModel falls back to the first image model when the p
     equal(resolveImageGenerationModel(haiku, models, undefined), painter);
     equal(resolveImageGenerationModel(haiku, [gated, haiku], undefined), haiku);
 });
+
+test('resolveImageGenerationModel skips a preferred model that cannot create images', () => {
+    equal(resolveImageGenerationModel(null, models, 'haiku'), painter);
+});

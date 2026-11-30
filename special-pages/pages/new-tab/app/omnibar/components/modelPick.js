@@ -37,7 +37,9 @@ export function resolveReasoningEffort(model, effort) {
  */
 export function resolveImageGenerationModel(model, models, preferredModelId) {
     if (model && canCreateImages(model)) return model;
-    return models.find((candidate) => candidate.id === preferredModelId && candidate.isAvailable) ?? models.find(canCreateImages) ?? model;
+    return (
+        models.find((candidate) => candidate.id === preferredModelId && canCreateImages(candidate)) ?? models.find(canCreateImages) ?? model
+    );
 }
 
 /** @param {AIModelItem} model */
