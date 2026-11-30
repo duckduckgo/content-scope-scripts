@@ -779,6 +779,22 @@ describe('WebDetection sources', () => {
                 expect(page.evaluations).toHaveBeenCalledTimes(2);
             });
 
+            it('counts the max age in ms again from the first value kept after the page changed', () => {
+                const page = framePage({ maxAgeMs: 500 });
+                page.task([wall()]);
+                jasmine.clock().tick(100);
+                page.window.document.querySelector('p').firstChild.data = 'adblocker detected again';
+                jasmine.clock().tick(100);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(2);
+                jasmine.clock().tick(350);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(2);
+                jasmine.clock().tick(150);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(3);
+            });
+
             it('keeps reads past any time with a `null` max age, until the page changes', () => {
                 const page = framePage({ maxAgeMs: null });
                 page.task([wall()]);
