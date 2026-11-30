@@ -2,16 +2,16 @@ import { ReflectApply, getOwnPropertyDescriptor } from '../../../captured-global
 import { getOrCreate, newMap } from '../model/core.js';
 
 /**
- * @import { TaskReads } from '../model/types.js'
+ * @import { PageReads } from '../model/types.js'
  */
 
 /**
  * Page reads kept for the life of the cache, with no check for changes: the default of an
  * `EvaluationContext` that isn't given the feature's `FrameReadCache`, such as in a unit test.
  *
- * @implements {TaskReads}
+ * @implements {PageReads}
  */
-export class TaskReadCache {
+export class ContextReadCache {
     /** @type {Map<object, Map<string, unknown>>} */
     #byNode = new Map();
 
@@ -72,7 +72,7 @@ export class TaskReadCache {
  *
  * Where the global has no `MutationObserver`, every value is kept as with `undefined`.
  *
- * @implements {TaskReads}
+ * @implements {PageReads}
  */
 export class FrameReadCache {
     /** @type {Map<object, Map<string, unknown>>} */

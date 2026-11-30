@@ -3,7 +3,7 @@ import { compileDetector } from '../../src/features/web-detection/compile/compil
 import { EvaluationContext } from '../../src/features/web-detection/evaluate/context.js';
 import { NativeReader } from '../../src/features/web-detection/evaluate/native-reader.js';
 import { createDetectorState, runDetector } from '../../src/features/web-detection/evaluate/run.js';
-import { FrameReadCache, TaskReadCache } from '../../src/features/web-detection/evaluate/task-read-cache.js';
+import { ContextReadCache, FrameReadCache } from '../../src/features/web-detection/evaluate/read-cache.js';
 import { pageSources } from '../../src/features/web-detection/sources/index.js';
 import { readsAttributes } from '../../src/features/web-detection/sources/text.js';
 import {
@@ -561,29 +561,29 @@ describe('WebDetection sources', () => {
         });
     });
 
-    describe('reads in a task', () => {
+    describe('reads through one cache', () => {
         const PAGE = '<div id="a"><p>adblocker detected</p></div><div id="b"><p>adblocker detected</p></div>';
 
         /**
-         * Run detectors one after another on one page, each with its own state, all in `task`.
+         * Run detectors one after another on one page, each with its own state, sharing one cache of page reads.
          * `between` runs after each detector, as a detector's `call` could change the page.
          *
          * @param {string} body
          * @param {RawDetectorConfig[]} detectors
          * @param {object} [options]
          * @param {(document: Document) => void} [options.between]
-         * @param {(i: number) => TaskReadCache} [options.taskFor] - the task of the i-th detector
+         * @param {(i: number) => ContextReadCache} [options.readsFor] - the cache of the i-th detector
          */
-        function runInTask(body, detectors, { between = () => {}, taskFor } = {}) {
+        function runSharing(body, detectors, { between = () => {}, readsFor } = {}) {
             const window = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`).window;
             const originalDocument = globalThis.document;
             globalThis.document = window.document;
-            const shared = new TaskReadCache();
+            const shared = new ContextReadCache();
             try {
                 return detectors.map((detector, i) => {
                     const compiled = compileDetector(detector, pageSources(window));
                     const state = createDetectorState();
-                    const ctx = new EvaluationContext(readerFor(window, compiled), state.names, taskFor?.(i) ?? shared);
+                    const ctx = new EvaluationContext(readerFor(window, compiled), state.names, readsFor?.(i) ?? shared);
                     const result = runDetector(compiled, state, ctx);
                     between(window.document);
                     return { ...result, names: ctx.runNames };
@@ -593,8 +593,8 @@ describe('WebDetection sources', () => {
             }
         }
 
-        /** The `match` result of each detector `runInTask` runs. */
-        const matches = (/** @type {Parameters<typeof runInTask>} */ ...args) => runInTask(...args).map((result) => result.match);
+        /** The `match` result of each detector `runSharing` runs. */
+        const matches = (/** @type {Parameters<typeof runSharing>} */ ...args) => runSharing(...args).map((result) => result.match);
 
         /** @param {Document} document */
         const clearText = (document) => {
@@ -605,11 +605,11 @@ describe('WebDetection sources', () => {
         const matching = (text) => ({ match: { text }, actions: REPORT });
         const wall = (/** @type {Partial<TextBody>} */ extra = {}) =>
             matching({ xpath: RENDERED, pattern: 'adblocker detected', ...extra });
-        const newTask = () => new TaskReadCache();
+        const newReads = () => new ContextReadCache();
 
-        it('reads an XPath selection once for the detectors of a task, and the page again in a new task', () => {
+        it('reads an XPath selection once for the detectors sharing a cache, and the page again with a new one', () => {
             expect(matches(PAGE, [wall(), wall()], { between: clearText })).toEqual([true, true]);
-            expect(matches(PAGE, [wall(), wall()], { between: clearText, taskFor: newTask })).toEqual([true, false]);
+            expect(matches(PAGE, [wall(), wall()], { between: clearText, readsFor: newReads })).toEqual([true, false]);
         });
 
         it('shares a selection by expression and root', () => {
@@ -617,10 +617,10 @@ describe('WebDetection sources', () => {
             expect(matches(PAGE, detectors, { between: clearText })).toEqual([true, true, false, false]);
         });
 
-        it("reads an element's text once for the detectors of a task", () => {
+        it("reads an element's text once for the detectors sharing a cache", () => {
             const detector = matching({ selector: 'p', pattern: 'adblocker detected' });
             expect(matches(PAGE, [detector, detector], { between: clearText })).toEqual([true, true]);
-            expect(matches(PAGE, [detector, detector], { between: clearText, taskFor: newTask })).toEqual([true, false]);
+            expect(matches(PAGE, [detector, detector], { between: clearText, readsFor: newReads })).toEqual([true, false]);
         });
 
         it('gives each detector the text a detector that stopped early left unread', () => {
@@ -633,12 +633,12 @@ describe('WebDetection sources', () => {
 
         it('counts the same matches from a shared selection', () => {
             const counting = { actions: { define: { n: { text: { xpath: RENDERED, pattern: 'detected' }, using: 'length' } } } };
-            expect(runInTask(PAGE, [counting, counting]).map((result) => result.names.get('n'))).toEqual([2, 2]);
+            expect(runSharing(PAGE, [counting, counting]).map((result) => result.names.get('n'))).toEqual([2, 2]);
         });
 
         it('records an invalid expression as a failure in each detector that names it', () => {
             const detector = matching({ xpath: '//[', pattern: 'x' });
-            const results = runInTask(PAGE, [detector, detector]);
+            const results = runSharing(PAGE, [detector, detector]);
             expect(results.map((result) => result.match)).toEqual(['aborted', 'aborted']);
             expect(results[0].failedAt).toBeDefined();
             expect(results[1].failedAt).toBe(results[0].failedAt);

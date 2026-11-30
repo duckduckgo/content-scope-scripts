@@ -7,13 +7,13 @@ import { BreakageEntries } from './web-detection/evaluate/breakage-entries.js';
 import { EvaluationContext } from './web-detection/evaluate/context.js';
 import { NativeReader } from './web-detection/evaluate/native-reader.js';
 import { createDetectorState, detectorNameScalars, runDetector } from './web-detection/evaluate/run.js';
-import { FrameReadCache } from './web-detection/evaluate/task-read-cache.js';
+import { FrameReadCache } from './web-detection/evaluate/read-cache.js';
 import { getOrCreate } from './web-detection/model/core.js';
 
 /**
  * @import { DetectorConfig } from './web-detection/compile/detector-config.js'
  * @import { CompiledDetector } from './web-detection/compile/compile.js'
- * @import { ActionSink, PayloadData, TaskReads } from './web-detection/model/types.js'
+ * @import { ActionSink, PayloadData, PageReads } from './web-detection/model/types.js'
  * @import { DetectorState } from './web-detection/evaluate/run.js'
  * @import { BreakageEntry } from './web-detection/evaluate/breakage-entries.js'
  */
@@ -196,9 +196,9 @@ export default class WebDetection extends ContentFeature {
      *
      * @param {DetectorEntry} detector
      * @param {TriggerInfo} triggerInfo
-     * @param {TaskReads} task - the page reads the run shares
+     * @param {PageReads} reads - the page reads the run shares
      */
-    _runDetector(detector, triggerInfo, task) {
+    _runDetector(detector, triggerInfo, reads) {
         const { groupName, detectorId } = detector;
         // Parsing compiles every detector a trigger runs in the frame, so the reader captures the names it reads
         const compiled = this._compiledOf(detector);
@@ -219,7 +219,7 @@ export default class WebDetection extends ContentFeature {
             },
             breakageReportData: (data) => this.#breakage.write(detectorId, data),
         };
-        const ctx = new EvaluationContext(this._reader, state.names, task, sink);
+        const ctx = new EvaluationContext(this._reader, state.names, reads, sink);
         const run = () => runDetector(compiled, state, ctx);
         // A run that ended on a failure or an error is a failed run
         const result = this.#detectorPerfEnabled ? timeDetector(this, groupName, run, detectorId, (r) => r.failure !== undefined) : run();
