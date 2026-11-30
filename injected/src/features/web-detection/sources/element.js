@@ -90,9 +90,11 @@ export const elementSource = {
                 for (const body of bodies) {
                     const roots = resolveRoots(body.root, ctx);
                     if (isFailure(roots)) return undefined;
-                    const matches = selectorMatches(body.selector, roots);
-                    if (isFailure(matches)) return undefined;
-                    for (const elements of matches) count += elements.length;
+                    for (const root of roots) {
+                        const elements = selectorMatches(body.selector, root);
+                        if (isFailure(elements)) return undefined;
+                        count += elements.length;
+                    }
                 }
                 return count;
             },
@@ -131,42 +133,43 @@ function* selectElements(bodies, ctx) {
             yield roots;
             return;
         }
-        const matches = selectorMatches(body.selector, roots);
-        if (isFailure(matches)) {
-            yield matches;
-            return;
+        // Each root is queried only when the read reaches it, so a read that stops early skips the rest
+        for (const root of roots) {
+            const elements = selectorMatches(body.selector, root);
+            if (isFailure(elements)) {
+                yield elements;
+                return;
+            }
+            // A failure ends the buffer reading this, so later roots and bodies are not read
+            yield* selectItems(visibleElements(body, elements), body, ctx);
         }
-        // A failure ends the buffer reading this, so later bodies are not read
-        yield* selectItems(visibleElements(body, matches), body, ctx);
     }
 }
 
 /**
- * Each root's matches for a selector.
+ * A root's matches for a selector.
  *
  * @param {string} selector
- * @param {ParentNode[]} roots
- * @returns {NodeListOf<Element>[] | Failure} the matches, or a `Failure` where the engine rejects the selector
+ * @param {ParentNode} root
+ * @returns {NodeListOf<Element> | Failure} the matches, or a `Failure` where the engine rejects the selector
  */
-function selectorMatches(selector, roots) {
+function selectorMatches(selector, root) {
     try {
-        return roots.map((root) => root.querySelectorAll(selector));
+        return root.querySelectorAll(selector);
     } catch (e) {
         return thrownFailure(e);
     }
 }
 
 /**
- * The elements of a body's matches that pass `visibility`.
+ * The elements of a root's matches that pass `visibility`.
  *
  * @param {ElementBody} body
- * @param {NodeListOf<Element>[]} matches
+ * @param {NodeListOf<Element>} elements
  * @returns {Generator<Element>}
  */
-function* visibleElements(body, matches) {
-    for (const elements of matches) {
-        for (const element of elements) {
-            if (passesVisibility(element, body.visibility)) yield element;
-        }
+function* visibleElements(body, elements) {
+    for (const element of elements) {
+        if (passesVisibility(element, body.visibility)) yield element;
     }
 }

@@ -540,6 +540,20 @@ describe('WebDetection sources', () => {
             expect(count(html, { text: { pattern: 'x', root: roots } })).toBe(2);
         });
 
+        it('queries each root only when the read reaches it', () => {
+            const queried = { count: 0 };
+            const install = (/** @type {any} */ w) => {
+                const querySelectorAll = w.Element.prototype.querySelectorAll;
+                w.Element.prototype.querySelectorAll = function (/** @type {string} */ selector) {
+                    if (selector === 'img') queried.count++;
+                    return querySelectorAll.call(this, selector);
+                };
+            };
+            const html = '<div class="r"><img></div>'.repeat(3);
+            expect(holds(html, { element: { selector: 'img', root: '.r', field: 'tagName' } }, { install })).toBe(true);
+            expect(queried.count).toBe(1);
+        });
+
         it('selects no items when root matches nothing', () => {
             expect(count(html, { element: { selector: 'img', root: '#missing' } })).toBe(0);
             expect(holds(html, { text: { pattern: 'hello', root: '#missing' } })).toBe(false);
