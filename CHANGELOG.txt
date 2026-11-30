@@ -1,1 +1,1 @@
-- Onboarding: add the picker step and its native messages (#3241)
+- NTP: keep the Duck.ai model pick per tab (#3253)

@@ -34,6 +34,9 @@ import { useToolsMenu } from './chat-tools/tools-menu/useToolsMenu';
 import { useActiveTools } from './chat-tools/useActiveTools';
 import { useSelectedModel } from './useSelectedModel';
 import { useSelectedReasoningEffort } from './useSelectedReasoningEffort';
+import { useModelPick } from './TabModelPick.js';
+import { resolveReasoningEffort } from './modelPick.js';
+import { useAnnounceImageGenerationForShownTab, useSetImageGenerationActive } from './useImageGenerationAnnouncement.js';
 import { AttachMenu } from './chat-tools/tab-attachment/AttachMenu';
 import { MentionPicker } from './chat-tools/tab-attachment/MentionPicker';
 import { OpenTabsProvider } from './chat-tools/tab-attachment/OpenTabsProvider';
@@ -128,7 +131,9 @@ export function Omnibar({
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
     const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
-
+    const { hasOwnPick, reasoningEffort } = useModelPick();
+    const { pickedModel } = useSelectedModel();
+    useAnnounceImageGenerationForShownTab();
     const { open: openCustomizer } = useDrawerControls();
     useDrawerEventListeners(
         {
@@ -169,9 +174,25 @@ export function Omnibar({
         setUsageLimitsRevealed(false);
     };
 
+    /**
+     * A plain chat sent without a model (e.g. Ask Duck.ai from search) still carries the tab's own pick, if it has one.
+     * @type {(params: SubmitChatAction) => SubmitChatAction}
+     */
+    const withTabModelPick = (params) => {
+        if (!hasOwnPick || !pickedModel || params.modelId || params.mode) return params;
+        const effort = resolveReasoningEffort(pickedModel, reasoningEffort);
+        return { ...params, modelId: pickedModel.id, ...(effort && { reasoningEffort: effort }) };
+    };
+
+    /** @type {(params: SubmitChatAction) => void} */
+    const submitChatOnTab = (params) => {
+        const action = withTabModelPick(params);
+        submitChat(launcherPromoVisibleRef.current ? { ...action, launcherPromoVisible: true } : action);
+    };
+
     /** @type {(params: SubmitChatAction) => void} */
     const handleSubmitChat = (params) => {
-        submitChat(launcherPromoVisibleRef.current ? { ...params, launcherPromoVisible: true } : params);
+        submitChatOnTab(params);
         resetForm();
     };
 
@@ -187,7 +208,7 @@ export function Omnibar({
             if (now - lastSameTabSuggestedPromptAt.current < SUGGESTED_PROMPT_REPEAT_GUARD_MS) return;
             lastSameTabSuggestedPromptAt.current = now;
         }
-        submitChat(launcherPromoVisibleRef.current ? { ...params, launcherPromoVisible: true } : params);
+        submitChatOnTab(params);
     };
 
     /** @type {(mode: OmnibarConfig['mode']) => void} */
@@ -327,7 +348,8 @@ function AiChatContent({
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
     const { showChats, hideChats, deletionInProgress } = useAiChatsContext();
-    const { state, setImageGenerationActive } = useContext(OmnibarContext);
+    const { state } = useContext(OmnibarContext);
+    const setImageGenerationActive = useSetImageGenerationActive();
     const attachmentLimits = state.config?.attachmentLimits;
     const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
     const requiresAiTermsAcceptance = state.config?.requiresAiTermsAcceptance === true;
