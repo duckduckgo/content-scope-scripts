@@ -5,6 +5,7 @@ import { OmnibarProvider } from './OmnibarProvider.js';
 import { h } from 'preact';
 
 import { OmnibarConsumer } from './OmnibarConsumer.js';
+import { ModelPicksProvider } from './TabModelPick.js';
 import { SearchIcon } from '../../components/Icons.js';
 import {
     AttachmentPrivacyGrant,
@@ -57,7 +58,9 @@ export function OmnibarCustomized() {
                                 <TextPastedAttachmentsProvider>
                                     <AttachmentPrivacyGrantProvider>
                                         <OmnibarProvider>
-                                            <OmnibarConsumer />
+                                            <ModelPicksProvider>
+                                                <OmnibarConsumer />
+                                            </ModelPicksProvider>
                                         </OmnibarProvider>
                                     </AttachmentPrivacyGrantProvider>
                                 </TextPastedAttachmentsProvider>
