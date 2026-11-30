@@ -10,6 +10,7 @@ import { useActiveTools } from '../chat-tools/useActiveTools';
 import { useAttachmentsContext } from '../chat-tools/attachments/AttachmentsProvider';
 import { useSelectedModel } from '../useSelectedModel';
 import { useSelectedReasoningEffort } from '../useSelectedReasoningEffort';
+import { useSetImageGenerationActive } from '../useImageGenerationAnnouncement.js';
 import { IdeaIcon, ImagesIcon } from './SuggestedPromptsIcons.js';
 import { HowDuckAiWorksPanel, ImagePromptsPanel, onMiddleClick, TextPromptsPanel, textPromptChat } from './SuggestedPromptsPanels.js';
 import { useSuggestedPromptTabs } from './useSuggestedPromptTabs.js';
@@ -70,7 +71,8 @@ export function SuggestedPrompts({
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
     const baseId = useId();
-    const { state, setImageGenerationActive } = useContext(OmnibarContext);
+    const { state } = useContext(OmnibarContext);
+    const setImageGenerationActive = useSetImageGenerationActive();
     const { availableTools, setActiveTool } = useActiveTools();
     const { selectedModel, allModels } = useSelectedModel();
     // Image chips skip the Create Image toggle, which is where native swaps to an image model, so pick one here.

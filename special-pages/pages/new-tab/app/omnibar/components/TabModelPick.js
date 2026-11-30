@@ -26,6 +26,28 @@ const TabModelPickContext = createContext({
 });
 
 /**
+ * Holds every tab's model pick. It's mounted even while the omnibar is hidden, so a new default always clears them.
+ * @param {object} props
+ * @param {import('preact').ComponentChildren} props.children
+ */
+export function ModelPicksProvider({ children }) {
+    return (
+        <ModelPicks.Provider>
+            <ClearPicksOnUserDefaultModelChange />
+            {children}
+        </ModelPicks.Provider>
+    );
+}
+
+function ClearPicksOnUserDefaultModelChange() {
+    const clearAllPicks = ModelPicks.useClearAll();
+    const service = useOmnibarService();
+    // A new default in settings is the user's latest choice, so it replaces every tab's pick.
+    useEffect(() => service?.onUserDefaultModelChange(clearAllPicks), [service, clearAllPicks]);
+    return null;
+}
+
+/**
  * Holds the model pick of the tab the Omnibar is showing.
  * @param {object} props
  * @param {string|null|undefined} props.tabId
@@ -33,15 +55,6 @@ const TabModelPickContext = createContext({
  */
 export function TabModelPickProvider({ tabId, children }) {
     const [pick, setPick] = ModelPicks.useStateWithLocalPersistence(tabId);
-    const clearAllPicks = ModelPicks.useClearAll();
-    const service = useOmnibarService();
-    useEffect(() => {
-        // A new default in settings is the user's latest choice, so it replaces every tab's pick.
-        return service?.onUserDefaultModelChange(() => {
-            clearAllPicks();
-            setPick(null);
-        });
-    }, [service, clearAllPicks, setPick]);
     return <TabModelPickContext.Provider value={{ pick, setPick }}>{children}</TabModelPickContext.Provider>;
 }
 
@@ -90,6 +103,7 @@ function nativeModelPick({ config, omnibar }) {
 function tabModelPick({ pick, setPick, models, config, omnibar }) {
     const modelId = pick?.modelId ?? config.selectedModelId;
     const reasoningEffort = pick?.reasoningEffort ?? config.selectedReasoningEffort;
+    const currentModel = resolveModel(models, modelId);
 
     /** @param {string} nextModelId */
     const switchToModel = (nextModelId) => {
@@ -102,11 +116,13 @@ function tabModelPick({ pick, setPick, models, config, omnibar }) {
         modelId,
         reasoningEffort,
         pickModel: (nextModelId) => {
-            const previousModelId = resolveModel(models, modelId)?.id;
+            const previousModelId = currentModel?.id;
+            if (nextModelId === previousModelId) return;
             switchToModel(nextModelId);
             omnibar.selectModel(previousModelId ? { modelId: nextModelId, previousModelId } : { modelId: nextModelId });
         },
         pickReasoningEffort: (effort) => {
+            if (effort === resolveReasoningEffort(currentModel, reasoningEffort)) return;
             setPick({ ...pick, reasoningEffort: effort });
             omnibar.selectReasoningEffort(effort);
         },

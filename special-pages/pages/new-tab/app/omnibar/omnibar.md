@@ -35,11 +35,11 @@ Web Search and Create Image share one selection across NTP tabs in the window. S
 When native sends `enablePerTabModelPick: true`, each NTP tab keeps its own model and reasoning-effort pick, the way it keeps its mode:
 
 - `selectedModelId` and `selectedReasoningEffort` are the new-chat default. A tab without a pick shows them and follows them when native pushes a new default.
-- Picking a model or effort changes only the current tab. The page sends `omnibar_selectModel` or `omnibar_selectReasoningEffort` so native can react, and never writes the pick through `omnibar_setConfig`.
-- A prompt sent from a tab (`omnibar_submitChat`) carries the tab's `modelId` and `reasoningEffort`. The pick lasts until the tab leaves the NTP; a tab that comes back starts on the default.
-- When the user changes their default in Duck.ai settings, native sends `omnibar_onUserDefaultModelChange` and every tab drops its pick.
+- Picking a model or effort changes only the current tab. The page sends `omnibar_selectModel` or `omnibar_selectReasoningEffort` so native can react, and never writes the pick through `omnibar_setConfig`. Picking what the tab already uses sends nothing.
+- A prompt sent from a tab (`omnibar_submitChat`), including Ask Duck.ai from search, carries the tab's `modelId` and `reasoningEffort`. Voice and legacy image prompts (`mode`) don't. The pick lasts until the tab leaves the NTP; a tab that comes back starts on the default.
+- When the user changes their default in Duck.ai settings, native sends `omnibar_onUserDefaultModelChange` and every tab drops its pick, even while the omnibar is hidden.
 - A model the user switches to from the usage-limits drawer becomes the current tab's pick.
-- With `enableUpdatedCreateImage`, while Create Image is on, a tab whose model can't create images uses `imageGenerationModelId` instead. `omnibar_setImageGenerationActive` carries the tab's model so native can build the notice.
+- With `enableUpdatedCreateImage`, while Create Image is on, a tab whose model can't create images uses `imageGenerationModelId`, else the first available model that can. `omnibar_setImageGenerationActive` carries the tab's model so native can build the notice, and is sent again when the shown tab or its pick changes.
 
 Without the flag (older native), the pick is shared through `omnibar_setConfig` as before. Picks last for the lifetime of the NTP page.
 
@@ -243,7 +243,7 @@ Files dragged onto the Duck.ai prompt (e.g. from Finder) are attached like picke
 ### `omnibar_setImageGenerationActive`
 - Sent when Create Image is activated or deactivated while `enableUpdatedCreateImage` is enabled.
 - Native resolves and persists the selected model and pushes `createImageModelSwitch` via `omnibar_onConfigUpdate` when a notice should be shown.
-- With `enablePerTabModelPick`, activation also sends `modelId`, the model the tab was on. Native builds the notice from it and leaves the tab's model to the page.
+- With `enablePerTabModelPick`, activation also sends `modelId`, the model the tab was on. Native builds the notice from it and leaves the tab's model to the page. While Create Image stays on, it's sent again with the shown tab's model when that changes.
 
 ### `omnibar_selectModel`
 - {@link "NewTab Messages".OmnibarSelectModelNotification}

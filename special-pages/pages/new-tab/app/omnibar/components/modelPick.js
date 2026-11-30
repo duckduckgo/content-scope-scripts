@@ -28,13 +28,19 @@ export function resolveReasoningEffort(model, effort) {
 }
 
 /**
- * The model Create Image uses: `model` when it can create images, else the native-preferred image model.
+ * The model Create Image uses: `model` when it can create images, else the native-preferred image model, else the
+ * first available one that can. `model` only when no model can create images.
  * @param {AIModelItem | null} model
  * @param {AIModelItem[]} models
  * @param {string|null|undefined} preferredModelId
  * @returns {AIModelItem | null}
  */
 export function resolveImageGenerationModel(model, models, preferredModelId) {
-    if (model?.isAvailable && model.supportedTools?.includes('GenerateImage')) return model;
-    return models.find((candidate) => candidate.id === preferredModelId && candidate.isAvailable) ?? model;
+    if (model && canCreateImages(model)) return model;
+    return models.find((candidate) => candidate.id === preferredModelId && candidate.isAvailable) ?? models.find(canCreateImages) ?? model;
+}
+
+/** @param {AIModelItem} model */
+function canCreateImages(model) {
+    return model.isAvailable && (model.supportedTools?.includes('GenerateImage') ?? false);
 }

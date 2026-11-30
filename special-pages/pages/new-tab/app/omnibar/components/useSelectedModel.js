@@ -20,7 +20,7 @@ export function useSelectedModel() {
         ? resolveImageGenerationModel(pickedModel, allModels, state.config?.imageGenerationModelId)
         : pickedModel;
 
-    return { selectedModel, aiModelSections, allModels, setSelectedModelId: pickModel };
+    return { selectedModel, pickedModel, aiModelSections, allModels, setSelectedModelId: pickModel };
 }
 
 /**

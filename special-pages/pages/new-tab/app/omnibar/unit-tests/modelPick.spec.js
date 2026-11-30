@@ -43,6 +43,10 @@ test('resolveReasoningEffort keeps an offered effort, else takes the first offer
 test('resolveImageGenerationModel keeps a model that creates images, else uses the preferred one', () => {
     equal(resolveImageGenerationModel(painter, models, 'haiku'), painter);
     equal(resolveImageGenerationModel(haiku, models, 'painter'), painter);
-    equal(resolveImageGenerationModel(haiku, models, 'gated'), haiku);
-    equal(resolveImageGenerationModel(haiku, models, undefined), haiku);
+});
+
+test('resolveImageGenerationModel falls back to the first image model when the preferred one is unusable', () => {
+    equal(resolveImageGenerationModel(haiku, models, 'gated'), painter);
+    equal(resolveImageGenerationModel(haiku, models, undefined), painter);
+    equal(resolveImageGenerationModel(haiku, [gated, haiku], undefined), haiku);
 });

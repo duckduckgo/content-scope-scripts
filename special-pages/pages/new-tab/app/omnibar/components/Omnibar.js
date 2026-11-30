@@ -35,6 +35,8 @@ import { useActiveTools } from './chat-tools/useActiveTools';
 import { useSelectedModel } from './useSelectedModel';
 import { useSelectedReasoningEffort } from './useSelectedReasoningEffort';
 import { useModelPick } from './TabModelPick.js';
+import { resolveReasoningEffort } from './modelPick.js';
+import { useAnnounceImageGenerationForShownTab, useSetImageGenerationActive } from './useImageGenerationAnnouncement.js';
 import { AttachMenu } from './chat-tools/tab-attachment/AttachMenu';
 import { MentionPicker } from './chat-tools/tab-attachment/MentionPicker';
 import { OpenTabsProvider } from './chat-tools/tab-attachment/OpenTabsProvider';
@@ -129,6 +131,9 @@ export function Omnibar({
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
     const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
+    const { keptPerTab, reasoningEffort } = useModelPick();
+    const { pickedModel } = useSelectedModel();
+    useAnnounceImageGenerationForShownTab();
     const { open: openCustomizer } = useDrawerControls();
     useDrawerEventListeners(
         {
@@ -169,9 +174,20 @@ export function Omnibar({
         setUsageLimitsRevealed(false);
     };
 
+    /**
+     * With per-tab picks, a plain chat sent without a model (e.g. Ask Duck.ai from search) still carries the tab's pick.
+     * @type {(params: SubmitChatAction) => SubmitChatAction}
+     */
+    const withTabModelPick = (params) => {
+        if (!keptPerTab || !pickedModel || params.modelId || params.mode) return params;
+        const effort = resolveReasoningEffort(pickedModel, reasoningEffort);
+        return { ...params, modelId: pickedModel.id, ...(effort && { reasoningEffort: effort }) };
+    };
+
     /** @type {(params: SubmitChatAction) => void} */
     const submitChatOnTab = (params) => {
-        submitChat(launcherPromoVisibleRef.current ? { ...params, launcherPromoVisible: true } : params);
+        const action = withTabModelPick(params);
+        submitChat(launcherPromoVisibleRef.current ? { ...action, launcherPromoVisible: true } : action);
     };
 
     /** @type {(params: SubmitChatAction) => void} */
@@ -332,14 +348,14 @@ function AiChatContent({
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
     const { showChats, hideChats, deletionInProgress } = useAiChatsContext();
-    const { state, setImageGenerationActive } = useContext(OmnibarContext);
+    const { state } = useContext(OmnibarContext);
+    const setImageGenerationActive = useSetImageGenerationActive();
     const attachmentLimits = state.config?.attachmentLimits;
     const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
     const requiresAiTermsAcceptance = state.config?.requiresAiTermsAcceptance === true;
     const updatedCreateImageEnabled = state.config?.enableUpdatedCreateImage === true;
     const { selectedModel } = useSelectedModel();
     const { selectedEffort } = useSelectedReasoningEffort();
-    const { keptPerTab } = useModelPick();
     const { activeTool, availableTools, imageGenerationActive, webSearchActive, setActiveTool } = useActiveTools();
 
     const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
@@ -410,7 +426,7 @@ function AiChatContent({
         }
 
         if (updatedCreateImageEnabled && (imageGenerationActive || nextImageGeneration)) {
-            setImageGenerationActive(nextImageGeneration, nextImageGeneration && keptPerTab ? selectedModel?.id : undefined);
+            setImageGenerationActive(nextImageGeneration);
         }
 
         setActiveTool(nextTool);
