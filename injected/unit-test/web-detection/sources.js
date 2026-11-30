@@ -918,8 +918,9 @@ describe('WebDetection sources', () => {
             const cache = new FrameReadCache({});
             cache.configure(null);
             const compute = jasmine.createSpy('compute').and.returnValue('text');
-            cache.of({}, 'k', compute);
-            cache.of({}, 'k', compute);
+            const node = {};
+            cache.of(node, 'k', compute);
+            cache.of(node, 'k', compute);
             expect(compute).toHaveBeenCalledTimes(2);
         });
     });
