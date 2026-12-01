@@ -468,6 +468,19 @@ test.describe('selectionTools', () => {
         await reportedWith(collector, ENGLISH, reports);
     });
 
+    test('keeps the report for Control+A on Apple platforms, where it is not select-all', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await selectParagraph(page, '#english');
+        await reportedWith(collector, ENGLISH);
+        const clears = (await sent(collector, 'selectionCleared')).length;
+
+        // Control+A moves to the line start on macOS. Other hosts select all, which this check ignores.
+        await page.evaluate(() => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }));
+        await page.keyboard.press('Control+A');
+        await settle(page);
+        expect(await sent(collector, 'selectionCleared')).toHaveLength(clears);
+    });
+
     test('clears the report on Escape', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
