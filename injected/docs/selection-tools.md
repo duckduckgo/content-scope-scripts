@@ -9,7 +9,7 @@ the same actions in the context menu. This feature reads the selection, works ou
 is on screen, and tells native. It draws nothing and knows nothing of the actions: native owns them, picks the ones
 that fit and runs them.
 
-Runs in the top frame only. Windows only for now.
+Runs in the top frame only, on Windows and macOS.
 
 ## Turning it on
 
@@ -27,11 +27,15 @@ The feature is in `platformSpecificFeatures`, like `contextMenu` and `textSelect
 `selectionTools` entry in the privacy config, and also runs on sites where protections are off. If the privacy config
 does have that entry, its `state` is still a kill switch and its `exceptions` turn the feature off on those sites.
 
+On Apple the feature is in the isolated bundle, which iOS loads too. iOS has no handler for its messages, so the config
+on iOS must hold the entry with `state: "disabled"`, set by native or by the remote config.
+
 ## Page footprint
 
-On Windows the feature runs in the page's main world, so pages can see any element it adds. It adds one only to
-measure a selection in a text field, which has no geometry of its own: a host element (`<ddg-selection-tools>`) with
-the field's text laid out again in a closed shadow root, appended and removed again within the same task.
+On Windows the feature runs in the page's main world. On macOS it runs in the isolated content world, so the page can't
+see the script or send its messages. Either way the page can see any element it adds. It adds one only to measure a
+selection in a text field, which has no geometry of its own: a host element (`<ddg-selection-tools>`) with the field's
+text laid out again in a closed shadow root, appended and removed again within the same task.
 
 It listens to mouse, key, selection, scroll and resize events without cancelling or stopping any of them, and only
 acts on trusted ones, so page script can't fire them to make it report a selection. A report that can show the toolbar
@@ -83,6 +87,10 @@ with `selectionCleared` on a click (other than a right-click), Escape, the selec
 The context menu sends `contextMenuOpened` instead, while `enabled`. Its `rect` lets native show the toolbar, collapsed,
 once the menu closes, and starts a report, or leaves one in place, that later moves and clears as above. It has no
 `rect` when no toolbar would show: with `showToolbar` off, or in the top layer.
+
+On macOS a Control-click opens the menu but is still a primary-button press, so it sends `selectionCleared` first, and
+`contextMenuOpened` starts the report again. A right-click or Control-click on a word with nothing selected selects
+that word first, so the menu reports it.
 
 ## Subscriptions
 
@@ -169,5 +177,7 @@ Settings are read from a top-level `selectionTools` entry when there is one (see
 
 - Unit: `unit-test/selection-tools.js` (classification and `selectedTextKey`). Run `npm run test-unit` from
   `injected/`.
-- Integration: `integration-test/selection-tools.spec.js`. Run
-  `npx playwright test --project=windows selection-tools --reporter list` from `injected/` after a build.
+- Integration: `integration-test/selection-tools.spec.js`, in Chromium with the Windows build and in WebKit with the
+  Apple isolated build. Run
+  `npx playwright test --project=windows --project=apple-isolated-webkit selection-tools --reporter list` from
+  `injected/` after a build.

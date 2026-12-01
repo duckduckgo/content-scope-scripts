@@ -28,12 +28,20 @@ async function setup(page, testInfo, config = CONFIG) {
 }
 
 /**
+ * Other features in the same bundle send their own messages, such as hover and favicon on Apple.
+ * @param {ResultsCollector} collector
+ */
+async function selectionToolsMessages(collector) {
+    return (await collector.outgoingMessages()).filter(({ payload }) => payload.featureName === 'selectionTools');
+}
+
+/**
  * @param {ResultsCollector} collector
  * @param {string} method
  * @returns {Promise<any[]>}
  */
 async function sent(collector, method) {
-    const messages = await collector.outgoingMessages();
+    const messages = await selectionToolsMessages(collector);
     return messages.flatMap(({ payload }) =>
         'method' in payload && payload.method === method && 'params' in payload ? [payload.params] : [],
     );
@@ -101,7 +109,7 @@ test.describe('selectionTools', () => {
         const collector = await setup(page, testInfo);
         await page.locator('#english').click();
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
     });
 
     test('reports a selected paragraph, what kind of text it is and where it is', async ({ page }, testInfo) => {
@@ -135,12 +143,12 @@ test.describe('selectionTools', () => {
         expect(await reportedWith(collector, 'El perro')).toMatchObject({ selectionType: 'text', language: 'es' });
     });
 
-    test('reports a text field selected with Ctrl+A as editable, measured without leaving anything in the page', async ({
+    test('reports a text field selected with select-all as editable, measured without leaving anything in the page', async ({
         page,
     }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
 
         const [params] = await sent(collector, 'selectionChanged');
@@ -178,7 +186,7 @@ test.describe('selectionTools', () => {
             document.body.append(editable);
         });
         await page.locator('#editable').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
         expect((await sent(collector, 'selectionChanged'))[0]).toMatchObject({ editable: true });
     });
@@ -213,10 +221,12 @@ test.describe('selectionTools', () => {
         expect(menu.selectedTextKey).toBe(selectedTextKey(browserText));
     });
 
-    test('keeps the line breaks between blocks, with hidden text left out or not', async ({ page }, testInfo) => {
+    test('keeps the line breaks between blocks, with hidden text left out or not', async ({ page, browserName }, testInfo) => {
         const collector = await setup(page, testInfo);
+        // With nothing hidden the report is the browser's own text. WebKit's puts a blank line after the heading's margin.
+        const visible = browserName === 'webkit' ? 'Quick start\n\nWelcome to the guide.' : 'Quick start\nWelcome to the guide.';
         for (const [id, first, expected] of [
-            ['blocks', 'Quick start', 'Quick start\nWelcome to the guide.'],
+            ['blocks', 'Quick start', visible],
             ['hidden-blocks', 'Setup', 'Setup\nInstall the app.\nThen open it.'],
         ]) {
             const after = (await sent(collector, 'selectionChanged')).length;
@@ -293,7 +303,7 @@ test.describe('selectionTools', () => {
             paragraph.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
         });
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
     });
 
     test('reports nothing without user activation, but still clears', async ({ page }, testInfo) => {
@@ -318,7 +328,7 @@ test.describe('selectionTools', () => {
     test('reports the same selection again, for native to drop', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
         await page.keyboard.press('Shift');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(2);
@@ -329,9 +339,9 @@ test.describe('selectionTools', () => {
     test('sends nothing for password fields or selections in a modal dialog', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#password').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
 
         await page.locator('#open-dialog').click();
         await selectParagraph(page, '#in-dialog');
@@ -349,7 +359,7 @@ test.describe('selectionTools', () => {
 
     test('clears the report for page-wide select-all and for clicking away, but only after a report', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await page.mouse.click(5, 5);
         await settle(page);
         expect(await sent(collector, 'selectionChanged')).toEqual([]);
@@ -359,7 +369,7 @@ test.describe('selectionTools', () => {
         await reportedWith(collector, ENGLISH);
         let reports = (await sent(collector, 'selectionChanged')).length;
         let clears = (await sent(collector, 'selectionCleared')).length;
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionCleared')).toHaveLength(clears + 1);
         expect(await lastSent(collector, 'selectionCleared')).toEqual({});
         await settle(page);
@@ -399,7 +409,7 @@ test.describe('selectionTools', () => {
     test('clears the report on Escape', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
         await page.keyboard.press('Escape');
         await expect.poll(() => sent(collector, 'selectionCleared')).toEqual([{}]);
@@ -468,7 +478,7 @@ test.describe('selectionTools', () => {
 
         await page.keyboard.press('Escape');
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await reportedWith(collector, 'grammar mistake');
         expect(await scrollTo('#field', 30)).toMatchObject({ occluded: true });
         expect(await scrollTo('#field', 300)).toMatchObject({ occluded: false });
@@ -502,7 +512,8 @@ test.describe('selectionTools', () => {
 
     test('reports a context menu with no selection as empty', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
-        await page.locator('body').click({ button: 'right', position: { x: 5, y: 5 } });
+        // Clear of any text: on macOS a right-click on a word selects it.
+        await page.mouse.click(5, 5, { button: 'right' });
         await expect.poll(() => sent(collector, 'contextMenuOpened')).toEqual([{ text: '' }]);
     });
 
@@ -524,7 +535,7 @@ test.describe('selectionTools', () => {
         await selectParagraph(page, '#english');
         await page.locator('#english').click({ button: 'right' });
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
     });
 
     test('stops reporting, context menus included, when native turns the tools off', async ({ page }, testInfo) => {
@@ -556,7 +567,7 @@ test.describe('selectionTools', () => {
     test('follows config pushed by native', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
 
         // The same config again changes nothing.
@@ -570,12 +581,12 @@ test.describe('selectionTools', () => {
             selectionToolsConfig({ showToolbar: false }),
         );
         await expect.poll(() => sent(collector, 'selectionCleared')).toEqual([{}]);
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await settle(page);
         expect(await sent(collector, 'selectionChanged')).toHaveLength(1);
 
         await collector.simulateSubscriptionMessage('selectionTools', 'selectionToolsConfigChanged', selectionToolsConfig());
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(2);
     });
 });

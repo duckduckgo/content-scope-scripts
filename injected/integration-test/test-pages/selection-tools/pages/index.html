@@ -25,6 +25,8 @@
             }
             /* While the new side is selected, as split-diff views do, the old side can't be. */
             .split-diff .old {
+                /* WebKit only knows the prefixed name. */
+                -webkit-user-select: none;
                 user-select: none;
             }
             .gradient {

@@ -101,6 +101,7 @@ export const platformSupport = {
         'chromeWebstorePatching',
         'browserUiLock',
         'segmentSkip',
+        'selectionTools',
     ],
     'apple-broker-protection': ['brokerProtection'],
     'apple-ai-clear': ['duckAiDataClearing'],
