@@ -65,6 +65,7 @@ export default class SelectionTools extends ContentFeature {
         window.addEventListener('scroll', this, { capture: true, passive: true });
         window.addEventListener('resize', this);
         window.addEventListener('pagehide', this);
+        window.addEventListener('blur', this);
     }
 
     /** @param {Event} event */
@@ -120,6 +121,10 @@ export default class SelectionTools extends ContentFeature {
                 if (isSelectAll(key)) this._selectAllDown = true;
                 break;
             }
+            case 'blur':
+                // Keys held as the page loses focus come up wherever focus went, so the page never sees them.
+                this._selectAllDown = false;
+                break;
             case 'scroll':
             case 'resize':
                 this._scheduleMove();
