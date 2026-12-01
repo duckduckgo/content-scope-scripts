@@ -220,6 +220,36 @@ test.describe('selectionTools', () => {
         expect(await sent(collector, 'selectionChanged')).toHaveLength(reports);
     });
 
+    test('ends select-all when focus leaves the page before its keys come up', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await page.evaluate(() => {
+            const frame = document.createElement('iframe');
+            frame.id = 'focus-thief';
+            frame.srcdoc = '<input>';
+            const loaded = new Promise((resolve) => frame.addEventListener('load', resolve));
+            document.body.append(frame);
+            return loaded;
+        });
+
+        await page.locator('#field').focus();
+        await page.keyboard.down('ControlOrMeta');
+        await page.keyboard.down('a');
+        // Focus moves on while the keys are down, as when native UI takes it, so their keyups never reach the page.
+        await page.locator('#focus-thief').evaluate((frame) => /** @type {HTMLIFrameElement} */ (frame).contentWindow?.focus());
+        await page.keyboard.up('a');
+        await page.keyboard.up('ControlOrMeta');
+
+        await selectParagraph(page, '#english');
+        await reportedWith(collector, ENGLISH);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
+        await page.keyboard.press('Shift');
+        await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(reports + 1);
+        expect(await lastSent(collector, 'selectionChanged')).toMatchObject({ text: expect.stringContaining(ENGLISH) });
+        await settle(page);
+        expect(await sent(collector, 'selectionCleared')).toHaveLength(clears);
+    });
+
     test('classifies words and code', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#word').dblclick();
