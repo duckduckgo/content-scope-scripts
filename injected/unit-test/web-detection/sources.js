@@ -795,6 +795,22 @@ describe('WebDetection sources', () => {
                 expect(page.evaluations).toHaveBeenCalledTimes(3);
             });
 
+            it('keeps a value kept after an expiry for the whole max age, however many values were kept before it', () => {
+                const page = framePage({ maxAgeMs: 500 });
+                page.task([wall()]);
+                jasmine.clock().tick(100);
+                page.task([hiddenAware]);
+                jasmine.clock().tick(100);
+                page.task([inShadow]);
+                jasmine.clock().tick(350);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(4);
+                // A timer started by the value kept at 100 ms would drop it here, before its max age
+                jasmine.clock().tick(100);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(4);
+            });
+
             it('keeps reads past any time with a `null` max age, until the page changes', () => {
                 const page = framePage({ maxAgeMs: null });
                 page.task([wall()]);
