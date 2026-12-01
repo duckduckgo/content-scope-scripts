@@ -52,13 +52,13 @@ function isWord(text) {
 /**
  * @param {string} rawText
  * @param {object} [hints]
- * @param {boolean} [hints.inCodeElement] Inside pre, code, kbd or samp
+ * @param {boolean} [hints.inCodeBlock] Inside pre, or a code or samp laid out as a block
  * @param {string | null} [hints.markedLanguage] The page's lang attribute for the selection
  * @returns {SelectionContext}
  */
-export function classify(rawText, { inCodeElement = false, markedLanguage = null } = {}) {
+export function classify(rawText, { inCodeBlock = false, markedLanguage = null } = {}) {
     const text = rawText.trim();
-    const isCode = inCodeElement || looksLikeCode(text);
+    const isCode = inCodeBlock || looksLikeCode(text);
     // The page's own marking decides. Without it, native takes the text to be in the user's language.
     const language = primaryLanguage(markedLanguage);
     /** @type {SelectionType} */

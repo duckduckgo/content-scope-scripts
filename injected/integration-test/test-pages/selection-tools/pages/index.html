@@ -75,6 +75,9 @@
         <dialog id="dialog">
             <p id="in-dialog">Text inside a modal dialog that the toolbar would sit behind.</p>
         </dialog>
+        <p>Paste this prompt: <code id="inline-prompt">Read the release notes, then list each change in one line.</code></p>
+        <p>Then run <code id="inline-code">const total = items.reduce((a, b) => a + b, 0);</code> to sum them.</p>
+        <code id="block-code" style="display: block">print("hello")</code>
         <script>
             // A rich-text editor's menu button keeps the selection, as editors do, so the menu can act on it.
             const formatMenu = document.getElementById('format-menu');

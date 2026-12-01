@@ -578,10 +578,14 @@ export function isEditingFocused() {
 }
 
 /**
+ * A code block, not inline code: pages also mark up prompts, commands, paths and key names as inline code, so for those
+ * only the text itself can say whether it's code.
  * @param {Element | null} element
  */
-export function isInCode(element) {
-    return closestComposed(element, 'pre, code, kbd, samp') !== null;
+export function isInCodeBlock(element) {
+    if (closestComposed(element, 'pre')) return true;
+    const code = closestComposed(element, 'code, samp');
+    return code !== null && !getComputedStyle(code).display.startsWith('inline');
 }
 
 /**

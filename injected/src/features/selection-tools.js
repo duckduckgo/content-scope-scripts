@@ -3,7 +3,7 @@ import { isBeingFramed } from '../utils.js';
 import { classify } from './selection-tools/classify.js';
 import {
     isEditingFocused,
-    isInCode,
+    isInCodeBlock,
     isInTopLayer,
     isSelectionCollapsed,
     markedLanguageOf,
@@ -207,7 +207,7 @@ function sameEnds(a, b) {
  */
 function describe(snapshot) {
     const { shape, language } = classify(snapshot.text, {
-        inCodeElement: isInCode(snapshot.element),
+        inCodeBlock: isInCodeBlock(snapshot.element),
         markedLanguage: markedLanguageOf(snapshot.element),
     });
     return {
