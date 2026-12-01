@@ -9,7 +9,7 @@ the same actions in the context menu. This feature reads the selection, works ou
 is on screen, and tells native. It draws nothing and knows nothing of the actions: native owns them, picks the ones
 that fit and runs them.
 
-Runs in the top frame only, on Windows and macOS.
+Runs in the top frame only, on Windows and macOS, and on iOS unless its config turns it off.
 
 ## Turning it on
 
@@ -182,5 +182,5 @@ Settings are read from a top-level `selectionTools` entry when there is one (see
   `injected/`.
 - Integration: `integration-test/selection-tools.spec.js`, in Chromium with the Windows build and in WebKit with the
   Apple isolated build. Run
-  `npx playwright test --project=windows --project=apple-isolated-webkit selection-tools --reporter list` from
+  `npx playwright test --project=windows --project=apple-isolated-webkit selection-tools.spec --reporter list` from
   `injected/` after a build.
