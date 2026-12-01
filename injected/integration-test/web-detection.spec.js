@@ -87,6 +87,27 @@ const XPATH_DETECTORS = {
 };
 
 /**
+ * Auto detectors that keep their page reads across runs until the page changes (`readCacheMaxAgeMs: null`):
+ * one reads an XPath selection from the document, and one reads the text of a shadow root. Each matches
+ * only text the page adds after a run has kept its reads. Not in the test-page config JSON because
+ * `readCacheMaxAgeMs` isn't in the published privacy-configuration schema yet.
+ */
+const READ_CACHE_DETECTORS = {
+    page_text: {
+        match: { text: { pattern: 'page text changed', xpath: '//body//text()[not(ancestor::script)]' } },
+        triggers: { auto: { state: 'enabled', when: { intervalMs: [100, 200, 300] } } },
+        actions: { breakageReportData: {} },
+    },
+    shadow_text: {
+        match: {
+            text: { pattern: 'shadow text changed', root: { only: { element: { selector: '#host' } }, using: 'shadowRoot' } },
+        },
+        triggers: { auto: { state: 'enabled', when: { intervalMs: [100, 200, 300] } } },
+        actions: { breakageReportData: {} },
+    },
+};
+
+/**
  * Helper class for web-detection tests.
  */
 class WebDetectionTestHelper {
@@ -207,6 +228,28 @@ class WebDetectionTestHelper {
         config.features.webDetection.settings.detectors.xpath = XPATH_DETECTORS;
 
         const collector = ResultsCollector.create(page, projectUse);
+        await collector.load('/web-detection/index.html', config);
+        const helper = new WebDetectionTestHelper(page, collector);
+
+        return { collector, helper };
+    }
+
+    /**
+     * Set up collector with the read cache detector group installed, keeping page reads until the
+     * page changes, with fake timers.
+     *
+     * @param {import('@playwright/test').Page} page
+     * @param {Record<string, any>} projectUse
+     * @returns {Promise<{collector: ResultsCollector, helper: WebDetectionTestHelper}>}
+     */
+    static async setupReadCacheTest(page, projectUse) {
+        const config = JSON.parse(readFileSync(CONFIG, 'utf8'));
+        config.features.webDetection.settings.readCacheMaxAgeMs = null;
+        config.features.webDetection.settings.detectors.read_cache = READ_CACHE_DETECTORS;
+
+        const collector = ResultsCollector.create(page, projectUse);
+        collector.withMockResponse({ webDetectionAutoRun: null });
+        await page.clock.install();
         await collector.load('/web-detection/index.html', config);
         const helper = new WebDetectionTestHelper(page, collector);
 
@@ -506,6 +549,31 @@ test.describe('WebDetection Feature', () => {
             // Should have at least one successful detection (after content loads at 150ms)
             const successfulRuns = delayedRuns.filter((n) => n.detected === true);
             expect(successfulRuns.length).toBeGreaterThanOrEqual(1);
+        });
+
+        test('reads the page again after it changed, when page reads are kept across runs', async ({ page }, testInfo) => {
+            const { helper } = await WebDetectionTestHelper.setupReadCacheTest(page, testInfo.project.use);
+            // A paused clock fires no timer until `runFor`, so the auto runs and the page's changes happen in
+            // the order the test steps through, however long loading the page takes.
+            await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+            await helper.navigateTo('/web-detection/pages/read-cache.html');
+
+            const matched = async () =>
+                (await helper.getAutoRunNotifications())
+                    .filter((n) => n.detectorId.startsWith('read_cache.'))
+                    .map((n) => `${n.detectorId}: ${n.detected}`);
+
+            // `runFor` fires the page's timers and the auto runs in time order, where `fastForward` fires
+            // each due timer once, in one jump. A run notifies when `match` held or failed, so there's
+            // nothing before the page changes.
+            await page.clock.runFor(100);
+            expect(await matched()).toEqual([]);
+            // The page's text changed at 150ms
+            await page.clock.runFor(100);
+            expect(await matched()).toEqual(['read_cache.page_text: true']);
+            // Only the shadow root's text changed at 250ms
+            await page.clock.runFor(100);
+            expect(await matched()).toEqual(['read_cache.page_text: true', 'read_cache.shadow_text: true']);
         });
 
         test('disabled auto trigger does not run', async ({ page }, testInfo) => {
