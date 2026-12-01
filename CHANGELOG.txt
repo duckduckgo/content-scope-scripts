@@ -1,2 +1,1 @@
-- feat(onboarding): show bundled site icons in the top sites picker (#3255)
-- refactor(onboarding): share the Windows button-order rule across step rows (#3244)
+- isolated world early bail in `about:*` frames (#3261)
