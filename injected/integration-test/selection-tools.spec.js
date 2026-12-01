@@ -58,7 +58,9 @@ async function lastSent(collector, method) {
 
 /**
  * Triple-click selects the paragraph with a real, trusted mouse. Its second click can report the word under the
- * pointer on the way, so tests wait for the paragraph's report.
+ * pointer on the way, and its third click then clears that report, so tests wait for the paragraph's report and count
+ * later messages from there. Whether the pointer lands on a word depends on the engine's fonts: on macOS it lands on a
+ * space, on Linux on a word.
  * @param {import('@playwright/test').Page} page
  * @param {string} selector
  */
@@ -370,6 +372,7 @@ test.describe('selectionTools', () => {
         await selectParagraph(page, '#english');
         await reportedWith(collector, ENGLISH);
         const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
 
         // As when the page has used up the gesture, or it expired before the event.
         await page.evaluate(() =>
@@ -381,7 +384,7 @@ test.describe('selectionTools', () => {
         expect(await sent(collector, 'selectionChanged')).toHaveLength(reports);
         expect(await sent(collector, 'contextMenuOpened')).toEqual([]);
         // Clearing never needs a gesture: the click that started the new selection cleared the old report.
-        expect(await sent(collector, 'selectionCleared')).toEqual([{}]);
+        expect((await sent(collector, 'selectionCleared')).slice(clears)).toEqual([{}]);
     });
 
     test('reports the same selection again, for native to drop', async ({ page }, testInfo) => {
@@ -602,13 +605,14 @@ test.describe('selectionTools', () => {
         await selectParagraph(page, '#english');
         await reportedWith(collector, ENGLISH);
         const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
 
         await collector.simulateSubscriptionMessage(
             'selectionTools',
             'selectionToolsConfigChanged',
             selectionToolsConfig({ enabled: false }),
         );
-        await expect.poll(() => sent(collector, 'selectionCleared')).toEqual([{}]);
+        await expect.poll(async () => (await sent(collector, 'selectionCleared')).slice(clears)).toEqual([{}]);
         await selectParagraph(page, '#spanish');
         await page.locator('#spanish').click({ button: 'right' });
         await settle(page);
