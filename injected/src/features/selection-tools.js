@@ -38,6 +38,9 @@ export default class SelectionTools extends ContentFeature {
     /** @type {{ ends: unknown[], selected: boolean } | null} the selection when the primary button went down, and whether it changed */
     _press = null;
 
+    /** Select-all went down and no key has come up since. */
+    _selectAllDown = false;
+
     _minChars = DEFAULT_MIN_CHARS;
     _moveFrame = 0;
 
@@ -95,7 +98,9 @@ export default class SelectionTools extends ContentFeature {
                 break;
             case 'keyup': {
                 const key = /** @type {KeyboardEvent} */ (event);
-                const selectAll = (key.ctrlKey || key.metaKey) && key.key.toLowerCase() === 'a';
+                // The first key up after select-all ends it. On macOS that's Command, since A sends no keyup while Command is down.
+                const selectAll = this._selectAllDown || isSelectAll(key);
+                this._selectAllDown = false;
                 // Select-all on the page takes everything, which no action fits, and would pin the toolbar to a corner.
                 if (selectAll && !isEditingFocused()) this._clear();
                 else if (key.shiftKey || key.key === 'Shift' || selectAll) this._refresh();
@@ -109,9 +114,12 @@ export default class SelectionTools extends ContentFeature {
                 if (this._press && !this._press.selected && !sameEnds(selectionEnds(), this._press.ends)) this._press.selected = true;
                 if (this._reported && isSelectionCollapsed()) this._clear();
                 break;
-            case 'keydown':
-                if (/** @type {KeyboardEvent} */ (event).key === 'Escape') this._clear();
+            case 'keydown': {
+                const key = /** @type {KeyboardEvent} */ (event);
+                if (key.key === 'Escape') this._clear();
+                if (isSelectAll(key)) this._selectAllDown = true;
                 break;
+            }
             case 'scroll':
             case 'resize':
                 this._scheduleMove();
@@ -191,6 +199,13 @@ export default class SelectionTools extends ContentFeature {
  */
 function hasUserActivation() {
     return navigator.userActivation?.isActive ?? true;
+}
+
+/**
+ * @param {KeyboardEvent} key
+ */
+function isSelectAll(key) {
+    return (key.ctrlKey || key.metaKey) && key.key.toLowerCase() === 'a';
 }
 
 /**

@@ -191,6 +191,35 @@ test.describe('selectionTools', () => {
         expect((await sent(collector, 'selectionChanged'))[0]).toMatchObject({ editable: true });
     });
 
+    test('handles select-all when its modifier comes up before the A key, as on macOS', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        // macOS sends no keyup for a key pressed with Command, so the A key comes up, if at all, after Command.
+        const selectAllReleasingModifierFirst = async () => {
+            await page.keyboard.down('ControlOrMeta');
+            await page.keyboard.down('a');
+            await page.keyboard.up('ControlOrMeta');
+            await page.keyboard.up('a');
+        };
+
+        await page.locator('#field').focus();
+        await selectAllReleasingModifierFirst();
+        await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
+        expect((await sent(collector, 'selectionChanged'))[0]).toMatchObject({
+            text: 'This sentence have a grammar mistake in it.',
+            editable: true,
+        });
+
+        await page.locator('#field').blur();
+        await selectParagraph(page, '#english');
+        await reportedWith(collector, ENGLISH, 1);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
+        await selectAllReleasingModifierFirst();
+        await expect.poll(() => sent(collector, 'selectionCleared')).toHaveLength(clears + 1);
+        await settle(page);
+        expect(await sent(collector, 'selectionChanged')).toHaveLength(reports);
+    });
+
     test('classifies words and code', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#word').dblclick();
