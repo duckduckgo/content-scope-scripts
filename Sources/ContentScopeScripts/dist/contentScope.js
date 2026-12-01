@@ -924,7 +924,8 @@
       "tabSuspension",
       "chromeWebstorePatching",
       "browserUiLock",
-      "segmentSkip"
+      "segmentSkip",
+      "selectionTools"
     ],
     "apple-broker-protection": ["brokerProtection"],
     "apple-ai-clear": ["duckAiDataClearing"],
