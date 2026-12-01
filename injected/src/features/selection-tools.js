@@ -207,10 +207,12 @@ function hasUserActivation() {
 }
 
 /**
+ * Select-all is Command+A on Apple platforms and Control+A elsewhere. On macOS, Control+A moves to the line start.
  * @param {KeyboardEvent} key
  */
 function isSelectAll(key) {
-    return (key.ctrlKey || key.metaKey) && key.key.toLowerCase() === 'a';
+    const modifier = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? key.metaKey : key.ctrlKey;
+    return modifier && key.key.toLowerCase() === 'a';
 }
 
 /**
