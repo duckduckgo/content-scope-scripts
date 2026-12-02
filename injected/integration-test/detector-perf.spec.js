@@ -261,6 +261,7 @@ test.describe('DetectorPerf Feature', () => {
         config.features.detectorPerf.settings.defaults.totalPerPageThresholdsMs = [100000];
         config.features.detectorPerf.settings.combinedThresholdsMs = [100000];
         config.features.detectorPerf.settings.singleRunSevereThresholdMs = 0.0001;
+        config.features.detectorPerf.settings.dispatchThresholdsMs = [0.0001];
         config.features.detectorPerf.settings.maxSeverePerPage = 50;
         config.features.detectorPerf.settings.detectorOverrides = {
             autorun: { singleRunThresholdsMs: [0.0001, 0.0002] },
@@ -281,7 +282,7 @@ test.describe('DetectorPerf Feature', () => {
         const payloads = await getWebEventPayloads(collector, 'detectorPerf_severe');
         const single = payloads.filter((data) => data.kind === 'single');
         expect(new Set(single.map((data) => data.thresholdMs))).toEqual(new Set([0.0001, 0.0002]));
-        // The breakage report's run is one dispatch, which also goes past the single-run severe cutoff, as
+        // The breakage report's run is one dispatch, which also goes past the highest dispatch edge, as
         // can an auto tick before it
         const dispatch = payloads.filter((data) => data.kind === 'dispatch');
         expect(dispatch.length).toBeGreaterThan(0);

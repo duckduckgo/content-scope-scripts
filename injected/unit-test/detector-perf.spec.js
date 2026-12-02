@@ -89,6 +89,7 @@ describe('DetectorPerf', () => {
                     totalPerPageThresholdsMs: [10],
                 },
                 combinedThresholdsMs: [20],
+                dispatchThresholdsMs: [30],
                 detectorOverrides: {
                     adwalls: { singleRunThresholdsMs: [7] },
                 },
@@ -106,13 +107,14 @@ describe('DetectorPerf', () => {
                 'detectorPerf_captcha_over5ms',
                 'detectorPerf_captcha_total_over10ms',
                 'detectorPerf_combined_over20ms',
+                'detectorPerf_dispatch_over30ms',
             ];
 
             expect(getDetectorPerfEventTypes(settings, detectorGroups).sort()).toEqual(expected.sort());
 
             const { feature, captured } = createFeature(settings);
             for (const name of detectorGroups) {
-                feature.record(name, 100);
+                feature.record(name, 100, undefined, false, 1);
                 feature.record(name, 100, undefined, true);
             }
             await settle();
@@ -705,7 +707,7 @@ describe('DetectorPerf', () => {
             expect(feature.getStats()).toEqual({ combinedTotalMs: 15, detectors: { bot: { runs: 3, totalMs: 15, worstMs: 5 } } });
         });
 
-        it('fires severe once a dispatch total goes past the single-run severe cutoff, against the largest share', async () => {
+        it('fires severe once a dispatch total goes past the highest dispatch edge, against the largest share', async () => {
             const { feature, capturedEvents } = createFeature();
             feature.record('adwalls', 60, 'adwalls.x', false, 1);
             feature.record('adwalls', 80, 'adwalls.y', false, 1);
@@ -717,12 +719,87 @@ describe('DetectorPerf', () => {
             expect(capturedEvents.filter((event) => event.data?.kind === 'single')).toEqual([]);
         });
 
-        it('uses the configured single-run severe cutoff', async () => {
-            const { feature, capturedEvents } = createFeature({ singleRunSevereThresholdMs: 50 });
+        it('emits every dispatch edge a dispatch total crosses, once per frame', async () => {
+            const { feature, captured } = createFeature();
+            feature.record('adwalls', 10, 'adwalls.x', false, 1);
+            feature.record('captcha', 10, 'captcha.z', false, 1);
+            feature.record('adwalls', 40, 'adwalls.x', false, 2);
+            feature.record('captcha', 20, 'captcha.z', false, 2);
+            await settle();
+            expect(captured.filter((type) => type.startsWith('detectorPerf_dispatch_'))).toEqual([
+                'detectorPerf_dispatch_over16ms',
+                'detectorPerf_dispatch_over50ms',
+            ]);
+        });
+
+        it('does not cross a dispatch edge with runs in separate dispatches', async () => {
+            const { feature, captured } = createFeature();
+            feature.record('adwalls', 10, 'adwalls.x', false, 1);
+            feature.record('adwalls', 10, 'adwalls.x', false, 2);
+            feature.record('adwalls', 10, 'adwalls.x');
+            await settle();
+            expect(captured.filter((type) => type.startsWith('detectorPerf_dispatch_'))).toEqual([]);
+        });
+
+        it('uses configured dispatch edges, falling back to the defaults when they are malformed', async () => {
+            const configured = createFeature({ dispatchThresholdsMs: [5, 25] });
+            configured.feature.record('adwalls', 30, 'adwalls.x', false, 1);
+            const malformed = createFeature({ dispatchThresholdsMs: 'nope' });
+            malformed.feature.record('adwalls', 30, 'adwalls.x', false, 1);
+            await settle();
+            expect(configured.captured.filter((type) => type.startsWith('detectorPerf_dispatch_'))).toEqual([
+                'detectorPerf_dispatch_over5ms',
+                'detectorPerf_dispatch_over25ms',
+            ]);
+            expect(malformed.captured.filter((type) => type.startsWith('detectorPerf_dispatch_'))).toEqual([
+                'detectorPerf_dispatch_over16ms',
+            ]);
+        });
+
+        it('fires severe for every crossed dispatch edge at or above the configured dispatch cutoff, highest first', async () => {
+            const { feature, capturedEvents } = createFeature({ dispatchSevereThresholdMs: 50 });
+            feature.record('adwalls', 100, 'adwalls.x', false, 1);
+            feature.record('adwalls', 100, 'adwalls.y', false, 1);
+            await settle();
+            expect(dispatchSevere(capturedEvents)).toEqual([
+                { kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 50 },
+                { kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 150 },
+            ]);
+        });
+
+        it('fires severe for edges crossed together highest first', async () => {
+            const { feature, capturedEvents } = createFeature({ dispatchSevereThresholdMs: 16 });
+            feature.record('adwalls', 200, 'adwalls.x', false, 1);
+            await settle();
+            expect(dispatchSevere(capturedEvents)).toEqual([
+                { kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 150 },
+                { kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 50 },
+                { kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 16 },
+            ]);
+        });
+
+        it('does not fire an edge again in the same dispatch when another detector takes the largest share', async () => {
+            const { feature, capturedEvents } = createFeature();
+            feature.record('adwalls', 160, 'adwalls.x', false, 1);
+            feature.record('adwalls', 200, 'adwalls.y', false, 1);
+            await settle();
+            expect(dispatchSevere(capturedEvents)).toEqual([{ kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 150 }]);
+        });
+
+        it('ignores the single-run severe cutoff for dispatches', async () => {
+            const { feature, capturedEvents } = createFeature({ singleRunSevereThresholdMs: 16 });
             feature.record('adwalls', 30, 'adwalls.x', false, 1);
             feature.record('adwalls', 30, 'adwalls.y', false, 1);
             await settle();
-            expect(dispatchSevere(capturedEvents)).toEqual([{ kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 50 }]);
+            expect(dispatchSevere(capturedEvents)).toEqual([]);
+        });
+
+        it('falls back to the highest dispatch edge when the dispatch cutoff is invalid', async () => {
+            const { feature, capturedEvents } = createFeature({ dispatchThresholdsMs: [10, 40], dispatchSevereThresholdMs: -1 });
+            feature.record('adwalls', 30, 'adwalls.x', false, 1);
+            feature.record('adwalls', 30, 'adwalls.y', false, 1);
+            await settle();
+            expect(dispatchSevere(capturedEvents)).toEqual([{ kind: 'dispatch', detector: 'adwalls.x', thresholdMs: 40 }]);
         });
 
         it('does not fire severe for a dispatch at or under the cutoff', async () => {
