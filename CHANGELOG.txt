@@ -1,1 +1,1 @@
-- isolated world early bail in `about:*` frames (#3261)
+- fix(selection-tools): treat only code blocks as code by markup (#3269)

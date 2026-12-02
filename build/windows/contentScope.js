@@ -24055,9 +24055,9 @@ ${iframeContent}
     if (!/\p{L}/u.test(core) || !(WORD.test(core) || ABBREVIATION.test(core))) return false;
     return core.length >= 2 && core.length <= (UNSPACED.test(core) ? 4 : 30);
   }
-  function classify(rawText, { inCodeElement = false, markedLanguage = null } = {}) {
+  function classify(rawText, { inCodeBlock = false, markedLanguage = null } = {}) {
     const text2 = rawText.trim();
-    const isCode = inCodeElement || looksLikeCode(text2);
+    const isCode = inCodeBlock || looksLikeCode(text2);
     const language = primaryLanguage(markedLanguage);
     let shape = "text";
     if (isCode) {
@@ -24441,8 +24441,13 @@ ${iframeContent}
     const active = deepActiveElement();
     return isTextField(active) || active instanceof HTMLElement && active.isContentEditable;
   }
-  function isInCode(element) {
-    return closestComposed(element, "pre, code, kbd, samp") !== null;
+  function isInCodeBlock(element) {
+    if (closestComposed(element, "pre")) return true;
+    const code = closestComposed(element, "code, samp");
+    if (!code) return false;
+    const { whiteSpace } = getComputedStyle(code);
+    const keepsLineBreaks = whiteSpace.startsWith("pre") || whiteSpace === "break-spaces";
+    return keepsLineBreaks && (code.textContent ?? "").trim().includes("\n");
   }
   function markedLanguageOf(element) {
     const marked = closestComposed(element, "[lang]");
@@ -24632,7 +24637,7 @@ ${iframeContent}
   }
   function describe(snapshot) {
     const { shape, language } = classify(snapshot.text, {
-      inCodeElement: isInCode(snapshot.element),
+      inCodeBlock: isInCodeBlock(snapshot.element),
       markedLanguage: markedLanguageOf(snapshot.element)
     });
     return {
@@ -25461,7 +25466,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "windows",
-      contentScopeScriptsVersion: "23.13.0"
+      contentScopeScriptsVersion: "23.14.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
