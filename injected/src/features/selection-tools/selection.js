@@ -579,13 +579,18 @@ export function isEditingFocused() {
 
 /**
  * A code block, not inline code: pages also mark up prompts, commands, paths and key names as inline code, so for those
- * only the text itself can say whether it's code.
+ * only the text itself can say whether it's code. Inline code that keeps its line breaks and has more than one line
+ * still shows as a block.
  * @param {Element | null} element
  */
 export function isInCodeBlock(element) {
     if (closestComposed(element, 'pre')) return true;
     const code = closestComposed(element, 'code, samp');
-    return code !== null && !getComputedStyle(code).display.startsWith('inline');
+    if (!code) return false;
+    const { display, whiteSpace } = getComputedStyle(code);
+    if (!display.startsWith('inline')) return true;
+    const keepsLineBreaks = whiteSpace.startsWith('pre') || whiteSpace === 'break-spaces';
+    return keepsLineBreaks && (code.textContent ?? '').trim().includes('\n');
 }
 
 /**

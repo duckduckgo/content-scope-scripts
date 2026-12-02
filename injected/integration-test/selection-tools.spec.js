@@ -212,6 +212,10 @@ test.describe('selectionTools', () => {
 
         await selectContents(page, '#block-code');
         expect((await reportedWith(collector, 'print("hello")')).selectionType).toBe('code');
+
+        // Inline, but drawn as a block of lines, with too few signals for the text to pass as code.
+        await selectContents(page, '#multiline-code');
+        expect((await reportedWith(collector, 'echo world')).selectionType).toBe('code');
     });
 
     test('leaves text the user cannot see out of the report', async ({ page }, testInfo) => {
