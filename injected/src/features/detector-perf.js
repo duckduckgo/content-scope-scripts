@@ -70,8 +70,8 @@ const DEBUG_STATS_EVENT_TYPE = `${EVENT_PREFIX}DebugStats`;
  * @typedef {{ singleRunThresholdsMs: number[], totalPerPageThresholdsMs: number[], sliceThresholdsMs: number[] }} DetectorThresholds
  * @typedef {'single' | 'total' | 'combined' | 'dispatch' | 'slice'} SevereKind
  * @typedef {{ via: string } & Record<string, string | true>} DispatchTrigger - what started a dispatch: the entry point, and for an arrival its config body key and type
- * @typedef {{ id: number, trigger?: DispatchTrigger }} DispatchInfo - a run's dispatch, with what started it
- * @typedef {{ detector: string, ms: number, resume?: true, miss?: true }} DispatchSlice
+ * @typedef {{ id: number, trigger?: DispatchTrigger, by?: string }} DispatchInfo - a run's dispatch, with what started it, and the detector whose detector event started or resumed the run
+ * @typedef {{ detector: string, ms: number, by?: string, resume?: true, miss?: true }} DispatchSlice
  * @typedef {{ id: number, trigger?: DispatchTrigger, totalMs: number, shares: Map<string, number>, slices: DispatchSlice[], omittedSlices: number, severeMs: number }} DispatchStats
  * @typedef {{ totalMs: number, trigger?: DispatchTrigger, slices: DispatchSlice[], omittedSlices?: number }} ReportedDispatch
  */
@@ -153,10 +153,14 @@ function largestShare(dispatch) {
 function parseDispatch(value) {
     if (typeof value === 'number') return Number.isInteger(value) && value > 0 ? { id: value } : undefined;
     if (!value || typeof value !== 'object') return undefined;
-    const { id, trigger } = /** @type {{ id?: unknown, trigger?: unknown }} */ (value);
+    const { id, trigger, by } = /** @type {{ id?: unknown, trigger?: unknown, by?: unknown }} */ (value);
     if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return undefined;
     const parsed = parseTrigger(trigger);
-    return parsed ? { id, trigger: parsed } : { id };
+    return {
+        id,
+        ...(parsed && { trigger: parsed }),
+        ...(typeof by === 'string' && NAME_PATTERN.test(by) && { by }),
+    };
 }
 
 /**
@@ -514,6 +518,7 @@ export default class DetectorPerf extends ContentFeature {
             dispatch.slices.push({
                 detector: attributed,
                 ms: durationMs,
+                ...(info.by && { by: info.by }),
                 ...(slice === 'continue' && { resume: /** @type {true} */ (true) }),
                 ...(slice === 'miss' && { miss: /** @type {true} */ (true) }),
             });

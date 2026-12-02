@@ -601,6 +601,7 @@ export default class WebDetection extends ContentFeature {
         };
         const ctx = new EvaluationContext(this._reader, state.names, reads, sink, arrivalOf(triggerInfo));
         if (triggerInfo.trigger === 'observe') ctx.depth = triggerInfo.depth ?? 0;
+        const by = emitterOf(triggerInfo.trigger === 'observe' ? triggerInfo.arrival : undefined);
         if (!compiled.actions.suspends) {
             // A run that ended on a failure or an error is a failed run
             const result = this._timed(
@@ -608,13 +609,14 @@ export default class WebDetection extends ContentFeature {
                 () => runDetector(compiled, state, ctx),
                 (r) => r.failure !== undefined,
                 'start',
+                by,
             );
             this._finishRun(detector, triggerInfo, result, ctx, events);
             return;
         }
         /** @type {SuspendableRun} */
         const run = { detector, triggerInfo, ctx, events, steps: runDetectorSteps(compiled, state, ctx), queue: [] };
-        this._step(run, undefined, 'start');
+        this._step(run, undefined, 'start', by);
     }
 
     /**
@@ -625,11 +627,13 @@ export default class WebDetection extends ContentFeature {
      * @param {() => T} fn
      * @param {(result: T) => boolean} isFailed
      * @param {SliceKind | ((result: T) => SliceKind)} slice
+     * @param {string} [by] - the detector whose detector event started or resumed the run in this slice
      * @returns {T}
      */
-    _timed(detector, fn, isFailed, slice) {
+    _timed(detector, fn, isFailed, slice, by) {
         if (!this.#detectorPerfEnabled) return fn();
-        return timeDetector(this, detector.groupName, fn, detector.detectorId, isFailed, this.#dispatch, slice);
+        const dispatch = by && this.#dispatch ? { ...this.#dispatch, by } : this.#dispatch;
+        return timeDetector(this, detector.groupName, fn, detector.detectorId, isFailed, dispatch, slice);
     }
 
     /**
@@ -638,9 +642,10 @@ export default class WebDetection extends ContentFeature {
      * @param {SuspendableRun} run
      * @param {unknown} value - the value the run resumes with
      * @param {SliceKind} slice
+     * @param {string} [by] - the detector whose detector event started the run
      */
-    _step(run, value, slice) {
-        const step = this._timed(run.detector, () => run.steps.next(value), failedStep, slice);
+    _step(run, value, slice, by) {
+        const step = this._timed(run.detector, () => run.steps.next(value), failedStep, slice, by);
         this._advance(run, step);
     }
 
@@ -748,6 +753,7 @@ export default class WebDetection extends ContentFeature {
             },
             (r) => r.step !== undefined && failedStep(r.step),
             (r) => (r.step ? 'continue' : 'miss'),
+            emitterOf(arrival),
         );
         if (result.step) this._advance(run, result.step);
         if (!inStack) this._deliverDetectorEvents();
@@ -1111,6 +1117,20 @@ function arrivalOf(triggerInfo) {
 function arrivalTrigger(via, arrival) {
     const recorder = arrival.kind === 'batch' ? arrival.parts[0]?.recorder : arrival.recorder;
     return recorder ? { via, [recorder.kind]: recorder.type } : { via };
+}
+
+/**
+ * The detector that emitted a detector event arrival, for `by` on the slices it starts or resumes.
+ * Arrivals batched into one run give the first.
+ *
+ * @param {RunArrival | undefined} arrival
+ * @returns {string | undefined}
+ */
+function emitterOf(arrival) {
+    const first = arrival?.kind === 'batch' ? arrival.parts[0] : arrival;
+    if (first?.kind !== 'detectorEvent') return undefined;
+    const item = /** @type {{ detector?: unknown } | undefined} */ (first.items[0]);
+    return typeof item?.detector === 'string' ? item.detector : undefined;
 }
 
 /**

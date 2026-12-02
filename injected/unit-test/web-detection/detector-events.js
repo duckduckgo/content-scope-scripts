@@ -175,26 +175,66 @@ describe('Detector events', () => {
         expect(sent(instance)).toEqual([{ type: 'answered', data: { v: 20 } }]);
     });
 
-    it('time a request and its reply as one dispatch: the caller, the callee, and the caller resuming', () => {
-        const detectors = {
-            caller: at10([{ emit: { name: 'request' } }, { define: { reply: { wait: { detectorEvent: 'reply', timeoutMs: 500 } } } }]),
-            callee: on('request', { emit: { name: 'reply' } }),
-        };
-        const args = instanceArgs({ g: detectors });
-        args.featureSettings = { webDetection: { detectors: { g: detectors }, detectorEventMaxDepth: 4 }, detectorPerf: {} };
-        const instance = new WebDetection('webDetection', undefined, {}, args);
-        instance.init();
-        jasmine.clock().tick(10);
-        const records = /** @type {jasmine.Spy} */ (instance.callFeatureMethod).calls
-            .allArgs()
-            .filter((call) => call[1] === 'record')
-            .map((call) => ({ detector: call[4], dispatch: call[6], slice: call[7] }));
-        expect(records.map(({ detector, slice }) => [detector, slice])).toEqual([
-            ['g.caller', 'start'],
-            ['g.callee', 'start'],
-            ['g.caller', 'continue'],
-        ]);
-        expect(new Set(records.map(({ dispatch }) => dispatch)).size).toBe(1);
+    describe('in detectorPerf', () => {
+        /** @param {Record<string, unknown>} detectors */
+        function timed(detectors) {
+            const args = instanceArgs({ g: detectors });
+            /** @type {Record<string, unknown>} */
+            const featureSettings = { webDetection: { detectors: { g: detectors }, detectorEventMaxDepth: 4 }, detectorPerf: {} };
+            args.featureSettings = /** @type {typeof args.featureSettings} */ (featureSettings);
+            const instance = new WebDetection('webDetection', undefined, {}, args);
+            instance.init();
+            return instance;
+        }
+
+        /** @param {WebDetection} instance */
+        const records = (instance) =>
+            /** @type {jasmine.Spy} */ (instance.callFeatureMethod).calls
+                .allArgs()
+                .filter((call) => call[1] === 'record')
+                .map((call) => ({ detector: call[4], slice: call[7], dispatch: call[6] }));
+
+        const auto = { id: 1, trigger: { via: 'auto' } };
+
+        it('time a request and its reply as one dispatch: the caller, the callee started by it, and the caller resumed by the reply', () => {
+            const instance = timed({
+                caller: at10([{ emit: { name: 'request' } }, { define: { reply: { wait: { detectorEvent: 'reply', timeoutMs: 500 } } } }]),
+                callee: on('request', { emit: { name: 'reply' } }),
+            });
+            jasmine.clock().tick(10);
+            expect(records(instance)).toEqual([
+                { detector: 'g.caller', slice: 'start', dispatch: auto },
+                { detector: 'g.callee', slice: 'start', dispatch: { ...auto, by: 'g.caller' } },
+                { detector: 'g.caller', slice: 'continue', dispatch: { ...auto, by: 'g.callee' } },
+            ]);
+        });
+
+        it('name the emitter of each run in a chain', () => {
+            const instance = timed({
+                a: at10({ emit: { name: 'one' } }),
+                b: on('one', { emit: { name: 'two' } }),
+                c: on('two', { fireEvent: { type: 'end' } }),
+            });
+            jasmine.clock().tick(10);
+            expect(records(instance)).toEqual([
+                { detector: 'g.a', slice: 'start', dispatch: auto },
+                { detector: 'g.b', slice: 'start', dispatch: { ...auto, by: 'g.a' } },
+                { detector: 'g.c', slice: 'start', dispatch: { ...auto, by: 'g.b' } },
+            ]);
+        });
+
+        it('time runs due at a `delayMs` as a dispatch of their own, started by the detector event', () => {
+            const instance = timed({
+                a: at10({ emit: { name: 'ping' } }),
+                b: on('ping', { fireEvent: { type: 'later' } }, { delayMs: 50 }),
+            });
+            jasmine.clock().tick(60);
+            expect(records(instance)[1]).toEqual({
+                detector: 'g.b',
+                slice: 'start',
+                dispatch: { id: 2, trigger: { via: 'delay', detectorEvent: 'ping' }, by: 'g.a' },
+            });
+        });
     });
 
     it('record nothing for a name no detector reads', () => {
