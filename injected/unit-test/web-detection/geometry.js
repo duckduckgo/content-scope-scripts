@@ -1,5 +1,5 @@
 import WebDetection from '../../src/features/web-detection.js';
-import { createInstance, expectParseError, inTopFrame, testGlobal } from './support.js';
+import { createInstance, expectParseError, inTopFrame, instanceArgs, testGlobal } from './support.js';
 
 /**
  * An `IntersectionObserver` or `ResizeObserver` the tests deliver entries to.
@@ -93,21 +93,26 @@ describe("Waits on an element's place and size", () => {
      * @param {Record<string, unknown>} wait
      * @param {unknown} sentValue
      */
-    const waiting = (wait, sentValue) =>
-        createInstance({
-            g: {
-                d: {
-                    triggers: {
-                        breakageReport: { state: 'disabled' },
-                        observe: { state: 'enabled', on: [{ event: 'click', sync: true, whenBusy: 'skip' }] },
-                    },
-                    actions: [
-                        { define: { got: { wait: { target: { api: 'wdRegion' }, timeoutMs: 1000, ...wait } } } },
-                        { fireEvent: { type: 'got', data: { v: { value: sentValue } } } },
-                    ],
+    const detectors = (wait, sentValue) => ({
+        g: {
+            d: {
+                triggers: {
+                    breakageReport: { state: 'disabled' },
+                    observe: { state: 'enabled', on: [{ event: 'click', sync: true, whenBusy: 'skip' }] },
                 },
+                actions: [
+                    { define: { got: { wait: { target: { api: 'wdRegion' }, timeoutMs: 1000, ...wait } } } },
+                    { fireEvent: { type: 'got', data: { v: { value: sentValue } } } },
+                ],
             },
-        });
+        },
+    });
+
+    /**
+     * @param {Record<string, unknown>} wait
+     * @param {unknown} sentValue
+     */
+    const waiting = (wait, sentValue) => createInstance(detectors(wait, sentValue));
 
     it("observe an element's place in the viewport, with the viewport as root", () => {
         const instance = waiting(
@@ -136,6 +141,26 @@ describe("Waits on an element's place and size", () => {
         observer.deliver([{ contentRect: { height: 0 } }]);
         expect(sent(instance)).toEqual([{ type: 'got', data: { v: 0 } }]);
     });
+
+    for (const kind of ['intersection', 'resize']) {
+        it(`time a \`${kind}\` observer's callback as a dispatch of its own, started by the arrival`, () => {
+            const args = instanceArgs(detectors({ [kind]: {} }, { ref: 'got', using: 'time' }));
+            args.featureSettings = { ...args.featureSettings, detectorPerf: {} };
+            const instance = new WebDetection('webDetection', undefined, {}, args);
+            instance.init();
+            click();
+            const [observer] = FakeGeometryObserver.instances;
+            observer.deliver([{ time: 5, contentRect: {} }]);
+            const dispatches = /** @type {jasmine.Spy} */ (instance.callFeatureMethod).calls
+                .allArgs()
+                .filter((args) => args[1] === 'record')
+                .map((args) => args[6]);
+            expect(dispatches).toEqual([
+                { id: 1, trigger: { via: 'arrival', event: 'click' } },
+                { id: 2, trigger: { via: 'arrival', [kind]: true } },
+            ]);
+        });
+    }
 
     for (const kind of ['intersection', 'resize']) {
         it(`fail at \`target\` straight away when it isn't an element, for \`${kind}\``, () => {
