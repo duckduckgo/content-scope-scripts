@@ -333,7 +333,7 @@ export const stepDefinitions = {
         sites: [
             { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail', section: 'email' },
             { id: 'outlook', url: 'https://outlook.live.com', title: 'Outlook', section: 'email' },
-            { id: 'yahooMail', url: 'https://mail.yahoo.com', title: 'Yahoo Mail', section: 'email' },
+            { id: 'yahooMail', url: 'https://login.yahoo.com', title: 'Yahoo Mail', section: 'email' },
             { id: 'youtube', url: 'https://www.youtube.com', title: 'YouTube', section: 'popular' },
             { id: 'reddit', url: 'https://www.reddit.com', title: 'Reddit', section: 'popular' },
             { id: 'facebook', url: 'https://www.facebook.com', title: 'Facebook', section: 'popular' },
