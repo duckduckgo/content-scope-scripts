@@ -140,10 +140,10 @@ export class FrameReadCache {
      * @param {object} node - a DOM node, whose tree is watched while the value is kept
      * @param {string} key
      * @param {() => T} compute - a throw keeps nothing, so each reader throws in turn
-     * @param {boolean} [readsAttributes] - whether the value depends on attributes, so a change to one drops it
+     * @param {boolean} readsAttributes - whether the value depends on attributes, so a change to one drops it
      * @returns {T}
      */
-    of(node, key, compute, readsAttributes = false) {
+    of(node, key, compute, readsAttributes) {
         this._dropIfChanged();
         const values = this.#byNode.get(node);
         if (values?.has(key)) return /** @type {T} */ (values.get(key));

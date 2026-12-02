@@ -389,7 +389,7 @@ function* textSegments(bodies, ctx) {
                 return;
             }
             for (const element of elements) {
-                const text = ctx.reads.of(element, 'textContent', () => element.textContent || '');
+                const text = ctx.reads.of(element, 'textContent', () => element.textContent || '', false);
                 pattern.lastIndex = 0;
                 yield { pattern, chunk: { text, end: Infinity, next: text.length } };
             }
