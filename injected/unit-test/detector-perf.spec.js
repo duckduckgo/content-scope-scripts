@@ -692,6 +692,18 @@ describe('DetectorPerf', () => {
             });
         });
 
+        it('marks a slice that resumes a run, and a wait miss', () => {
+            const { feature } = createFeature();
+            feature.record('captcha', 1, 'captcha.a', false, 1, 'miss');
+            feature.record('captcha', 2, 'captcha.b', false, 1, 'continue');
+            feature.record('captcha', 3, 'captcha.c', false, 1, 'start');
+            expect(feature.getStats()?.worstDispatch?.slices).toEqual([
+                { detector: 'captcha.a', ms: 1, miss: true },
+                { detector: 'captcha.b', ms: 2, resume: true },
+                { detector: 'captcha.c', ms: 3 },
+            ]);
+        });
+
         it('rounds each slice to 0.1ms', () => {
             const { feature } = createFeature();
             feature.record('adwalls', 1.234, 'adwalls.x', false, 1);

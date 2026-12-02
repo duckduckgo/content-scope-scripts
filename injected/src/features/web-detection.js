@@ -149,6 +149,9 @@ export default class WebDetection extends ContentFeature {
     /** @type {DispatchInfo | undefined} the current dispatch, one call from the browser into the feature that runs detectors */
     #dispatch;
 
+    /** @type {Arrival | undefined} the recorder callback the current dispatch is for, given to each listener it calls */
+    #dispatchArrival;
+
     /** @type {NativeReader | undefined} */
     #reader;
 
@@ -346,11 +349,10 @@ export default class WebDetection extends ContentFeature {
         }
         /** @type {TriggerInfo} */
         const triggerInfo = { trigger: 'observe', arrival };
-        if (now.length > 0)
-            this._runAll(
-                now.map((due) => ({ ...due, triggerInfo })),
-                arrivalTrigger('arrival', arrival),
-            );
+        if (now.length > 0) {
+            this._startArrivalDispatch(arrival, arrivalTrigger('arrival', arrival));
+            this._runAll(now.map((due) => ({ ...due, triggerInfo })));
+        }
         for (const [delayMs, detectors] of later) {
             /** @type {Timer & { runs: PendingRun[] }} */
             const timer = {
@@ -655,8 +657,11 @@ export default class WebDetection extends ContentFeature {
             this._step(run, target, 'continue');
             return;
         }
-        /** @param {unknown[]} items */
-        const onItems = (items) => this._onWaitItems(run, items);
+        /**
+         * @param {unknown[]} items
+         * @param {Arrival} [arrival] - the arrival a shared recorder's callback gives each of its listeners
+         */
+        const onItems = (items, arrival) => this._onWaitItems(run, items, arrival);
         /** @type {(() => void) | Failure | undefined} */
         let stop;
         if (body.kind === 'mutation') {
@@ -670,7 +675,7 @@ export default class WebDetection extends ContentFeature {
             stop = this.#recorders.listen(target, body.type, (event) => onItems([event]));
         } else if (body.recorder) {
             const recorder = body.recorder;
-            recorder.listeners.set(run, (arrival) => onItems(arrival.items));
+            recorder.listeners.set(run, (arrival) => onItems(arrival.items, arrival));
             stop = () => recorder.listeners.delete(run);
         }
         if (isFailure(stop)) {
@@ -692,17 +697,18 @@ export default class WebDetection extends ContentFeature {
     }
 
     /**
-     * Test what arrived for a suspended run, in the task that recorded it, as a dispatch of its own. The
-     * first item that passes the `wait`'s `where` resumes the run with it, or its `field`, in the same
-     * slice. No item passing is a wait miss, which leaves the run suspended.
+     * Test what arrived for a suspended run, in the task that recorded it, in the dispatch of the callback
+     * that delivered it. The first item that passes the `wait`'s `where` resumes the run with it, or its
+     * `field`, in the same slice. No item passing is a wait miss, which leaves the run suspended.
      *
      * @param {SuspendableRun} run
      * @param {unknown[]} items
+     * @param {Arrival} [arrival] - the arrival a shared recorder's callback gives each of its listeners, or none for the `wait`'s own listener or observer
      */
-    _onWaitItems(run, items) {
+    _onWaitItems(run, items, arrival) {
         const body = run.waiting;
         if (!run.stop || !body) return;
-        this._startDispatch(bodyTrigger('arrival', body));
+        this._startArrivalDispatch(arrival, bodyTrigger('arrival', body));
         this._resumeIn(run);
         const result = this._timed(
             run.detector,
@@ -762,8 +768,8 @@ export default class WebDetection extends ContentFeature {
     }
 
     /**
-     * Run what arrivals queued behind a run that ended, in order, unless the detector is done. A queued
-     * run that suspends takes the rest of the queue.
+     * Run what arrivals queued behind a run that ended, in order, unless the detector is done, in the
+     * dispatch the run ended in. A queued run that suspends takes the rest of the queue.
      *
      * @param {SuspendableRun} run
      */
@@ -779,12 +785,12 @@ export default class WebDetection extends ContentFeature {
             }
             const queued = /** @type {TriggerInfo | PendingRun} */ (queue.shift());
             if ('trigger' in queued) {
-                this._runAll([{ detector: run.detector, triggerInfo: queued, whenBusy: 'queue' }], { via: 'queue' });
+                this._runAll([{ detector: run.detector, triggerInfo: queued, whenBusy: 'queue' }]);
                 continue;
             }
             if (queued.cancelled) continue;
             this._unpend(queued);
-            this._runAll([{ detector: run.detector, triggerInfo: { trigger: 'observe', arrival: queued.arrival }, whenBusy: 'queue' }], { via: 'queue' });
+            this._runAll([{ detector: run.detector, triggerInfo: { trigger: 'observe', arrival: queued.arrival }, whenBusy: 'queue' }]);
         }
     }
 
@@ -938,6 +944,20 @@ export default class WebDetection extends ContentFeature {
      */
     _startDispatch(trigger) {
         this.#dispatch = { id: (this.#dispatch?.id ?? 0) + 1, trigger };
+        this.#dispatchArrival = undefined;
+    }
+
+    /**
+     * Start a dispatch for a recorder's callback, unless an earlier listener the same callback called has
+     * started it, so a callback that starts runs and tests suspended ones is one dispatch.
+     *
+     * @param {Arrival | undefined} arrival - the arrival the callback gives each listener, or none for a listener's own callback
+     * @param {DispatchTrigger} trigger
+     */
+    _startArrivalDispatch(arrival, trigger) {
+        if (arrival !== undefined && arrival === this.#dispatchArrival) return;
+        this._startDispatch(trigger);
+        this.#dispatchArrival = arrival;
     }
 
     /**
@@ -958,15 +978,15 @@ export default class WebDetection extends ContentFeature {
     }
 
     /**
-     * Run detectors that aren't done in one task, as one dispatch for `detectorPerf`, each with what
-     * triggered its run. A detector with a run suspended in a `wait` queues a run behind it, abandons it,
-     * or skips, as `whenBusy` sets.
+     * Run detectors that aren't done in one task, each with what triggered its run. A detector with a run
+     * suspended in a `wait` queues a run behind it, abandons it, or skips, as `whenBusy` sets.
      *
      * @param {Iterable<{ detector: DetectorEntry, triggerInfo: TriggerInfo, whenBusy: WhenBusy }>} runs
-     * @param {DispatchTrigger} dispatch - what started the dispatch
+     * @param {DispatchTrigger} [dispatch] - what started the runs' dispatch, when they start one for
+     *   `detectorPerf`, or none to run them in the current one
      */
     _runAll(runs, dispatch) {
-        this._startDispatch(dispatch);
+        if (dispatch) this._startDispatch(dispatch);
         for (const { detector, triggerInfo, whenBusy } of runs) {
             const busy = this.#suspended.get(detector.detectorId);
             if (busy) {
