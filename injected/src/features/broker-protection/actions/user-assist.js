@@ -1,5 +1,5 @@
 import { SuccessResponse } from '../types.js';
-import { getElement } from '../utils/utils.js';
+import { getElements } from '../utils/utils.js';
 import { expectMany } from '../utils/expectations.js';
 import { wait } from '../../../timer-utils.js';
 import * as turnOverlay from '../assist/turn-overlay.js';
@@ -19,16 +19,29 @@ const POLL_MS = 250;
 export async function userAssist(action, root, onHandOff) {
     const handOffAt = Date.now() + (action.handOffAfterMs ?? 0);
     let handedOff = false;
-    while (!expectMany(action.completeWhen, root).every((x) => x.result)) {
+    while (!expectMany(action.completeWhen, root, { scrollParent: false }).every((x) => x.result)) {
         if (!handedOff && Date.now() >= handOffAt) {
             handedOff = true;
-            visualizer.hide();
-            const widget = action.highlight ? getElement(root, action.highlight) : null;
-            if (widget) turnOverlay.show(widget);
             onHandOff(action.id);
+            visualizer.hide();
+        }
+        const widget = handedOff && action.highlight ? visibleMatch(root, action.highlight) : null;
+        if (widget && !turnOverlay.isTracking(widget)) {
+            turnOverlay.show(widget);
         }
         await wait(POLL_MS);
     }
-    if (handedOff) turnOverlay.clear();
+    if (handedOff) {
+        turnOverlay.clear();
+    }
     return new SuccessResponse({ actionID: action.id, actionType: action.actionType, response: null });
+}
+
+/**
+ * @param {Document} root
+ * @param {string} selector
+ */
+function visibleMatch(root, selector) {
+    const matches = Array.from(getElements(root, selector) ?? []);
+    return matches.find((el) => el.getBoundingClientRect().width > 0 || el.getBoundingClientRect().height > 0) ?? matches[0];
 }

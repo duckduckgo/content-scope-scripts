@@ -1,25 +1,24 @@
 import styles from './agent-overlay.css';
 import { logoImg } from '../../click-to-load/ctl-assets.js';
 import { wait } from '../../../timer-utils.js';
-import { Overlay, documentBox, place } from './overlay.js';
+import { Overlay, div, hiddenDiv, place } from './overlay.js';
 
 const CURSOR_MOVE_MS = 520;
+const FIELD_CURSOR_DX = 10;
+const FIELD_MOVE_SHARE = 0.4;
+const MAX_KEYSTROKE_MS = 60;
 
-const MARKUP = `
-    <div class="field" hidden></div>
-    <div class="typed" hidden><span></span></div>
-    <div class="cursor hidden">
-        <svg width="32" height="32" viewBox="0 0 32 32"><path d="M10.5 8.5 L10.5 25.5 L14.4 21.8 L17 27.6 L19.9 26.4 L17.3 20.6 L22.6 20.6 Z"/></svg>
-        <div class="tag"><img src="${logoImg}" alt=""><span>Moving</span></div>
-    </div>`;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const CURSOR_PATH = 'M10.5 8.5 L10.5 25.5 L14.4 21.8 L17 27.6 L19.9 26.4 L17.3 20.6 L22.6 20.6 Z';
+
+/**
+ * @typedef {{ from: number, deadline: number, keystrokeMs: number }} TypingPace
+ */
 
 /**
  * PIR's agent drawn over the broker's page: a cursor, field highlights and a typing caret.
  */
 export class AgentOverlay extends Overlay {
-    static styles = styles;
-    static markup = MARKUP;
-
     /** @type {{ element: Element, dx: number, dy: number } | null} */
     cursorTarget = null;
     /** @type {Element | null} */
@@ -28,17 +27,14 @@ export class AgentOverlay extends Overlay {
     typing = null;
 
     constructor() {
-        super();
-        for (const img of this.root.querySelectorAll('img')) {
-            // A page's img-src CSP can block the data: URI; drop the logo rather than show a broken image.
-            img.addEventListener('error', () => img.remove());
-        }
-        this.cursor = /** @type {HTMLElement} */ (this.root.querySelector('.cursor'));
-        this.cursorTag = /** @type {HTMLElement} */ (this.root.querySelector('.cursor .tag'));
-        this.cursorLabel = /** @type {HTMLElement} */ (this.root.querySelector('.cursor .tag span'));
-        this.field = /** @type {HTMLElement} */ (this.root.querySelector('.field'));
-        this.typed = /** @type {HTMLElement} */ (this.root.querySelector('.typed'));
-        this.typedText = /** @type {HTMLElement} */ (this.root.querySelector('.typed span'));
+        const parts = createParts();
+        super({ styles, contents: [parts.field, parts.typed, parts.cursor] });
+        this.cursor = parts.cursor;
+        this.cursorTag = parts.cursorTag;
+        this.cursorLabel = parts.cursorLabel;
+        this.field = parts.field;
+        this.typed = parts.typed;
+        this.typedText = parts.typedText;
     }
 
     /**
@@ -99,6 +95,59 @@ export class AgentOverlay extends Overlay {
     }
 
     /**
+     * @param {{ field: HTMLElement, budgetMs: number }} options
+     */
+    async pointAt({ field, budgetMs }) {
+        const deadline = performance.now() + budgetMs;
+        const dy = field.getBoundingClientRect().height / 2;
+        await this.moveToField({ field, dy, label: 'Moving', budgetMs });
+        await waitUntil(deadline);
+    }
+
+    /**
+     * @param {{ field: HTMLInputElement | HTMLTextAreaElement, budgetMs: number }} options
+     */
+    async typeInto({ field, budgetMs }) {
+        const deadline = performance.now() + budgetMs;
+        const value = field.value;
+        const dy = field.getBoundingClientRect().height / 2;
+        await this.moveToField({ field, dy, label: 'Typing', budgetMs });
+        const pace = typingPace({ length: value.length, deadline });
+        this.startTyping(field);
+        await this.typeOut({ field, value, dy, pace });
+        this.stopTyping();
+    }
+
+    /**
+     * @param {{ field: HTMLElement, dy: number, label: string, budgetMs: number }} options
+     */
+    async moveToField({ field, dy, label, budgetMs }) {
+        this.highlightField(field);
+        const durationMs = Math.round(budgetMs * FIELD_MOVE_SHARE);
+        await this.moveCursor(field, { dx: FIELD_CURSOR_DX, dy, label, durationMs });
+    }
+
+    /**
+     * @param {{ field: HTMLInputElement | HTMLTextAreaElement, value: string, dy: number, pace: TypingPace }} options
+     */
+    async typeOut({ field, value, dy, pace }) {
+        let shown = 0;
+        while (field.value === value) {
+            const x = this.setTypedText(value.slice(0, shown));
+            this.placeCursor(field, { dx: x, dy, durationMs: pace.keystrokeMs });
+            const leftMs = pace.deadline - performance.now();
+            if (leftMs <= 0) {
+                break;
+            }
+            await wait(Math.min(pace.keystrokeMs, leftMs));
+            if (shown === value.length) {
+                break;
+            }
+            shown = nextShown({ shown, length: value.length, pace });
+        }
+    }
+
+    /**
      * Covers the field's text so `setTypedText` can draw what's being typed in its place, followed by a caret.
      *
      * @param {HTMLElement} field
@@ -143,31 +192,99 @@ export class AgentOverlay extends Overlay {
     }
 
     positionCursor() {
-        const box = this.cursorTarget && documentBox(this.cursorTarget.element);
-        if (!box || !this.cursorTarget) return;
+        const target = this.cursorTarget;
+        if (!target) {
+            return;
+        }
+        const box = this.boxOf(target.element);
+        if (!box) {
+            this.hideCursor();
+            return;
+        }
         // Keep the cursor inside the element, even when it's narrower than the requested offset.
-        const dx = Math.min(Math.max(this.cursorTarget.dx, 0), Math.max(box.width - 12, 0));
+        const dx = Math.min(Math.max(target.dx, 0), Math.max(box.width - 12, 0));
         this.cursor.style.left = `${box.left + dx}px`;
-        this.cursor.style.top = `${box.top + this.cursorTarget.dy}px`;
+        this.cursor.style.top = `${box.top + target.dy}px`;
     }
 
     /**
      * The field highlight, and the typed text covering the field's own text.
      */
     positionField() {
-        const field = this.fieldTarget && documentBox(this.fieldTarget);
+        const field = this.fieldTarget && this.boxOf(this.fieldTarget);
         if (field) {
             place(this.field, field);
         } else {
             this.field.hidden = true;
         }
 
-        const typing = this.typing && documentBox(this.typing);
+        const typing = this.typing && this.boxOf(this.typing);
         if (typing) {
             place(this.typed, typing);
         } else {
             this.typed.hidden = true;
         }
+    }
+}
+
+function createParts() {
+    const cursorLabel = document.createElement('span');
+    cursorLabel.textContent = 'Moving';
+    const cursorTag = div('tag', [cursorLogo(), cursorLabel]);
+    const typedText = document.createElement('span');
+    return {
+        cursor: div('cursor hidden', [cursorArrow(), cursorTag]),
+        cursorTag,
+        cursorLabel,
+        field: hiddenDiv('field'),
+        typed: hiddenDiv('typed', [typedText]),
+        typedText,
+    };
+}
+
+function cursorArrow() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('width', '32');
+    svg.setAttribute('height', '32');
+    svg.setAttribute('viewBox', '0 0 32 32');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', CURSOR_PATH);
+    svg.append(path);
+    return svg;
+}
+
+function cursorLogo() {
+    const logo = document.createElement('img');
+    // A page's img-src CSP can block the data: URI; drop the logo rather than show a broken image.
+    logo.addEventListener('error', () => logo.remove());
+    logo.src = logoImg;
+    logo.alt = '';
+    return logo;
+}
+
+/**
+ * @param {{ length: number, deadline: number }} options
+ */
+function typingPace({ length, deadline }) {
+    const from = performance.now();
+    return { from, deadline, keystrokeMs: Math.min(MAX_KEYSTROKE_MS, (deadline - from) / Math.max(length, 1)) };
+}
+
+/**
+ * @param {{ shown: number, length: number, pace: TypingPace }} options
+ */
+function nextShown({ shown, length, pace }) {
+    const due = Math.floor((performance.now() - pace.from) / pace.keystrokeMs);
+    return Math.min(length, Math.max(shown + 1, due));
+}
+
+/**
+ * @param {number} deadline
+ */
+async function waitUntil(deadline) {
+    const leftMs = deadline - performance.now();
+    if (leftMs > 0) {
+        await wait(leftMs);
     }
 }
 

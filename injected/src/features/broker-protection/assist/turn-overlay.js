@@ -1,7 +1,8 @@
 import styles from './turn-overlay.css';
-import { Overlay, documentBox, place } from './overlay.js';
+import { Overlay, hiddenDiv, place } from './overlay.js';
 
 const BADGE_GAP = 8;
+const BADGE_BESIDE_GAP = 16;
 // 16px line height plus 3px padding top and bottom (.badge).
 const BADGE_HEIGHT = 22;
 
@@ -9,26 +10,26 @@ const BADGE_HEIGHT = 22;
  * The "Your turn" ring and badge around a widget the user has to solve.
  */
 class TurnOverlay extends Overlay {
-    static styles = styles;
-    static markup = '<div class="ring" hidden></div><div class="badge" hidden>Your turn</div>';
-
     /**
      * @param {Element} widget
      */
     constructor(widget) {
         widget.scrollIntoView({ block: 'center', inline: 'nearest' });
         const badgeBesideWidget = hasContentAbove(widget);
-        super();
+        const ring = hiddenDiv('ring');
+        const badge = hiddenDiv('badge');
+        badge.textContent = 'Your turn';
+        super({ styles, contents: [ring, badge] });
         this.widget = widget;
         this.badgeBesideWidget = badgeBesideWidget;
-        this.ring = /** @type {HTMLElement} */ (this.root.querySelector('.ring'));
+        this.ring = ring;
         this.ring.style.borderRadius = getComputedStyle(widget).borderRadius;
-        this.badge = /** @type {HTMLElement} */ (this.root.querySelector('.badge'));
+        this.badge = badge;
         this.update();
     }
 
     position() {
-        const widget = documentBox(this.widget);
+        const widget = this.boxOf(this.widget);
         if (!widget) {
             this.ring.hidden = true;
             this.badge.hidden = true;
@@ -36,13 +37,26 @@ class TurnOverlay extends Overlay {
         }
         place(this.ring, widget);
         this.badge.hidden = false;
-        if (this.badgeBesideWidget) {
-            this.badge.style.left = `${widget.left + widget.width + 16}px`;
-            this.badge.style.top = `${widget.top + (widget.height - BADGE_HEIGHT) / 2}px`;
-        } else {
-            this.badge.style.left = `${widget.left}px`;
-            this.badge.style.top = `${widget.top - BADGE_HEIGHT - BADGE_GAP}px`;
+        const { left, top } = this.badgePosition(widget);
+        this.badge.style.left = `${left}px`;
+        this.badge.style.top = `${top}px`;
+    }
+
+    /**
+     * @param {{ left: number, top: number, width: number, height: number }} widget
+     */
+    badgePosition(widget) {
+        const origin = this.host.getBoundingClientRect();
+        const besideLeft = widget.left + widget.width + BADGE_BESIDE_GAP;
+        const visibleRight = document.documentElement.clientWidth - origin.left;
+        if (this.badgeBesideWidget && besideLeft + this.badge.offsetWidth <= visibleRight) {
+            return { left: besideLeft, top: widget.top + (widget.height - BADGE_HEIGHT) / 2 };
         }
+        const above = widget.top - BADGE_HEIGHT - BADGE_GAP;
+        if (!this.badgeBesideWidget && above >= -origin.top) {
+            return { left: widget.left, top: above };
+        }
+        return { left: widget.left, top: widget.top + widget.height + BADGE_GAP };
     }
 }
 
@@ -55,6 +69,13 @@ let current = null;
 export function show(widget) {
     current?.remove();
     current = new TurnOverlay(widget);
+}
+
+/**
+ * @param {Element} widget
+ */
+export function isTracking(widget) {
+    return current?.widget === widget;
 }
 
 export function clear() {
