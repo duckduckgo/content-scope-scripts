@@ -151,6 +151,11 @@
         opacity: 1;
         transform: none;
     }
+
+    /* Unchecking while hovered: hold the check until the plus underneath is in, so the swap never shows through */
+    .site:hover:not(:disabled, [data-on='true']) & {
+        transition-delay: 150ms;
+    }
 }
 
 .plus {
@@ -161,6 +166,11 @@
     .site:hover:not(:disabled, [data-on='true']) & {
         opacity: 1;
         transform: none;
+    }
+
+    /* Checking: hold the plus until the check on top of it is in, so the swap never shows through */
+    .site[data-on='true'] & {
+        transition-delay: 150ms;
     }
 }
 
