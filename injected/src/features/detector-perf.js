@@ -1,6 +1,6 @@
 import ContentFeature from '../content-feature.js';
 // eslint-disable-next-line no-redeclare
-import { hasOwnProperty, performanceNow, CustomEvent, dispatchEvent, Map, Set } from '../captured-globals.js';
+import { hasOwnProperty, isArray, objectEntries, performanceNow, CustomEvent, dispatchEvent, Map, Set } from '../captured-globals.js';
 
 /**
  * Default threshold bin edges (ms). These are discovery bins, not perf
@@ -21,6 +21,9 @@ const DEFAULT_DISPATCH_THRESHOLDS_MS = [16, 50, 150];
  * every frame into an immediate pixel across the fleet.
  */
 const DEFAULT_MAX_SEVERE_PER_PAGE = 10;
+
+/** The slices of the worst dispatch listed in breakage reports, unless `breakageReport.maxDispatchSlices` sets another limit. */
+const DEFAULT_MAX_DISPATCH_SLICES = 20;
 
 /**
  * Detector group and detailed identities use alphanumeric segments separated
@@ -57,7 +60,11 @@ const DEBUG_STATS_EVENT_TYPE = `${EVENT_PREFIX}DebugStats`;
  * @typedef {{ runs: number, totalMs: number, worstMs: number }} DetectorStats
  * @typedef {{ singleRunThresholdsMs: number[], totalPerPageThresholdsMs: number[] }} DetectorThresholds
  * @typedef {'single' | 'total' | 'combined' | 'dispatch'} SevereKind
- * @typedef {{ id: number, totalMs: number, shares: Map<string, number>, severeMs: number }} DispatchStats
+ * @typedef {{ via: string } & Record<string, string | true>} DispatchTrigger - what started a dispatch: the entry point, and for an arrival its config body key and type
+ * @typedef {{ id: number, trigger?: DispatchTrigger }} DispatchInfo - a run's dispatch, with what started it
+ * @typedef {{ detector: string, ms: number }} DispatchSlice
+ * @typedef {{ id: number, trigger?: DispatchTrigger, totalMs: number, shares: Map<string, number>, slices: DispatchSlice[], omittedSlices: number, severeMs: number }} DispatchStats
+ * @typedef {{ totalMs: number, trigger?: DispatchTrigger, slices: DispatchSlice[], omittedSlices?: number }} ReportedDispatch
  */
 
 /**
@@ -123,6 +130,54 @@ function largestShare(dispatch) {
         }
     }
     return largest;
+}
+
+/**
+ * A run's dispatch as `record` takes it: a positive integer ID, or the ID with what started the dispatch.
+ *
+ * @param {unknown} value
+ * @returns {DispatchInfo | undefined}
+ */
+function parseDispatch(value) {
+    if (typeof value === 'number') return Number.isInteger(value) && value > 0 ? { id: value } : undefined;
+    if (!value || typeof value !== 'object') return undefined;
+    const { id, trigger } = /** @type {{ id?: unknown, trigger?: unknown }} */ (value);
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return undefined;
+    const parsed = parseTrigger(trigger);
+    return parsed ? { id, trigger: parsed } : { id };
+}
+
+/**
+ * Copy a dispatch's trigger, keeping its string and `true` values.
+ *
+ * @param {unknown} value
+ * @returns {DispatchTrigger | undefined}
+ */
+function parseTrigger(value) {
+    if (!value || typeof value !== 'object' || isArray(value)) return undefined;
+    const via = /** @type {{ via?: unknown }} */ (value).via;
+    if (typeof via !== 'string') return undefined;
+    /** @type {DispatchTrigger} */
+    const trigger = { via };
+    for (const [key, field] of objectEntries(value)) {
+        if (typeof field === 'string' || field === true) trigger[key] = field;
+    }
+    return trigger;
+}
+
+/**
+ * Parse `breakageReport.maxDispatchSlices`: a non-negative integer limit, or `null` for no limit.
+ *
+ * @param {unknown} breakageReport
+ * @returns {number}
+ */
+function parseMaxDispatchSlices(breakageReport) {
+    if (!breakageReport || typeof breakageReport !== 'object' || !hasOwnProperty.call(breakageReport, 'maxDispatchSlices')) {
+        return DEFAULT_MAX_DISPATCH_SLICES;
+    }
+    const value = /** @type {{ maxDispatchSlices?: unknown }} */ (breakageReport).maxDispatchSlices;
+    if (value === null) return Infinity;
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : DEFAULT_MAX_DISPATCH_SLICES;
 }
 
 /**
@@ -227,6 +282,9 @@ export default class DetectorPerf extends ContentFeature {
     /** @type {Record<string, Partial<DetectorThresholds>>} */
     #detectorOverrides = {};
 
+    /** how many of a dispatch's slices `worstDispatch` lists */
+    #maxDispatchSlices = DEFAULT_MAX_DISPATCH_SLICES;
+
     /** Severe emissions so far in this frame. */
     #severeCount = 0;
 
@@ -307,6 +365,8 @@ export default class DetectorPerf extends ContentFeature {
             this.#detectorOverrides = /** @type {Record<string, Partial<DetectorThresholds>>} */ (overrides);
         }
 
+        this.#maxDispatchSlices = parseMaxDispatchSlices(this.getFeatureSetting('breakageReport'));
+
         const maxSevere = this.getFeatureSetting('maxSeverePerPage');
         if (typeof maxSevere === 'number' && Number.isFinite(maxSevere) && maxSevere > 0) {
             this.#maxSeverePerPage = Math.floor(maxSevere);
@@ -342,8 +402,9 @@ export default class DetectorPerf extends ContentFeature {
      *   attribution, e.g. `adwalls.generic_en` within the `adwalls` group.
      *   Never appears in periodic event-type names.
      * @param {boolean} [failed] - whether the detector invocation threw or gave a failed result
-     * @param {number} [dispatch] - the ID of the dispatch the run is in, a positive integer the caller
-     *   increments for each dispatch. Runs with the same ID as the previous run add to its dispatch total
+     * @param {number | DispatchInfo} [dispatch] - the dispatch the run is in: its ID, a positive integer the
+     *   caller increments for each dispatch, optionally with what started it. Runs with the same ID as the
+     *   previous run add to its dispatch total, and the trigger is read from the dispatch's first run
      */
     record(name, durationMs, detail, failed = false, dispatch) {
         if (!this.#active) return;
@@ -370,9 +431,8 @@ export default class DetectorPerf extends ContentFeature {
             this._emit(`${EVENT_PREFIX}_${name}_failed`);
         }
         this._checkSevere(name, durationMs, stats, attributed, thresholds);
-        if (typeof dispatch === 'number' && Number.isInteger(dispatch) && dispatch > 0) {
-            this._recordDispatch(dispatch, attributed, durationMs);
-        }
+        const dispatchInfo = parseDispatch(dispatch);
+        if (dispatchInfo) this._recordDispatch(dispatchInfo, attributed, durationMs);
 
         // After crossings/severe so the broadcast includes this run's effects.
         this._debugBroadcast({ name, attributed, durationMs: roundMs(durationMs), failed: failed === true });
@@ -384,18 +444,24 @@ export default class DetectorPerf extends ContentFeature {
      * attributed to the detector with the largest share so far.
      * A dispatch ends when a run with another ID is recorded, so a dispatch is never left open.
      *
-     * @param {number} id
+     * @param {DispatchInfo} info
      * @param {string} attributed - exact detector identity
      * @param {number} durationMs
      */
-    _recordDispatch(id, attributed, durationMs) {
+    _recordDispatch(info, attributed, durationMs) {
         let dispatch = this.#dispatch;
-        if (dispatch === undefined || dispatch.id !== id) {
-            dispatch = { id, totalMs: 0, shares: new Map(), severeMs: 0 };
+        if (dispatch === undefined || dispatch.id !== info.id) {
+            dispatch = { id: info.id, totalMs: 0, shares: new Map(), slices: [], omittedSlices: 0, severeMs: 0 };
+            if (info.trigger) dispatch.trigger = info.trigger;
             this.#dispatch = dispatch;
         }
         dispatch.totalMs += durationMs;
         dispatch.shares.set(attributed, (dispatch.shares.get(attributed) ?? 0) + durationMs);
+        if (dispatch.slices.length < this.#maxDispatchSlices) {
+            dispatch.slices.push({ detector: attributed, ms: durationMs });
+        } else {
+            dispatch.omittedSlices += 1;
+        }
         if (this.#worstDispatch === undefined || dispatch.totalMs > this.#worstDispatch.totalMs) {
             this.#worstDispatch = dispatch;
         }
@@ -457,9 +523,10 @@ export default class DetectorPerf extends ContentFeature {
      * Durations are rounded to 0.1ms to keep the payload compact —
      * finer precision is below timer granularity anyway.
      *
-     * `worstDispatch` is the dispatch with the largest total, with each detector's share of it.
+     * `worstDispatch` is the dispatch with the largest total, with what started it and its slices in the
+     * order they ran, up to `breakageReport.maxDispatchSlices`.
      *
-     * @returns {{ combinedTotalMs: number, worstDispatch?: { totalMs: number, detectors: Record<string, number> }, detectors: Record<string, DetectorStats> } | undefined}
+     * @returns {{ combinedTotalMs: number, worstDispatch?: ReportedDispatch, detectors: Record<string, DetectorStats> } | undefined}
      */
     getStats() {
         if (!this.#active) return undefined;
@@ -474,14 +541,14 @@ export default class DetectorPerf extends ContentFeature {
         }
         const worst = this.#worstDispatch;
         if (worst === undefined) return { combinedTotalMs: roundMs(this.#combinedTotalMs), detectors };
-        /** @type {Record<string, number>} */
-        const shares = {};
-        for (const [name, ms] of worst.shares) shares[name] = roundMs(ms);
-        return {
-            combinedTotalMs: roundMs(this.#combinedTotalMs),
-            worstDispatch: { totalMs: roundMs(worst.totalMs), detectors: shares },
-            detectors,
+        /** @type {ReportedDispatch} */
+        const worstDispatch = {
+            totalMs: roundMs(worst.totalMs),
+            ...(worst.trigger && { trigger: worst.trigger }),
+            slices: worst.slices.map((slice) => ({ ...slice, ms: roundMs(slice.ms) })),
+            ...(worst.omittedSlices > 0 && { omittedSlices: worst.omittedSlices }),
         };
+        return { combinedTotalMs: roundMs(this.#combinedTotalMs), worstDispatch, detectors };
     }
 
     /**
@@ -635,7 +702,7 @@ export default class DetectorPerf extends ContentFeature {
  * @param {string} [detail] - exact detector identity for single-run severe
  *   attribution (e.g. `adwalls.generic_en` within `adwalls`)
  * @param {(result: T) => boolean} [isFailed] - whether a returned result is a failed run
- * @param {number} [dispatch] - the ID of the dispatch the invocation is in, as `record` takes it
+ * @param {DispatchInfo} [dispatch] - the dispatch the invocation is in, as `record` takes it
  * @returns {T}
  */
 export function timeDetector(feature, name, fn, detail, isFailed, dispatch) {
@@ -660,7 +727,7 @@ export function timeDetector(feature, name, fn, detail, isFailed, dispatch) {
  * @param {number} durationMs
  * @param {string} [detail]
  * @param {boolean} [failed]
- * @param {number} [dispatch]
+ * @param {DispatchInfo} [dispatch]
  */
 async function reportDuration(feature, name, durationMs, detail, failed, dispatch) {
     try {

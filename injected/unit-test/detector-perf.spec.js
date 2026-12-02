@@ -674,19 +674,88 @@ describe('DetectorPerf', () => {
                 .map((event) => event.data);
         }
 
-        it("adds the runs of one dispatch, with each detector's share", () => {
+        it('adds the runs of one dispatch, listing each in the order it ran', () => {
             // An auto tick running X then Y, neither reaching a wait
             const { feature } = createFeature();
             feature.record('adwalls', 6, 'adwalls.x', false, 1);
             feature.record('adwalls', 4, 'adwalls.y', false, 1);
-            expect(feature.getStats()?.worstDispatch).toEqual({ totalMs: 10, detectors: { 'adwalls.x': 6, 'adwalls.y': 4 } });
+            feature.record('adwalls', 2, 'adwalls.x', false, 1);
+            expect(feature.getStats()?.worstDispatch).toEqual({
+                totalMs: 12,
+                slices: [
+                    { detector: 'adwalls.x', ms: 6 },
+                    { detector: 'adwalls.y', ms: 4 },
+                    { detector: 'adwalls.x', ms: 2 },
+                ],
+            });
         });
 
-        it("adds a detector's runs in one dispatch to its share", () => {
+        it('rounds each slice to 0.1ms', () => {
             const { feature } = createFeature();
-            feature.record('adwalls', 6, 'adwalls.x', false, 1);
-            feature.record('adwalls', 4, 'adwalls.x', false, 1);
-            expect(feature.getStats()?.worstDispatch).toEqual({ totalMs: 10, detectors: { 'adwalls.x': 10 } });
+            feature.record('adwalls', 1.234, 'adwalls.x', false, 1);
+            feature.record('adwalls', 2.06, 'adwalls.y', false, 1);
+            expect(feature.getStats()?.worstDispatch).toEqual({
+                totalMs: 3.3,
+                slices: [
+                    { detector: 'adwalls.x', ms: 1.2 },
+                    { detector: 'adwalls.y', ms: 2.1 },
+                ],
+            });
+        });
+
+        it("includes what started the dispatch, from its first run's trigger", () => {
+            const { feature } = createFeature();
+            // @ts-expect-error - a value that isn't a string or true is dropped
+            feature.record('adwalls', 6, 'adwalls.x', false, { id: 1, trigger: { via: 'delay', event: 'click', ignored: 3 } });
+            feature.record('adwalls', 4, 'adwalls.y', false, { id: 1, trigger: { via: 'auto' } });
+            expect(feature.getStats()?.worstDispatch).toEqual({
+                totalMs: 10,
+                trigger: { via: 'delay', event: 'click' },
+                slices: [
+                    { detector: 'adwalls.x', ms: 6 },
+                    { detector: 'adwalls.y', ms: 4 },
+                ],
+            });
+        });
+
+        it('leaves out a trigger with no via', () => {
+            const { feature } = createFeature();
+            // @ts-expect-error - a trigger needs a via
+            feature.record('adwalls', 6, 'adwalls.x', false, { id: 1, trigger: { event: 'click' } });
+            expect(feature.getStats()?.worstDispatch).toEqual({ totalMs: 6, slices: [{ detector: 'adwalls.x', ms: 6 }] });
+        });
+
+        it('lists the first 20 slices by default, and counts the rest', () => {
+            const { feature } = createFeature();
+            for (let i = 0; i < 22; i++) feature.record('adwalls', 1, `adwalls.d${i}`, false, 1);
+            const worst = feature.getStats()?.worstDispatch;
+            expect(worst?.totalMs).toBe(22);
+            expect(worst?.slices.map((slice) => slice.detector)).toEqual(Array.from({ length: 20 }, (_, i) => `adwalls.d${i}`));
+            expect(worst?.omittedSlices).toBe(2);
+        });
+
+        it('lists as many slices as breakageReport.maxDispatchSlices sets, none for 0 and all for null', () => {
+            for (const [maxDispatchSlices, listed] of /** @type {Array<[number | null, number]>} */ ([
+                [2, 2],
+                [0, 0],
+                [null, 25],
+            ])) {
+                const { feature } = createFeature({ breakageReport: { maxDispatchSlices } });
+                for (let i = 0; i < 25; i++) feature.record('adwalls', 1, 'adwalls.x', false, 1);
+                const worst = feature.getStats()?.worstDispatch;
+                expect(worst?.slices.length).withContext(String(maxDispatchSlices)).toBe(listed);
+                expect(worst?.omittedSlices)
+                    .withContext(String(maxDispatchSlices))
+                    .toBe(listed === 25 ? undefined : 25 - listed);
+            }
+        });
+
+        it('lists the default number of slices when breakageReport.maxDispatchSlices is invalid', () => {
+            for (const maxDispatchSlices of [-1, 1.5, '3', true, undefined]) {
+                const { feature } = createFeature({ breakageReport: { maxDispatchSlices } });
+                for (let i = 0; i < 21; i++) feature.record('adwalls', 1, 'adwalls.x', false, 1);
+                expect(feature.getStats()?.worstDispatch?.slices.length).withContext(String(maxDispatchSlices)).toBe(20);
+            }
         });
 
         it('keeps the dispatch with the largest total', () => {
@@ -696,7 +765,7 @@ describe('DetectorPerf', () => {
             feature.record('captcha', 8, 'captcha.z', false, 2);
             feature.record('adwalls', 12, 'adwalls.y', false, 3);
             feature.record('adwalls', 1, 'adwalls.x', false, 4);
-            expect(feature.getStats()?.worstDispatch).toEqual({ totalMs: 12, detectors: { 'adwalls.y': 12 } });
+            expect(feature.getStats()?.worstDispatch).toEqual({ totalMs: 12, slices: [{ detector: 'adwalls.y', ms: 12 }] });
         });
 
         it('leaves worstDispatch out when no run had a dispatch ID', () => {
@@ -704,7 +773,8 @@ describe('DetectorPerf', () => {
             feature.record('bot', 5);
             feature.record('bot', 5, undefined, false, 0);
             feature.record('bot', 5, undefined, false, 1.5);
-            expect(feature.getStats()).toEqual({ combinedTotalMs: 15, detectors: { bot: { runs: 3, totalMs: 15, worstMs: 5 } } });
+            feature.record('bot', 5, undefined, false, { id: 0, trigger: { via: 'auto' } });
+            expect(feature.getStats()).toEqual({ combinedTotalMs: 20, detectors: { bot: { runs: 4, totalMs: 20, worstMs: 5 } } });
         });
 
         it('fires severe once a dispatch total goes past the highest dispatch edge, against the largest share', async () => {
@@ -811,7 +881,7 @@ describe('DetectorPerf', () => {
             expect(dispatchSevere(capturedEvents)).toEqual([]);
         });
 
-        it('passes the dispatch ID through timeDetector', () => {
+        it('passes the dispatch through timeDetector', () => {
             const { feature } = createFeature();
             const caller = {
                 callFeatureMethod: (featureName, methodName, name, _durationMs, detail, failed, dispatch) => {
@@ -822,10 +892,17 @@ describe('DetectorPerf', () => {
                 },
             };
             // @ts-expect-error - minimal caller stub for test
-            timeDetector(caller, 'adwalls', () => true, 'adwalls.x', undefined, 7);
+            timeDetector(caller, 'adwalls', () => true, 'adwalls.x', undefined, { id: 7, trigger: { via: 'auto' } });
             // @ts-expect-error - minimal caller stub for test
-            timeDetector(caller, 'adwalls', () => true, 'adwalls.y', undefined, 7);
-            expect(feature.getStats()?.worstDispatch).toEqual({ totalMs: 6, detectors: { 'adwalls.x': 3, 'adwalls.y': 3 } });
+            timeDetector(caller, 'adwalls', () => true, 'adwalls.y', undefined, { id: 7, trigger: { via: 'auto' } });
+            expect(feature.getStats()?.worstDispatch).toEqual({
+                totalMs: 6,
+                trigger: { via: 'auto' },
+                slices: [
+                    { detector: 'adwalls.x', ms: 3 },
+                    { detector: 'adwalls.y', ms: 3 },
+                ],
+            });
         });
     });
 
