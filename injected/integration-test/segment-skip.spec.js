@@ -6,6 +6,9 @@ const PAGES = './integration-test/test-pages/segment-skip';
 const CONFIG = `${PAGES}/config/segment-skip-enabled.json`;
 const CONFIG_SELECTOR_MISS = `${PAGES}/config/segment-skip-selector-miss.json`;
 const CONFIG_NO_CONTROLS_SELECTORS = `${PAGES}/config/segment-skip-no-controls-selectors.json`;
+const CONFIG_ERROR_EVENTS = `${PAGES}/config/segment-skip-error-events.json`;
+const CONFIG_ERROR_EVENTS_SELECTOR_MISS = `${PAGES}/config/segment-skip-error-events-selector-miss.json`;
+const CONFIG_ERROR_EVENTS_OFF = `${PAGES}/config/segment-skip-error-events-off.json`;
 const WATCH_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 const EMBED_URL = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ';
 
@@ -195,6 +198,17 @@ function currentTime(page) {
 async function requestsFor(collector, method) {
     const messages = await collector.outgoingMessages();
     return messages.filter((m) => m.payload.featureName === 'segmentSkip' && /** @type {any} */ (m.payload).method === method);
+}
+
+/**
+ * The types of the webEvent messages sent so far, in order.
+ * @param {ResultsCollector} collector
+ */
+async function webEventTypes(collector) {
+    const messages = await collector.outgoingMessages();
+    return messages
+        .filter((m) => m.payload.featureName === 'webEvents' && /** @type {any} */ (m.payload).method === 'webEvent')
+        .map((m) => /** @type {any} */ (m.payload).params.type);
 }
 
 test.describe('SegmentSkip', () => {
@@ -687,6 +701,71 @@ test.describe('SegmentSkip', () => {
         await expect(page.locator(OVERLAY)).toHaveCount(0);
         await expect(page.locator(SKIP_BUTTON)).toHaveCount(0);
         expect(errors).toEqual([]);
+    });
+
+    test.describe('error events', () => {
+        test('a selector miss fires buttonPlacementError and segmentHighlightError once each', async ({ page }, testInfo) => {
+            const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS_SELECTOR_MISS });
+            await expect.poll(() => webEventTypes(collector)).toContain('segmentSkip_segmentHighlightError');
+            await seekTo(page, 3);
+            await expect.poll(() => webEventTypes(collector)).toContain('segmentSkip_buttonPlacementError');
+            // timeupdate re-detects both many times a second; each is sent once per video.
+            await play(page);
+            await expect.poll(() => currentTime(page)).toBeGreaterThan(4);
+            await pause(page);
+            expect((await webEventTypes(collector)).sort()).toEqual([
+                'segmentSkip_buttonPlacementError',
+                'segmentSkip_segmentHighlightError',
+            ]);
+            const messages = (await collector.outgoingMessages()).filter((m) => m.payload.featureName === 'webEvents');
+            for (const msg of messages) {
+                expect(/** @type {any} */ (msg.payload).params.data).toEqual({});
+            }
+        });
+
+        test('a skip the player reverts fires segmentSkipError', async ({ page }, testInfo) => {
+            const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            await seekTo(page, 3);
+            await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+            // Stands in for a player that refuses the jump: the seek to the segment end is sent back into the segment.
+            await page.evaluate(() => {
+                const video = /** @type {HTMLVideoElement} */ (document.querySelector('video'));
+                video.addEventListener('seeking', function revert() {
+                    if (video.currentTime < 4.9) return;
+                    video.removeEventListener('seeking', revert);
+                    video.currentTime = 3;
+                });
+            });
+            await page.locator(SKIP_BUTTON).click();
+            await expect.poll(() => webEventTypes(collector)).toEqual(['segmentSkip_segmentSkipError']);
+        });
+
+        test('a flag set to false or a missing type fires nothing', async ({ page }, testInfo) => {
+            const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS_OFF });
+            await expect.poll(() => requestsFor(collector, 'getSegments')).toHaveLength(1);
+            await expect(page.locator('video')).toHaveJSProperty('readyState', 4);
+            await seekTo(page, 3);
+            await expect.poll(() => currentTime(page)).toBeCloseTo(3, 1);
+            await play(page);
+            await expect.poll(() => currentTime(page)).toBeGreaterThan(3.5);
+            await pause(page);
+            expect(await webEventTypes(collector)).toEqual([]);
+        });
+
+        test('the happy path fires nothing', async ({ page }, testInfo) => {
+            const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            await seekTo(page, 3);
+            await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+            await page.locator(SKIP_BUTTON).click();
+            await expect(page.locator(SKIP_BUTTON)).toHaveCount(0);
+            expect(await currentTime(page)).toBeCloseTo(5, 1);
+            await play(page);
+            await expect.poll(() => currentTime(page)).toBeGreaterThan(5.5);
+            await pause(page);
+            expect(await webEventTypes(collector)).toEqual([]);
+        });
     });
 
     test.describe('frame rules', () => {
