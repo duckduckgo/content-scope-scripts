@@ -65,7 +65,7 @@ Native EventHub owns page-level deduplication. Consequently, periodic counters r
 
 ## Dispatches
 
-A dispatch is one call from the browser into Web Detection that runs detectors, such as an `auto` timer or the breakage report's run. Web Detection passes the dispatch's ID with each run, and what started it as `trigger` (`via` names the entry point, such as `auto` or `breakageReport`). The runs with one ID add up to the dispatch's total, which is the detector work in that call stack. Runs also count towards their own single-run and accumulated edges.
+A dispatch is one call from the browser into Web Detection that runs detectors, such as an `auto` timer or the breakage report's run. Web Detection passes the dispatch's ID with each run, and what started it as `trigger`. Its `via` names the entry point: `auto`, `breakageReport`, `arrival` for the runs an arrival starts in its listener, or `delay` for the runs due at an `on` body's `delayMs`. An arrival's trigger also names its body key and type, e.g., `{"via": "delay", "event": "click"}`. The runs with one ID add up to the dispatch's total, which is the detector work in that call stack. Runs also count towards their own single-run and accumulated edges.
 
 `detectorPerf_dispatch_over<N>ms` fires once per frame when a dispatch's total first goes past `N`. Each crossed edge at or above the dispatch severe cutoff also fires `detectorPerf_severe` with `kind: dispatch`, once per dispatch and at most once per frame per detector and threshold like other severe events.
 

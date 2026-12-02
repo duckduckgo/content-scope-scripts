@@ -1,6 +1,6 @@
 import WebDetection from '../../src/features/web-detection.js';
 import { Recorder } from '../../src/features/web-detection/evaluate/recorders.js';
-import { createInstance, expectParseError, inTopFrame, REPORT, testGlobal } from './support.js';
+import { createInstance, expectParseError, inTopFrame, instanceArgs, REPORT, testGlobal } from './support.js';
 
 /**
  * A `PerformanceObserver` the tests deliver entries to.
@@ -350,6 +350,57 @@ describe('The observe trigger', () => {
         jasmine.clock().tick(10);
         expect(runAll).toHaveBeenCalledTimes(1);
         expect(sent(instance).length).toBe(2);
+    });
+
+    describe('detectorPerf dispatches', () => {
+        /** @param {object} detectors */
+        function timed(detectors) {
+            const args = instanceArgs(detectors);
+            args.featureSettings = { ...args.featureSettings, detectorPerf: {} };
+            const instance = new WebDetection('webDetection', undefined, {}, args);
+            instance.init();
+            return instance;
+        }
+
+        /** @param {WebDetection} instance */
+        const dispatches = (instance) =>
+            /** @type {jasmine.Spy} */ (instance.callFeatureMethod).calls
+                .allArgs()
+                .filter((args) => args[1] === 'record')
+                .map((args) => ({ detector: args[4], dispatch: args[6] }));
+
+        /** @param {Record<string, unknown>} body */
+        const detector = (body) => ({ triggers: { observe: { state: 'enabled', on: [body] } }, actions: COUNT });
+
+        it("records an event's `sync` runs as one dispatch, started by the arrival", () => {
+            const instance = timed({ g: { a: detector({ event: 'click', sync: true }), b: detector({ event: 'click', sync: true }) } });
+            dispatch('click');
+            const trigger = { via: 'arrival', event: 'click' };
+            expect(dispatches(instance)).toEqual([
+                { detector: 'g.a', dispatch: { id: 1, trigger } },
+                { detector: 'g.b', dispatch: { id: 1, trigger } },
+            ]);
+        });
+
+        it('records the runs due at a `delayMs` as one dispatch, started by the arrival that scheduled them', () => {
+            const instance = timed({ g: { a: detector({ event: 'click', delayMs: 10 }), b: detector({ event: 'click', delayMs: 10 }) } });
+            dispatch('click');
+            jasmine.clock().tick(10);
+            const trigger = { via: 'delay', event: 'click' };
+            expect(dispatches(instance)).toEqual([
+                { detector: 'g.a', dispatch: { id: 1, trigger } },
+                { detector: 'g.b', dispatch: { id: 1, trigger } },
+            ]);
+        });
+
+        it('names the entry type of a performance entry arrival', () => {
+            const instance = timed({ g: { a: detector({ entryType: 'long-animation-frame' }) } });
+            FakeObserver.instances[0]?.deliver([{ entryType: 'long-animation-frame', duration: 60 }]);
+            jasmine.clock().tick(0);
+            expect(dispatches(instance)).toEqual([
+                { detector: 'g.a', dispatch: { id: 1, trigger: { via: 'delay', entryType: 'long-animation-frame' } } },
+            ]);
+        });
     });
 
     it('shares one listener per event type and target between detectors', () => {
