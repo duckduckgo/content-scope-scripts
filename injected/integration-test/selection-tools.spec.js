@@ -202,7 +202,7 @@ test.describe('selectionTools', () => {
         expect((await reportedWith(collector, 'const answer')).selectionType).toBe('code');
     });
 
-    test('takes inline code to be code only when its text reads as code', async ({ page }, testInfo) => {
+    test('takes code outside pre to be code only when its text reads as code or it shows several lines', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await selectContents(page, '#inline-prompt');
         expect((await reportedWith(collector, 'Read the release notes')).selectionType).toBe('text');
@@ -210,10 +210,11 @@ test.describe('selectionTools', () => {
         await selectContents(page, '#inline-code');
         expect((await reportedWith(collector, 'const total')).selectionType).toBe('code');
 
-        await selectContents(page, '#block-code');
-        expect((await reportedWith(collector, 'print("hello")')).selectionType).toBe('code');
+        // A flex item is laid out as a block, but this one reads as a line of text.
+        await selectContents(page, '#flex-prompt');
+        expect((await reportedWith(collector, 'Summarize this article')).selectionType).toBe('text');
 
-        // Inline, but drawn as a block of lines, with too few signals for the text to pass as code.
+        // Drawn as a block of lines, with too few signals for the text to pass as code.
         await selectContents(page, '#multiline-code');
         expect((await reportedWith(collector, 'echo world')).selectionType).toBe('code');
     });

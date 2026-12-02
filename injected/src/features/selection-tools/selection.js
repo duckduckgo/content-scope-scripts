@@ -579,16 +579,15 @@ export function isEditingFocused() {
 
 /**
  * A code block, not inline code: pages also mark up prompts, commands, paths and key names as inline code, so for those
- * only the text itself can say whether it's code. Inline code that keeps its line breaks and has more than one line
- * still shows as a block.
+ * only the text itself can say whether it's code. Outside pre, code or samp is a block when it shows more than one
+ * line. Its display can't say: a flex or grid item is laid out as a block even when it reads as a line of text.
  * @param {Element | null} element
  */
 export function isInCodeBlock(element) {
     if (closestComposed(element, 'pre')) return true;
     const code = closestComposed(element, 'code, samp');
     if (!code) return false;
-    const { display, whiteSpace } = getComputedStyle(code);
-    if (!display.startsWith('inline')) return true;
+    const { whiteSpace } = getComputedStyle(code);
     const keepsLineBreaks = whiteSpace.startsWith('pre') || whiteSpace === 'break-spaces';
     return keepsLineBreaks && (code.textContent ?? '').trim().includes('\n');
 }

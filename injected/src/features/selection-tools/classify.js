@@ -52,7 +52,7 @@ function isWord(text) {
 /**
  * @param {string} rawText
  * @param {object} [hints]
- * @param {boolean} [hints.inCodeBlock] Inside pre, or a code or samp laid out as a block
+ * @param {boolean} [hints.inCodeBlock] Inside pre, or a code or samp that shows more than one line
  * @param {string | null} [hints.markedLanguage] The page's lang attribute for the selection
  * @returns {SelectionContext}
  */
