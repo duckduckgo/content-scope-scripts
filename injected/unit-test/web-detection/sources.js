@@ -816,6 +816,13 @@ describe('WebDetection sources', () => {
             expect(page.evaluations).toHaveBeenCalledTimes(3);
         });
 
+        it('reads an XPath selection in a shadow root once across tasks while it is unchanged', () => {
+            const page = framePage();
+            expect(page.task([inShadow])).toEqual([true]);
+            expect(page.task([inShadow])).toEqual([true]);
+            expect(page.evaluations).toHaveBeenCalledTimes(1);
+        });
+
         it('reads a shadow root again after a change inside it', async () => {
             const page = framePage();
             expect(page.task([inShadow])).toEqual([true]);
