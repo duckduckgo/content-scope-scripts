@@ -704,6 +704,20 @@ describe('DetectorPerf', () => {
             ]);
         });
 
+        it('names the detector whose detector event started or resumed a slice', () => {
+            const { feature } = createFeature();
+            feature.record('captcha', 1, 'captcha.a', false, { id: 1, trigger: { via: 'auto' } });
+            feature.record('captcha', 2, 'captcha.b', false, { id: 1, by: 'captcha.a' });
+            feature.record('captcha', 3, 'captcha.a', false, { id: 1, by: 'captcha.b' }, 'continue');
+            feature.record('captcha', 4, 'captcha.c', false, { id: 1, by: 'not a name' });
+            expect(feature.getStats()?.worstDispatch?.slices).toEqual([
+                { detector: 'captcha.a', ms: 1 },
+                { detector: 'captcha.b', ms: 2, by: 'captcha.a' },
+                { detector: 'captcha.a', ms: 3, by: 'captcha.b', resume: true },
+                { detector: 'captcha.c', ms: 4 },
+            ]);
+        });
+
         it('rounds each slice to 0.1ms', () => {
             const { feature } = createFeature();
             feature.record('adwalls', 1.234, 'adwalls.x', false, 1);
