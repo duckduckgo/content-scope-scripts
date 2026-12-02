@@ -138,6 +138,7 @@ export default class BrokerProtection extends ActionExecutorBase {
         return response;
     }
 
+    // Not awaited by runAction: the click has already happened, so the step returns without waiting for the drawing, which a page load would cut off.
     async presentClicks(clicked) {
         await visualizer.presentClicks(clicked).catch((e) => this.log.error('visualizing action failed', e));
     }
