@@ -71,7 +71,7 @@ const DEBUG_STATS_EVENT_TYPE = `${EVENT_PREFIX}DebugStats`;
  * @typedef {'single' | 'total' | 'combined' | 'dispatch' | 'slice'} SevereKind
  * @typedef {{ via: string } & Record<string, string | true>} DispatchTrigger - what started a dispatch: the entry point, and for an arrival its config body key and type
  * @typedef {{ id: number, trigger?: DispatchTrigger }} DispatchInfo - a run's dispatch, with what started it
- * @typedef {{ detector: string, ms: number }} DispatchSlice
+ * @typedef {{ detector: string, ms: number, resume?: true, miss?: true }} DispatchSlice
  * @typedef {{ id: number, trigger?: DispatchTrigger, totalMs: number, shares: Map<string, number>, slices: DispatchSlice[], omittedSlices: number, severeMs: number }} DispatchStats
  * @typedef {{ totalMs: number, trigger?: DispatchTrigger, slices: DispatchSlice[], omittedSlices?: number }} ReportedDispatch
  */
@@ -484,7 +484,7 @@ export default class DetectorPerf extends ContentFeature {
         }
         this._checkSevere(name, slice === 'miss' ? 0 : runTotal, durationMs, stats, attributed, thresholds);
         const dispatchInfo = parseDispatch(dispatch);
-        if (dispatchInfo) this._recordDispatch(dispatchInfo, attributed, durationMs);
+        if (dispatchInfo) this._recordDispatch(dispatchInfo, attributed, durationMs, slice);
 
         // After crossings/severe so the broadcast includes this run's effects.
         this._debugBroadcast({ name, attributed, durationMs: roundMs(durationMs), failed: failed === true });
@@ -499,8 +499,9 @@ export default class DetectorPerf extends ContentFeature {
      * @param {DispatchInfo} info
      * @param {string} attributed - exact detector identity
      * @param {number} durationMs
+     * @param {SliceKind} slice
      */
-    _recordDispatch(info, attributed, durationMs) {
+    _recordDispatch(info, attributed, durationMs, slice) {
         let dispatch = this.#dispatch;
         if (dispatch === undefined || dispatch.id !== info.id) {
             dispatch = { id: info.id, totalMs: 0, shares: new Map(), slices: [], omittedSlices: 0, severeMs: 0 };
@@ -510,7 +511,12 @@ export default class DetectorPerf extends ContentFeature {
         dispatch.totalMs += durationMs;
         dispatch.shares.set(attributed, (dispatch.shares.get(attributed) ?? 0) + durationMs);
         if (dispatch.slices.length < this.#maxDispatchSlices) {
-            dispatch.slices.push({ detector: attributed, ms: durationMs });
+            dispatch.slices.push({
+                detector: attributed,
+                ms: durationMs,
+                ...(slice === 'continue' && { resume: /** @type {true} */ (true) }),
+                ...(slice === 'miss' && { miss: /** @type {true} */ (true) }),
+            });
         } else {
             dispatch.omittedSlices += 1;
         }

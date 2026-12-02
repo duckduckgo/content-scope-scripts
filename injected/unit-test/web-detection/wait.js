@@ -326,17 +326,41 @@ describe('The wait source', () => {
 
     describe('detectorPerf', () => {
         /**
-         * @param {unknown} actions
+         * @param {Record<string, unknown>} detectors - detector -> config, in group `g`
          */
-        function timedInstance(actions) {
-            const args = instanceArgs({
-                g: { d: { triggers: { ...NO_REPORT, observe: { state: 'enabled', on: [{ event: 'click', sync: true }] } }, actions } },
-            });
+        function timedDetectors(detectors) {
+            const args = instanceArgs({ g: detectors });
             args.featureSettings = { ...args.featureSettings, detectorPerf: {} };
             const instance = new WebDetection('webDetection', undefined, {}, args);
             instance.init();
             return instance;
         }
+
+        /**
+         * A detector observing `on`, which runs `actions`.
+         *
+         * @param {unknown} actions
+         * @param {Record<string, unknown>} [on]
+         */
+        const observing = (actions, on = { event: 'click', sync: true }) => ({
+            triggers: { ...NO_REPORT, observe: { state: 'enabled', on: [on] } },
+            actions,
+        });
+
+        /**
+         * @param {unknown} actions
+         * @param {Record<string, unknown>} [on]
+         */
+        const timedInstance = (actions, on) => timedDetectors({ d: observing(actions, on) });
+
+        /** @param {WebDetection} instance */
+        const dispatches = (instance) =>
+            /** @type {jasmine.Spy} */ (instance.callFeatureMethod).calls
+                .allArgs()
+                .filter((args) => args[1] === 'record')
+                .map((args) => ({ detector: args[4], slice: args[7], dispatch: args[6] }));
+
+        const SCROLL_WAIT = { define: { got: { wait: { event: 'scroll', timeoutMs: 1000 } } } };
 
         /** @param {WebDetection} instance */
         const slices = (instance) =>
@@ -372,6 +396,69 @@ describe('The wait source', () => {
             expect(failed).toEqual([
                 { slice: 'start', failed: false },
                 { slice: 'continue', failed: true },
+            ]);
+        });
+
+        it('records the runs an event starts and the suspended runs it tests as one dispatch, in order', () => {
+            const instance = timedDetectors({
+                a: observing([{ define: { got: { wait: { event: 'scroll', where: { timeStamp: { gt: 5 } }, timeoutMs: 1000 } } } }]),
+                b: observing([SCROLL_WAIT]),
+                c: observing([{ fireEvent: { type: 'scrolled' } }], { event: 'scroll', sync: true }),
+            });
+            dispatch('click');
+            dispatch('scroll', { timeStamp: 1 });
+            const click = { id: 1, trigger: { via: 'arrival', event: 'click' } };
+            const scroll = { id: 2, trigger: { via: 'arrival', event: 'scroll' } };
+            expect(dispatches(instance)).toEqual([
+                { detector: 'g.a', slice: 'start', dispatch: click },
+                { detector: 'g.b', slice: 'start', dispatch: click },
+                { detector: 'g.c', slice: 'start', dispatch: scroll },
+                { detector: 'g.a', slice: 'miss', dispatch: scroll },
+                { detector: 'g.b', slice: 'continue', dispatch: scroll },
+            ]);
+        });
+
+        it('records the resume at `timeoutMs` as a dispatch started by the timeout', () => {
+            const instance = timedInstance([SCROLL_WAIT]);
+            dispatch('click');
+            jasmine.clock().tick(1000);
+            expect(dispatches(instance)[1]).toEqual({
+                detector: 'g.d',
+                slice: 'continue',
+                dispatch: { id: 2, trigger: { via: 'timeout', event: 'scroll' } },
+            });
+        });
+
+        it("records a `mutation` wait's observer callback as a dispatch of its own", () => {
+            testGlobal.wdRegion = { id: 'region' };
+            try {
+                const instance = timedInstance([
+                    { define: { got: { wait: { mutation: { childList: true }, target: { api: 'wdRegion' }, timeoutMs: 1000 } } } },
+                ]);
+                dispatch('click');
+                FakeMutationObserver.instances[0]?.callback([{ type: 'childList' }]);
+                expect(dispatches(instance)[1]).toEqual({
+                    detector: 'g.d',
+                    slice: 'continue',
+                    dispatch: { id: 2, trigger: { via: 'arrival', mutation: true } },
+                });
+            } finally {
+                delete testGlobal.wdRegion;
+            }
+        });
+
+        it('runs a queued run in the dispatch its suspended run ends in', () => {
+            const instance = timedInstance([SCROLL_WAIT, { fireEvent: { type: 'ran' } }], { event: 'click', whenBusy: 'queue' });
+            dispatch('click');
+            jasmine.clock().tick(0);
+            dispatch('click');
+            jasmine.clock().tick(0);
+            dispatch('scroll');
+            // The second click's run is due in dispatch 2, where it queues behind the suspended run
+            const scroll = { id: 3, trigger: { via: 'arrival', event: 'scroll' } };
+            expect(dispatches(instance).slice(1)).toEqual([
+                { detector: 'g.d', slice: 'continue', dispatch: scroll },
+                { detector: 'g.d', slice: 'start', dispatch: scroll },
             ]);
         });
 
