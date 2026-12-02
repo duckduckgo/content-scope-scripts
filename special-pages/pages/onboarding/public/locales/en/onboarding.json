@@ -609,10 +609,6 @@
     "title": "See fewer targeted ads in your feed.",
     "note": "Line on the Facebook card of the Top Sites picker step."
   },
-  "topSitesPicker_site_bbcNews": {
-    "title": "No cookie pop-ups getting in the way of your news.",
-    "note": "Line on the BBC News card of the Top Sites picker step."
-  },
   "topSitesPicker_site_netflix": {
     "title": "Netflix works just like it does in other browsers.",
     "note": "Line on the Netflix card of the Top Sites picker step."

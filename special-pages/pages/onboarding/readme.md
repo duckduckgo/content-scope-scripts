@@ -47,7 +47,7 @@ URL parameters can be used to override the default values of the onboarding flow
 - `platform` - Overrides the detected platform, for testing platform-specific styling (e.g., `macos`, `windows`).
 - `steps` - Shows only these steps, in the page's own order, like `init.steps`. Can be used multiple times (e.g., `&steps=addressBarMode&steps=searchOrChat`). Takes precedence over `exclude`.
 - `exclude` - Removes specific steps from the onboarding flow. Can be used multiple times (e.g., `&exclude=welcome&exclude=systemSettings`).
-- `existingFavorites` - Comma-separated favorite URLs the mock returns from `shouldShowTopSitesPicker`, so the picker shows matching sites as picked and locked (e.g., `&steps=customize&steps=topSitesPicker&existingFavorites=https://www.youtube.com`).
+- `existingFavorites` - Comma-separated favorite URLs the mock returns from `shouldShowTopSitesPicker`, so the picker leaves matching sites out of `addFavorites` (e.g., `&steps=customize&steps=topSitesPicker&existingFavorites=https://www.youtube.com`).
 - `topSitesPicker=hide` - The mock answers `shouldShowTopSitesPicker` with `show: false`, as native does at 5 or more favorites or for the control cohort, so the page skips the picker (e.g., `&steps=customize&steps=topSitesPicker&steps=addressBarMode&topSitesPicker=hide`).
 - `page` - Sets the initial step to start the onboarding flow on (e.g., `systemSettings`).
 - `adBlocking` - If set to `enabled`, adds a step for enabling ad blocking. If set to `youtube`, adds a step for enabling YouTube-only ad blocking.
