@@ -652,6 +652,7 @@ describe('WebDetection sources', () => {
             actions: REPORT,
         });
         const hiddenAware = wall({ xpath: '//p[not(@hidden)]/text()' });
+        const paragraphText = { match: { text: { selector: 'p', pattern: 'adblocker detected' } }, actions: REPORT };
         const inShadow = wall({
             xpath: './/text()',
             root: { only: { element: { selector: '#host' } }, using: 'shadowRoot' },
@@ -680,6 +681,7 @@ describe('WebDetection sources', () => {
             /** @type {Record<string, any>} */
             const global = {
                 MutationObserver: window.MutationObserver,
+                MutationRecord: window.MutationRecord,
                 Node: window.Node,
                 setTimeout: globalThis.setTimeout,
                 clearTimeout: globalThis.clearTimeout,
@@ -754,6 +756,64 @@ describe('WebDetection sources', () => {
             await delivered();
             expect(unread.task([wall()])).toEqual([true]);
             expect(unread.evaluations).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the reads that do not depend on attributes through an attribute change', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware, paragraphText])).toEqual([true, true, true]);
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            await delivered();
+            const textContent = spyOnProperty(page.window.Node.prototype, 'textContent').and.callThrough();
+            expect(page.task([wall(), hiddenAware, paragraphText])).toEqual([true, false, true]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
+            expect(textContent).not.toHaveBeenCalled();
+        });
+
+        it('keeps the reads that do not depend on attributes through an attribute change in the same call stack', () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            expect(page.task([wall(), hiddenAware])).toEqual([true, false]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
+        });
+
+        it('reads everything again after changes that include more than attributes', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            const paragraph = page.window.document.querySelector('p');
+            paragraph.setAttribute('hidden', '');
+            paragraph.firstChild.data = 'adblocker detected!';
+            await delivered();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, false]);
+            expect(page.evaluations).toHaveBeenCalledTimes(4);
+        });
+
+        it('observes a root without its attributes once no value kept depends on them, and with them again when one does', async () => {
+            /** @type {jasmine.Spy} */
+            let observe = jasmine.createSpy();
+            const page = framePage({
+                beforeCache: (window) => {
+                    observe = spyOn(window.MutationObserver.prototype, 'observe').and.callThrough();
+                },
+            });
+            const { document } = page.window;
+            page.task([hiddenAware]);
+            expect(observe.calls.mostRecent().args).toEqual([document, jasmine.objectContaining({ attributes: true })]);
+            document.querySelector('p').setAttribute('data-x', '1');
+            await delivered();
+            expect(observe.calls.mostRecent().args).toEqual([document, jasmine.objectContaining({ attributes: false })]);
+            page.task([hiddenAware]);
+            expect(observe.calls.mostRecent().args).toEqual([document, jasmine.objectContaining({ attributes: true })]);
+        });
+
+        it('tells attribute changes apart by the record type getter captured before the page runs', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            Object.defineProperty(page.window.MutationRecord.prototype, 'type', { get: () => 'childList', configurable: true });
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            await delivered();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, false]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
         });
 
         it('reads a shadow root again after a change inside it', async () => {
