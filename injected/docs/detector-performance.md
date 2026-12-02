@@ -17,9 +17,11 @@ The on-demand bot and fraud detectors are not instrumented because their request
 - `defaults.singleRunThresholdsMs` controls worst-single-run event edges.
 - `defaults.totalPerPageThresholdsMs` controls accumulated edges for each frame. The setting retains its original `PerPage` name for config compatibility.
 - `combinedThresholdsMs` controls accumulated edges across all instrumented detectors in a frame.
+- `dispatchThresholdsMs` controls dispatch total edges ([Dispatches](#dispatches)).
 - `singleRunSevereThresholdMs` makes every crossed single-run edge at or above the cutoff emit immediate severe telemetry.
 - `totalPerPageSevereThresholdMs` does the same for crossed per-group accumulated edges.
 - `combinedSevereThresholdMs` does the same for crossed combined accumulated edges.
+- `dispatchSevereThresholdMs` does the same for crossed dispatch edges.
 - `detectorOverrides` can replace the single-run or accumulated edges for one detector group.
 - `maxSeverePerPage` caps immediate severe events in each frame. It likewise retains its original name for config compatibility.
 
@@ -35,7 +37,8 @@ All detector performance event types use the reserved `detectorPerf_` prefix:
 - `detectorPerf_<group>_over<N>ms` — one run in the group exceeded threshold `N`
 - `detectorPerf_<group>_total_over<N>ms` — the group's accumulated time in the frame exceeded `N`
 - `detectorPerf_combined_over<N>ms` — accumulated time for all instrumented detectors in the frame exceeded `N`
-- `detectorPerf_severe` — an immediate event for each crossed single-run, per-group total, or combined edge at or above its severe cutoff, and for a dispatch whose total goes past the single-run severe cutoff
+- `detectorPerf_dispatch_over<N>ms` — one dispatch's total exceeded `N`
+- `detectorPerf_severe` — an immediate event for each crossed single-run, per-group total, combined, or dispatch edge at or above its severe cutoff
 
 Thresholds are configuration values embedded in event names. Every threshold change therefore requires corresponding EventHub sources in privacy configuration. C-S-S unit tests enumerate the possible output types, while privacy-configuration tests verify both directions of the contract: every possible event has a consumer and no stale `detectorPerf_` source remains.
 
@@ -63,7 +66,7 @@ Native EventHub owns page-level deduplication. Consequently, periodic counters r
 
 A dispatch is one call from the browser into Web Detection that runs detectors, such as an `auto` timer or the breakage report's run. Web Detection passes a dispatch ID with each run, and the runs with one ID add up to the dispatch's total, which is the detector work in that call stack. Runs also count towards their own single-run and accumulated edges.
 
-When a dispatch's total goes past the single-run severe cutoff (`singleRunSevereThresholdMs`, or the highest default single-run edge without it), `detectorPerf_severe` fires with `kind: dispatch`, at most once per frame per detector and threshold like other severe events. Dispatches have no periodic events.
+`detectorPerf_dispatch_over<N>ms` fires once per frame when a dispatch's total first goes past `N`. Each crossed edge at or above the dispatch severe cutoff also fires `detectorPerf_severe` with `kind: dispatch`, once per dispatch and at most once per frame per detector and threshold like other severe events.
 
 ## Breakage reports
 

@@ -12,6 +12,7 @@ import { hasOwnProperty, performanceNow, CustomEvent, dispatchEvent, Map, Set } 
 const DEFAULT_SINGLE_RUN_THRESHOLDS_MS = [8, 16, 50, 150];
 const DEFAULT_TOTAL_PER_PAGE_THRESHOLDS_MS = [50, 100, 250];
 const DEFAULT_COMBINED_THRESHOLDS_MS = [100, 250, 500];
+const DEFAULT_DISPATCH_THRESHOLDS_MS = [16, 50, 150];
 
 /**
  * Cap on severe emissions per frame. Severe crossings are rare by
@@ -56,7 +57,7 @@ const DEBUG_STATS_EVENT_TYPE = `${EVENT_PREFIX}DebugStats`;
  * @typedef {{ runs: number, totalMs: number, worstMs: number }} DetectorStats
  * @typedef {{ singleRunThresholdsMs: number[], totalPerPageThresholdsMs: number[] }} DetectorThresholds
  * @typedef {'single' | 'total' | 'combined' | 'dispatch'} SevereKind
- * @typedef {{ id: number, totalMs: number, shares: Map<string, number>, severe: boolean }} DispatchStats
+ * @typedef {{ id: number, totalMs: number, shares: Map<string, number>, severeMs: number }} DispatchStats
  */
 
 /**
@@ -100,8 +101,28 @@ export function getDetectorPerfEventTypes(settings = {}, detectorNames = []) {
         for (const edge of total) types.add(`${EVENT_PREFIX}_${name}_total_over${edge}ms`);
     }
     for (const edge of combined) types.add(`${EVENT_PREFIX}_combined_over${edge}ms`);
+    const dispatch = parseThresholds(settings.dispatchThresholdsMs, DEFAULT_DISPATCH_THRESHOLDS_MS);
+    for (const edge of dispatch) types.add(`${EVENT_PREFIX}_dispatch_over${edge}ms`);
 
     return [...types];
+}
+
+/**
+ * The detector with the largest share of a dispatch, with a tie going to the detector that ran first in it.
+ *
+ * @param {DispatchStats} dispatch
+ * @returns {string}
+ */
+function largestShare(dispatch) {
+    let largest = '';
+    let largestMs = -1;
+    for (const [detector, ms] of dispatch.shares) {
+        if (ms > largestMs) {
+            largest = detector;
+            largestMs = ms;
+        }
+    }
+    return largest;
 }
 
 /**
@@ -197,6 +218,12 @@ export default class DetectorPerf extends ContentFeature {
     /** @type {number | undefined} */
     #combinedSevereThresholdMs;
 
+    /** @type {number[]} */
+    #dispatchThresholdsMs = DEFAULT_DISPATCH_THRESHOLDS_MS;
+
+    /** @type {number | undefined} */
+    #dispatchSevereThresholdMs;
+
     /** @type {Record<string, Partial<DetectorThresholds>>} */
     #detectorOverrides = {};
 
@@ -266,6 +293,12 @@ export default class DetectorPerf extends ContentFeature {
         const combinedSevereThresholdMs = this.getFeatureSetting('combinedSevereThresholdMs');
         if (typeof combinedSevereThresholdMs === 'number' && Number.isFinite(combinedSevereThresholdMs) && combinedSevereThresholdMs > 0) {
             this.#combinedSevereThresholdMs = combinedSevereThresholdMs;
+        }
+
+        this.#dispatchThresholdsMs = parseThresholds(this.getFeatureSetting('dispatchThresholdsMs'), DEFAULT_DISPATCH_THRESHOLDS_MS);
+        const dispatchSevereThresholdMs = this.getFeatureSetting('dispatchSevereThresholdMs');
+        if (typeof dispatchSevereThresholdMs === 'number' && Number.isFinite(dispatchSevereThresholdMs) && dispatchSevereThresholdMs > 0) {
+            this.#dispatchSevereThresholdMs = dispatchSevereThresholdMs;
         }
 
         /** @type {unknown} */
@@ -346,8 +379,9 @@ export default class DetectorPerf extends ContentFeature {
     }
 
     /**
-     * Add a run to its dispatch's total, and fire `severe` with `kind: dispatch` once when the total
-     * goes past the single-run severe cutoff, attributed to the detector with the largest share so far.
+     * Add a run to its dispatch's total and emit every dispatch edge the total crosses. Each crossed edge
+     * at or above the dispatch severe cutoff also fires `severe` with `kind: dispatch`, once per dispatch,
+     * attributed to the detector with the largest share so far.
      * A dispatch ends when a run with another ID is recorded, so a dispatch is never left open.
      *
      * @param {number} id
@@ -357,7 +391,7 @@ export default class DetectorPerf extends ContentFeature {
     _recordDispatch(id, attributed, durationMs) {
         let dispatch = this.#dispatch;
         if (dispatch === undefined || dispatch.id !== id) {
-            dispatch = { id, totalMs: 0, shares: new Map(), severe: false };
+            dispatch = { id, totalMs: 0, shares: new Map(), severeMs: 0 };
             this.#dispatch = dispatch;
         }
         dispatch.totalMs += durationMs;
@@ -366,20 +400,26 @@ export default class DetectorPerf extends ContentFeature {
             this.#worstDispatch = dispatch;
         }
 
-        const edges = this.#singleRunThresholdsMs;
-        const cutoff = this.#singleRunSevereThresholdMs ?? edges[edges.length - 1];
-        if (dispatch.severe || cutoff === undefined || dispatch.totalMs <= cutoff) return;
-        dispatch.severe = true;
-        // A tie goes to the detector that ran first in the dispatch
-        let largest = attributed;
-        let largestMs = -1;
-        for (const [detector, ms] of dispatch.shares) {
-            if (ms > largestMs) {
-                largest = detector;
-                largestMs = ms;
-            }
+        const edges = this.#dispatchThresholdsMs;
+        for (const edge of edges) {
+            if (dispatch.totalMs > edge) this._emit(`${EVENT_PREFIX}_dispatch_over${edge}ms`);
         }
-        this._emitSevere('dispatch', largest, cutoff);
+
+        const cutoff = this.#dispatchSevereThresholdMs ?? edges[edges.length - 1];
+        if (cutoff === undefined) return;
+        let severeMs = dispatch.severeMs;
+        /** @type {string | undefined} */
+        let largest;
+        for (let i = edges.length - 1; i >= 0; i--) {
+            const edge = edges[i];
+            // Edges this dispatch has already fired severe for are skipped, so a share that grows later in
+            // the dispatch can't fire the same edge again against another detector
+            if (edge === undefined || edge < cutoff || edge <= dispatch.severeMs || dispatch.totalMs <= edge) continue;
+            largest ??= largestShare(dispatch);
+            this._emitSevere('dispatch', largest, edge);
+            severeMs = Math.max(severeMs, edge);
+        }
+        dispatch.severeMs = severeMs;
     }
 
     /**
