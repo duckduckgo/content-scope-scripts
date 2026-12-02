@@ -16,6 +16,7 @@ import { getOrCreate } from './web-detection/model/core.js';
  * @import { ActionSink, PayloadData, PageReads } from './web-detection/model/types.js'
  * @import { DetectorState } from './web-detection/evaluate/run.js'
  * @import { BreakageEntry } from './web-detection/evaluate/breakage-entries.js'
+ * @import { DispatchInfo, DispatchTrigger } from './detector-perf.js'
  */
 
 /**
@@ -69,8 +70,8 @@ export default class WebDetection extends ContentFeature {
 
     #detectorPerfEnabled = false;
 
-    /** the ID of the current dispatch, one call from the browser into the feature that runs detectors */
-    #dispatchId = 0;
+    /** @type {DispatchInfo | undefined} the current dispatch, one call from the browser into the feature that runs detectors */
+    #dispatch;
 
     /** @type {NativeReader | undefined} */
     #reader;
@@ -226,7 +227,7 @@ export default class WebDetection extends ContentFeature {
         const run = () => runDetector(compiled, state, ctx);
         // A run that ended on a failure or an error is a failed run
         const result = this.#detectorPerfEnabled
-            ? timeDetector(this, groupName, run, detectorId, (r) => r.failure !== undefined, this.#dispatchId)
+            ? timeDetector(this, groupName, run, detectorId, (r) => r.failure !== undefined, this.#dispatch)
             : run();
 
         if (result.failedAt !== undefined && result.failure !== undefined) this.#breakage.fail(detectorId, result.failedAt, result.failure);
@@ -351,6 +352,16 @@ export default class WebDetection extends ContentFeature {
     }
 
     /**
+     * Start a dispatch for `detectorPerf`, with what started it. The runs timed until the next dispatch
+     * starts are in it.
+     *
+     * @param {DispatchTrigger} trigger
+     */
+    _startDispatch(trigger) {
+        this.#dispatch = { id: (this.#dispatch?.id ?? 0) + 1, trigger };
+    }
+
+    /**
      * Run every detector the trigger runs that is not done, sharing the frame's page reads. A throw that
      * escapes a detector's run is recorded in its entry under `run`, and the other detectors still run.
      * Each call is one dispatch for `detectorPerf`.
@@ -358,7 +369,7 @@ export default class WebDetection extends ContentFeature {
      * @param {TriggerInfo} triggerInfo
      */
     runDetectors(triggerInfo) {
-        this.#dispatchId += 1;
+        this._startDispatch({ via: triggerInfo.trigger });
         for (const detector of this._detectorsFor(triggerInfo)) {
             try {
                 this._runDetector(detector, triggerInfo, this.#reads);

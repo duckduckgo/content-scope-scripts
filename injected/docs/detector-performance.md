@@ -24,6 +24,7 @@ The on-demand bot and fraud detectors are not instrumented because their request
 - `dispatchSevereThresholdMs` does the same for crossed dispatch edges.
 - `detectorOverrides` can replace the single-run or accumulated edges for one detector group.
 - `maxSeverePerPage` caps immediate severe events in each frame. It likewise retains its original name for config compatibility.
+- `breakageReport.maxDispatchSlices` sets how many slices `worstDispatch` lists in breakage reports ([Breakage reports](#breakage-reports)): a non-negative integer, or `null` to list every slice. It's 20 when absent or invalid.
 
 Invalid threshold lists fall back to C-S-S defaults. Threshold lists are normalized to ascending, unique, positive finite values. An absent or invalid severe cutoff retains the previous behavior of emitting only at the highest edge.
 
@@ -64,7 +65,7 @@ Native EventHub owns page-level deduplication. Consequently, periodic counters r
 
 ## Dispatches
 
-A dispatch is one call from the browser into Web Detection that runs detectors, such as an `auto` timer or the breakage report's run. Web Detection passes a dispatch ID with each run, and the runs with one ID add up to the dispatch's total, which is the detector work in that call stack. Runs also count towards their own single-run and accumulated edges.
+A dispatch is one call from the browser into Web Detection that runs detectors, such as an `auto` timer or the breakage report's run. Web Detection passes the dispatch's ID with each run, and what started it as `trigger` (`via` names the entry point, such as `auto` or `breakageReport`). The runs with one ID add up to the dispatch's total, which is the detector work in that call stack. Runs also count towards their own single-run and accumulated edges.
 
 `detectorPerf_dispatch_over<N>ms` fires once per frame when a dispatch's total first goes past `N`. Each crossed edge at or above the dispatch severe cutoff also fires `detectorPerf_severe` with `kind: dispatch`, once per dispatch and at most once per frame per detector and threshold like other severe events.
 
@@ -76,7 +77,7 @@ User-initiated breakage reports include the reporting frame's exact accumulated 
 - total duration
 - worst duration
 - combined duration across instrumented detectors
-- the dispatch with the largest total, as `worstDispatch`, with each detector's share of it by exact ID. It's left out when no run had a dispatch ID
+- the dispatch with the largest total, as `worstDispatch`: its `totalMs`, its `trigger`, and its runs in the order they ran as `slices`, each with its exact detector ID and duration. The list stops at `breakageReport.maxDispatchSlices`, and `omittedSlices` counts the runs left out. It's left out when no run had a dispatch ID
 
 These values are rounded to 0.1 ms. Unlike periodic telemetry, config-driven detectors retain their exact IDs in breakage reports.
 

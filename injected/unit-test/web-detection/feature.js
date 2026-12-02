@@ -127,7 +127,7 @@ describe('WebDetection feature', () => {
     describe('detectorPerf dispatches', () => {
         inTopFrame();
 
-        it('records the runs of one runDetectors call under one dispatch ID, and the next call under the next', () => {
+        it('records the runs of one runDetectors call under one dispatch with its trigger, and the next call under the next', () => {
             const measure = { actions: { fireEvent: { type: 'measured' } } };
             const args = instanceArgs({ group: { first: measure, second: measure } });
             args.featureSettings = { ...args.featureSettings, detectorPerf: {} };
@@ -138,10 +138,10 @@ describe('WebDetection feature', () => {
             instance.runDetectors({ trigger: 'breakageReport' });
             const records = /** @type {readonly unknown[][]} */ (send.calls.allArgs()).filter((call) => call[1] === 'record');
             expect(records.map((call) => [call[4], call[6]])).toEqual([
-                ['group.first', 1],
-                ['group.second', 1],
-                ['group.first', 2],
-                ['group.second', 2],
+                ['group.first', { id: 1, trigger: { via: 'breakageReport' } }],
+                ['group.second', { id: 1, trigger: { via: 'breakageReport' } }],
+                ['group.first', { id: 2, trigger: { via: 'breakageReport' } }],
+                ['group.second', { id: 2, trigger: { via: 'breakageReport' } }],
             ]);
         });
     });
