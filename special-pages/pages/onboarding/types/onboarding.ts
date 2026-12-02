@@ -56,7 +56,7 @@ export interface AddFavoritesNotification {
   params: AddFavorites;
 }
 /**
- * Sent once when the user clicks Add to Favorites on the topSitesPicker step. Native creates a favorite for each site, with its title, and uses its id to find the bundled icon. Skip sends nothing.
+ * Sent once when the user clicks Add to Favorites on the topSitesPicker step. Native creates a favorite for each site, with its title, and uses its id to find the bundled icon. Not sent when every pick is already a favorite. Skip sends nothing.
  */
 export interface AddFavorites {
   /**
@@ -300,7 +300,7 @@ export interface TopSitesPickerStep {
    */
   sites?: TopSitesPickerSite[];
   /**
-   * URLs of the favorites the user already has, filled in from the shouldShowTopSitesPicker answer. Never more than 4, because native answers no at 5 or more. A suggested site matches a favorite when their hostnames match after dropping a leading "www.". A site whose URL has a path, such as https://www.bbc.com/news, also needs the favorite's path to be that path or a path below it. The page shows matching sites as picked and locked, and leaves them out of addFavorites. Unparseable URLs are skipped.
+   * URLs of the favorites the user already has, filled in from the shouldShowTopSitesPicker answer. Never more than 4, because native answers no at 5 or more. A suggested site matches a favorite when their hostnames match after dropping a leading "www.". A site whose URL has a path, such as https://www.bbc.com/news, also needs the favorite's path to be that path or a path below it. The page shows matching sites like any other site, unpicked and selectable, and leaves them out of addFavorites. Unparseable URLs are skipped.
    */
   existingFavorites?: string[];
 }

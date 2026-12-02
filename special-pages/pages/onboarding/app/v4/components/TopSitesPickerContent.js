@@ -63,11 +63,12 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
     };
 
     const add = () => {
-        const [first, ...rest] = picks.map(({ id, url, title }) => ({ id, url, title }));
-        if (finished.current || !first) return;
+        if (finished.current || pickedIds.length === 0) return;
         finished.current = true;
         setDone(true);
-        addFavorites({ favorites: [first, ...rest] });
+        // Selected sites the user already has as favorites are left out, so a pick of only those doesn't add anything
+        const [first, ...rest] = picks.map(({ id, url, title }) => ({ id, url, title }));
+        if (first) addFavorites({ favorites: [first, ...rest] });
         advance();
     };
 
@@ -106,8 +107,7 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                         </div>
                         <div class={cn(styles.sites, styles[section])}>
                             {sectionSites.map((site, index) => {
-                                const existing = existingIds.includes(site.id);
-                                const on = existing || pickedIds.includes(site.id);
+                                const on = pickedIds.includes(site.id);
                                 const description = siteDescriptions[site.id];
                                 const titleId = `${idPrefix}-${section}-${index}-title`;
                                 const descriptionId = `${idPrefix}-${section}-${index}-description`;
@@ -121,7 +121,7 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                                         aria-describedby={description ? descriptionId : undefined}
                                         class={styles.site}
                                         data-on={on}
-                                        disabled={done || existing}
+                                        disabled={done}
                                         onClick={() => toggle(site)}
                                     >
                                         <span class={styles.icon} aria-hidden="true">
@@ -154,7 +154,7 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                 <Button variant="secondary" onClick={skip} disabled={done}>
                     {t('topSitesPicker_skip')}
                 </Button>
-                <Button variant="primary" onClick={add} disabled={done || picks.length === 0}>
+                <Button variant="primary" onClick={add} disabled={done || pickedIds.length === 0}>
                     {t('topSitesPicker_add')}
                 </Button>
             </div>

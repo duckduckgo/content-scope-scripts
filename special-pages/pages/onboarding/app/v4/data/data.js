@@ -340,13 +340,6 @@ export const stepDefinitions = {
             { id: 'netflix', url: 'https://www.netflix.com', title: 'Netflix', section: 'popular' },
             { id: 'bbcNews', url: 'https://www.bbc.com/news', title: 'BBC News', section: 'popular' },
             {
-                id: 'wikipedia',
-                url: 'https://en.wikipedia.org',
-                urlTemplate: 'https://{locale}.wikipedia.org',
-                title: 'Wikipedia',
-                section: 'popular',
-            },
-            {
                 id: 'amazon',
                 url: 'https://www.amazon.com',
                 urlByRegion: {
