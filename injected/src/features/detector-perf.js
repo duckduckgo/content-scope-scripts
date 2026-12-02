@@ -13,6 +13,12 @@ const DEFAULT_SINGLE_RUN_THRESHOLDS_MS = [8, 16, 50, 150];
 const DEFAULT_TOTAL_PER_PAGE_THRESHOLDS_MS = [50, 100, 250];
 const DEFAULT_COMBINED_THRESHOLDS_MS = [100, 250, 500];
 const DEFAULT_DISPATCH_THRESHOLDS_MS = [16, 50, 150];
+/**
+ * Slice edges are empty unless configured, because a run that never waits is one slice and its slice
+ * edges would repeat its single-run edges.
+ * @type {number[]}
+ */
+const DEFAULT_SLICE_THRESHOLDS_MS = [];
 
 /**
  * Cap on severe emissions per frame. Severe crossings are rare by
@@ -61,8 +67,8 @@ const DEBUG_STATS_EVENT_TYPE = `${EVENT_PREFIX}DebugStats`;
  * @typedef {DetectorStats & { worstSliceMs: number, waitMisses: number, waitMissMs: number, suspended: boolean }} DetailedStats - with the slice fields, reported once a run of the detector suspended
  * @typedef {DetectorStats & { worstSliceMs?: number, waitMisses?: number, waitMissMs?: number }} ReportedStats
  * @typedef {'start' | 'continue' | 'miss'} SliceKind - a run's first slice, a later slice that moves it forward, or a wait miss that leaves it suspended
- * @typedef {{ singleRunThresholdsMs: number[], totalPerPageThresholdsMs: number[] }} DetectorThresholds
- * @typedef {'single' | 'total' | 'combined' | 'dispatch'} SevereKind
+ * @typedef {{ singleRunThresholdsMs: number[], totalPerPageThresholdsMs: number[], sliceThresholdsMs: number[] }} DetectorThresholds
+ * @typedef {'single' | 'total' | 'combined' | 'dispatch' | 'slice'} SevereKind
  * @typedef {{ via: string } & Record<string, string | true>} DispatchTrigger - what started a dispatch: the entry point, and for an arrival its config body key and type
  * @typedef {{ id: number, trigger?: DispatchTrigger }} DispatchInfo - a run's dispatch, with what started it
  * @typedef {{ detector: string, ms: number }} DispatchSlice
@@ -99,6 +105,7 @@ export function getDetectorPerfEventTypes(settings = {}, detectorNames = []) {
     const overrides = settings.detectorOverrides ?? {};
     const defaultSingle = parseThresholds(defaults.singleRunThresholdsMs, DEFAULT_SINGLE_RUN_THRESHOLDS_MS);
     const defaultTotal = parseThresholds(defaults.totalPerPageThresholdsMs, DEFAULT_TOTAL_PER_PAGE_THRESHOLDS_MS);
+    const defaultSlice = parseThresholds(defaults.sliceThresholdsMs, DEFAULT_SLICE_THRESHOLDS_MS);
     const combined = parseThresholds(settings.combinedThresholdsMs, DEFAULT_COMBINED_THRESHOLDS_MS);
     const types = new Set([`${EVENT_PREFIX}_measured`, SEVERE_EVENT_TYPE]);
 
@@ -109,6 +116,8 @@ export function getDetectorPerfEventTypes(settings = {}, detectorNames = []) {
         const total = parseThresholds(overrides[name]?.totalPerPageThresholdsMs, defaultTotal);
         for (const edge of single) types.add(`${EVENT_PREFIX}_${name}_over${edge}ms`);
         for (const edge of total) types.add(`${EVENT_PREFIX}_${name}_total_over${edge}ms`);
+        const slice = parseThresholds(overrides[name]?.sliceThresholdsMs, defaultSlice);
+        for (const edge of slice) types.add(`${EVENT_PREFIX}_${name}_slice_over${edge}ms`);
     }
     for (const edge of combined) types.add(`${EVENT_PREFIX}_combined_over${edge}ms`);
     const dispatch = parseThresholds(settings.dispatchThresholdsMs, DEFAULT_DISPATCH_THRESHOLDS_MS);
@@ -270,6 +279,12 @@ export default class DetectorPerf extends ContentFeature {
     /** @type {number[]} */
     #combinedThresholdsMs = DEFAULT_COMBINED_THRESHOLDS_MS;
 
+    /** @type {number[]} */
+    #sliceThresholdsMs = DEFAULT_SLICE_THRESHOLDS_MS;
+
+    /** @type {number | undefined} */
+    #sliceSevereThresholdMs;
+
     /** @type {number | undefined} */
     #singleRunSevereThresholdMs;
 
@@ -333,6 +348,7 @@ export default class DetectorPerf extends ContentFeature {
                 defaultSettings.totalPerPageThresholdsMs,
                 DEFAULT_TOTAL_PER_PAGE_THRESHOLDS_MS,
             );
+            this.#sliceThresholdsMs = parseThresholds(defaultSettings.sliceThresholdsMs, DEFAULT_SLICE_THRESHOLDS_MS);
         }
         this.#combinedThresholdsMs = parseThresholds(this.getFeatureSetting('combinedThresholdsMs'), DEFAULT_COMBINED_THRESHOLDS_MS);
 
@@ -365,6 +381,11 @@ export default class DetectorPerf extends ContentFeature {
             this.#dispatchSevereThresholdMs = dispatchSevereThresholdMs;
         }
 
+        const sliceSevereThresholdMs = this.getFeatureSetting('sliceSevereThresholdMs');
+        if (typeof sliceSevereThresholdMs === 'number' && Number.isFinite(sliceSevereThresholdMs) && sliceSevereThresholdMs > 0) {
+            this.#sliceSevereThresholdMs = sliceSevereThresholdMs;
+        }
+
         /** @type {unknown} */
         const overrides = this.getFeatureSetting('detectorOverrides');
         if (overrides && typeof overrides === 'object' && !Array.isArray(overrides)) {
@@ -392,6 +413,7 @@ export default class DetectorPerf extends ContentFeature {
         return {
             singleRunThresholdsMs: parseThresholds(override?.singleRunThresholdsMs, this.#singleRunThresholdsMs),
             totalPerPageThresholdsMs: parseThresholds(override?.totalPerPageThresholdsMs, this.#totalPerPageThresholdsMs),
+            sliceThresholdsMs: parseThresholds(override?.sliceThresholdsMs, this.#sliceThresholdsMs),
         };
     }
 
@@ -456,11 +478,11 @@ export default class DetectorPerf extends ContentFeature {
 
         const thresholds = this._thresholdsFor(name);
         // A wait miss leaves the run where it was, so only the accumulated edges can cross
-        this._emitCrossings(name, slice === 'miss' ? 0 : runTotal, stats, thresholds, slice === 'start');
+        this._emitCrossings(name, slice === 'miss' ? 0 : runTotal, durationMs, stats, thresholds, slice === 'start');
         if (failed === true) {
             this._emit(`${EVENT_PREFIX}_${name}_failed`);
         }
-        this._checkSevere(name, slice === 'miss' ? 0 : runTotal, stats, attributed, thresholds);
+        this._checkSevere(name, slice === 'miss' ? 0 : runTotal, durationMs, stats, attributed, thresholds);
         const dispatchInfo = parseDispatch(dispatch);
         if (dispatchInfo) this._recordDispatch(dispatchInfo, attributed, durationMs);
 
@@ -526,17 +548,21 @@ export default class DetectorPerf extends ContentFeature {
      *
      * @param {string} name
      * @param {number} durationMs - the run's total so far
+     * @param {number} sliceMs - this slice's duration
      * @param {DetectorStats} stats
      * @param {DetectorThresholds} thresholds
      * @param {boolean} [started] - whether this is the run's first slice
      */
-    _emitCrossings(name, durationMs, stats, thresholds, started = true) {
+    _emitCrossings(name, durationMs, sliceMs, stats, thresholds, started = true) {
         if (started) this._emit(`${EVENT_PREFIX}_${name}_ran`);
 
         // Every crossed edge is emitted (not just the highest) so each
         // EventHub counter reads as an independent exceedance rate.
         for (const edge of thresholds.singleRunThresholdsMs) {
             if (durationMs > edge) this._emit(`${EVENT_PREFIX}_${name}_over${edge}ms`);
+        }
+        for (const edge of thresholds.sliceThresholdsMs) {
+            if (sliceMs > edge) this._emit(`${EVENT_PREFIX}_${name}_slice_over${edge}ms`);
         }
         for (const edge of thresholds.totalPerPageThresholdsMs) {
             if (stats.totalMs > edge) this._emit(`${EVENT_PREFIX}_${name}_total_over${edge}ms`);
@@ -597,18 +623,28 @@ export default class DetectorPerf extends ContentFeature {
      * Without an explicit cutoff, the previous highest-edge behavior applies.
      *
      * @param {string} name
-     * @param {number} durationMs
+     * @param {number} durationMs - the run's total so far
+     * @param {number} sliceMs - this slice's duration
      * @param {DetectorStats} stats
      * @param {string} attributed - exact detector identity for severe attribution
      * @param {DetectorThresholds} thresholds
      */
-    _checkSevere(name, durationMs, stats, attributed, thresholds) {
+    _checkSevere(name, durationMs, sliceMs, stats, attributed, thresholds) {
         const singleEdges = thresholds.singleRunThresholdsMs;
         const singleCutoff = this.#singleRunSevereThresholdMs ?? singleEdges[singleEdges.length - 1];
         for (let i = singleEdges.length - 1; i >= 0; i--) {
             const edge = singleEdges[i];
             if (edge !== undefined && singleCutoff !== undefined && edge >= singleCutoff && durationMs > edge) {
                 this._emitSevere('single', attributed, edge);
+            }
+        }
+
+        const sliceEdges = thresholds.sliceThresholdsMs;
+        const sliceCutoff = this.#sliceSevereThresholdMs ?? sliceEdges[sliceEdges.length - 1];
+        for (let i = sliceEdges.length - 1; i >= 0; i--) {
+            const edge = sliceEdges[i];
+            if (edge !== undefined && sliceCutoff !== undefined && edge >= sliceCutoff && sliceMs > edge) {
+                this._emitSevere('slice', attributed, edge);
             }
         }
 
