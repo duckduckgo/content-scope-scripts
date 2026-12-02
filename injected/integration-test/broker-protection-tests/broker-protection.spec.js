@@ -1326,6 +1326,40 @@ test.describe('Broker Protection communications', () => {
             dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), actionID);
             await expect(page.locator('ddg-pir-assist')).toHaveCount(0);
         });
+
+        test('hands off on a page that requires Trusted Types', async ({ dbp, page }) => {
+            await page.route('**/user-assist.html', async (route) => {
+                const response = await route.fetch();
+                await route.fulfill({
+                    response,
+                    headers: { ...response.headers(), 'content-security-policy': "require-trusted-types-for 'script'" },
+                });
+            });
+            await dbp.navigatesTo('user-assist.html');
+            await dbp.receivesInlineAction(userAssistAction());
+            await dbp.collector.waitForMessage('userTurnNeeded');
+            await expect(page.locator('ddg-pir-assist')).toHaveCount(1);
+        });
+
+        test('highlights a widget that loads after the hand-off', async ({ dbp, page }) => {
+            await page.addInitScript(forceOpenShadowRoots);
+            await dbp.navigatesTo('user-assist.html');
+            const captcha = page.locator('#captcha');
+            const ring = page.locator('ddg-pir-assist .ring');
+            await captcha.evaluate((widget) => widget.remove());
+            await dbp.receivesInlineAction(userAssistAction());
+            await dbp.collector.waitForMessage('userTurnNeeded');
+            await expect(page.locator('ddg-pir-assist')).toHaveCount(0);
+
+            await page.evaluate(() => {
+                document
+                    .querySelector('#search')
+                    ?.insertAdjacentHTML('afterbegin', '<div id="captcha" style="width: 300px; height: 65px"></div>');
+            });
+            await page.clock.runFor(250);
+            await expect(ring).toBeVisible();
+            expect(await ring.boundingBox()).toEqual(await captcha.boundingBox());
+        });
     });
 
     test.describe('visualizeActions', () => {
@@ -1368,6 +1402,51 @@ test.describe('Broker Protection communications', () => {
             });
             dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), 'click-test');
             await expect(field).toHaveAttribute('data-clicks', '1');
+        });
+
+        test('presents the control the click clicks when the page reorders the matches', async ({ context }, workerInfo) => {
+            const dbp = await visualizedPage(context, workerInfo);
+            await dbp.page.addInitScript(forceOpenShadowRoots);
+            await dbp.navigatesTo('form.html');
+            await dbp.page.evaluate(() => {
+                document.body.insertAdjacentHTML(
+                    'afterbegin',
+                    '<div id="picks"><button class="pick">A</button><button class="pick">B</button></div>',
+                );
+                const picks = /** @type {HTMLElement} */ (document.querySelector('#picks'));
+                const corner = (element) => {
+                    const rect = element.getBoundingClientRect();
+                    return `${rect.left},${rect.top}`;
+                };
+                for (const pick of picks.children) {
+                    pick.addEventListener('click', () => {
+                        Object.assign(globalThis, { clicked: pick });
+                        picks.prepend(/** @type {HTMLElement} */ (picks.lastElementChild));
+                    });
+                }
+                const highlightedClicked = () => {
+                    const field = document.querySelector('ddg-pir-assist')?.shadowRoot?.querySelector('.field');
+                    return field instanceof HTMLElement && !field.hidden && corner(field) === corner(globalThis.clicked);
+                };
+                new MutationObserver((_, observer) => {
+                    const host = document.querySelector('ddg-pir-assist');
+                    if (!host?.shadowRoot) {
+                        return;
+                    }
+                    observer.disconnect();
+                    new MutationObserver(() => {
+                        if (globalThis.clicked && highlightedClicked()) {
+                            Object.assign(globalThis, { sawHighlight: true });
+                        }
+                    }).observe(host.shadowRoot, { attributes: true, subtree: true });
+                }).observe(document.documentElement, { childList: true, subtree: true });
+            });
+            await dbp.receivesInlineAction({
+                state: { action: { actionType: 'click', id: 'click-pick', elements: [{ type: 'button', selector: '.pick' }] } },
+            });
+            dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), 'click-pick');
+            expect(await dbp.page.evaluate(() => globalThis.clicked.textContent)).toBe('A');
+            await expect.poll(() => dbp.page.evaluate(() => globalThis.sawHighlight === true)).toBe(true);
         });
 
         test('retyping does not change the values or events the page sees', async ({ dbp, context }, workerInfo) => {
@@ -1416,4 +1495,11 @@ function recordFormActivity() {
             values: { first: firstName.value, last: field('#user_last_name').value, state: field('#state').value },
         }),
     });
+}
+
+function forceOpenShadowRoots() {
+    const attachShadow = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+        return attachShadow.call(this, { ...init, mode: 'open' });
+    };
 }

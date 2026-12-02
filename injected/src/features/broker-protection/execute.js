@@ -22,10 +22,10 @@ import { ErrorResponse } from './types';
  * @param {PirAction | UserAssistAction} action
  * @param {Record<string, any>} inputData
  * @param {Document} [root] - optional root element
- * @param {(actionID: string) => void} [onHandOff] - called when `userAssist` hands a step to the user
+ * @param {{ onHandOff?: (actionID: string) => void, onClick?: (element: HTMLElement) => void, onFill?: (element: HTMLElement) => void }} [hooks]
  * @return {Promise<ActionResponse>}
  */
-export async function execute(action, inputData, root = document, onHandOff = () => {}) {
+export async function execute(action, inputData, root = document, { onHandOff = () => {}, onClick, onFill } = {}) {
     try {
         switch (action.actionType) {
             case 'navigate':
@@ -33,12 +33,12 @@ export async function execute(action, inputData, root = document, onHandOff = ()
             case 'extract':
                 return await extract(action, data(action, inputData, 'userProfile'), root);
             case 'click':
-                return click(action, data(action, inputData, 'userProfile'), root);
+                return click(action, data(action, inputData, 'userProfile'), root, onClick);
             case 'expectation':
                 return expectation(action, root);
             case 'fillForm': {
                 const userProfile = inputData?.userProfile ?? null; // Don't use `data()` as it honours `action.dataSource`, which would return the extracted profile.
-                return fillForm(action, data(action, inputData, 'extractedProfile'), root, userProfile);
+                return fillForm(action, data(action, inputData, 'extractedProfile'), root, userProfile, onFill);
             }
             case 'getCaptchaInfo':
                 return await getCaptchaInfo(action, profileForMatching(inputData), root);

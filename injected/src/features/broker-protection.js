@@ -108,17 +108,38 @@ export default class BrokerProtection extends ActionExecutorBase {
         });
     }
 
+    async exec(action, data) {
+        const outcome = await super.exec(action, data);
+        if (this.visualize && (outcome.results.length === 0 || outcome.results.some((result) => 'error' in result))) {
+            visualizer.hide();
+        }
+        return outcome;
+    }
+
     /**
      * @param {PirAction | UserAssistAction} action
      * @param {Record<string, any>} data
      * @return {Promise<ActionResponse>}
      */
     async runAction(action, data) {
+        const clicked = [];
+        const filled = [];
+        const response = await execute(action, data, document, {
+            onHandOff: (actionID) => this.messaging.notify('userTurnNeeded', { actionID }),
+            onClick: this.visualize ? (element) => clicked.push(element) : undefined,
+            onFill: this.visualize ? (element) => filled.push(element) : undefined,
+        });
         // Visualising runs inside retry(), so if it threw after a click or fill, retry() would run the action again.
-        if (this.visualize) await visualizer.beforeAction(action).catch((e) => this.log.error('visualizing action failed', e));
-        const response = await execute(action, data, document, (actionID) => this.messaging.notify('userTurnNeeded', { actionID }));
-        if (this.visualize) await visualizer.afterAction(action, response).catch((e) => this.log.error('visualizing action failed', e));
+        if (this.visualize && clicked.length && 'success' in response) {
+            void this.presentClicks(clicked);
+        } else if (this.visualize) {
+            await visualizer.afterAction(action, response, filled).catch((e) => this.log.error('visualizing action failed', e));
+        }
         return response;
+    }
+
+    async presentClicks(clicked) {
+        await visualizer.presentClicks(clicked).catch((e) => this.log.error('visualizing action failed', e));
     }
 
     /**
