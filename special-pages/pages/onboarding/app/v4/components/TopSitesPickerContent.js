@@ -90,7 +90,6 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
         reddit: t('topSitesPicker_site_reddit'),
         amazon: t('topSitesPicker_site_amazon'),
         facebook: t('topSitesPicker_site_facebook'),
-        bbcNews: t('topSitesPicker_site_bbcNews'),
         netflix: t('topSitesPicker_site_netflix'),
     };
 
