@@ -938,11 +938,11 @@ describe('WebDetection sources', () => {
             cache.configure(null);
             const compute = jasmine.createSpy('compute').and.returnValue('text');
             const node = {};
-            cache.of(node, 'k', compute);
-            cache.of(node, 'k', compute);
+            cache.of(node, 'k', compute, false);
+            cache.of(node, 'k', compute, false);
             expect(compute).toHaveBeenCalledTimes(1);
             await Promise.resolve();
-            cache.of(node, 'k', compute);
+            cache.of(node, 'k', compute, false);
             expect(compute).toHaveBeenCalledTimes(2);
         });
 
@@ -951,8 +951,8 @@ describe('WebDetection sources', () => {
             cache.configure(null);
             const compute = jasmine.createSpy('compute').and.returnValue('text');
             const node = {};
-            cache.of(node, 'k', compute);
-            cache.of(node, 'k', compute);
+            cache.of(node, 'k', compute, false);
+            cache.of(node, 'k', compute, false);
             expect(compute).toHaveBeenCalledTimes(2);
         });
 
@@ -975,8 +975,8 @@ describe('WebDetection sources', () => {
             const page = framePage({ maxAgeMs: null });
             const compute = jasmine.createSpy('compute').and.returnValue('text');
             const node = page.window.document.createElement('div');
-            page.cache.of(node, 'k', compute);
-            page.cache.of(node, 'k', compute);
+            page.cache.of(node, 'k', compute, false);
+            page.cache.of(node, 'k', compute, false);
             expect(compute).toHaveBeenCalledTimes(2);
         });
 
@@ -984,8 +984,8 @@ describe('WebDetection sources', () => {
             const page = framePage({ configured: false });
             const compute = jasmine.createSpy('compute').and.returnValue('text');
             const node = page.window.document.createElement('div');
-            page.cache.of(node, 'k', compute);
-            page.cache.of(node, 'k', compute);
+            page.cache.of(node, 'k', compute, false);
+            page.cache.of(node, 'k', compute, false);
             expect(compute).toHaveBeenCalledTimes(1);
         });
     });

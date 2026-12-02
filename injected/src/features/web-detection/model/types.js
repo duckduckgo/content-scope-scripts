@@ -135,7 +135,7 @@
  * implements it.
  *
  * @typedef {object} PageReads
- * @property {<T>(node: object, key: string, compute: () => T, readsAttributes?: boolean) => T} of - the value `compute` gives for a node and key, computed once while it holds. `readsAttributes` when the value depends on attributes
+ * @property {<T>(node: object, key: string, compute: () => T, readsAttributes: boolean) => T} of - the value `compute` gives for a node and key, computed once while it holds. `readsAttributes` when the value depends on attributes
  */
 
 /**
