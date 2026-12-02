@@ -35,6 +35,9 @@ describe('WebDetection compile', () => {
             expect(holds('', 5)).toBe('aborted');
             expect(holds('', { sum: [true], is: 1 })).toBe('aborted');
             expect(holds('', { only: { if: true, then: 1, else: 2 }, is: 1 })).toBe('aborted');
+            expect(run('', { match: { sum: [{ if: true, then: 'x', else: 1 }], is: 1 }, actions: REPORT }).failedAt).toBe(
+                'match.sum.0.then',
+            );
         });
 
         it('gives the branch an `if` takes where a list is expected, and under `sum` and `any` its items', () => {
