@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { AgentOverlay } from '../src/features/broker-protection/assist/agent-overlay.js';
+import * as visualizer from '../src/features/broker-protection/assist/visualizer.js';
 
 const GLOBALS = [
     'window',
@@ -61,6 +62,24 @@ describe('broker protection assist overlays', () => {
         return element;
     }
 
+    /**
+     * @param {Element} element
+     * @param {{ left: number, top: number, width: number, height: number }} box
+     */
+    function placeAt(element, { left, top, width, height }) {
+        element.getBoundingClientRect = () =>
+            /** @type {DOMRect} */ ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top });
+    }
+
+    /**
+     * @param {Element} element
+     */
+    function spyOnScroll(element) {
+        const scrollIntoView = jasmine.createSpy('scrollIntoView');
+        element.scrollIntoView = scrollIntoView;
+        return scrollIntoView;
+    }
+
     function agentOverlay() {
         const overlay = new AgentOverlay();
         overlays.push(overlay);
@@ -73,6 +92,7 @@ describe('broker protection assist overlays', () => {
     });
 
     afterEach(() => {
+        visualizer.hide();
         for (const overlay of overlays) {
             overlay.remove();
         }
@@ -87,6 +107,30 @@ describe('broker protection assist overlays', () => {
 
             expect(overlay.cursor.classList.contains('hidden')).toBe(true);
             expect(overlay.cursorTarget).toBeNull();
+        });
+
+        it('does not scroll to a target outside the viewport when asked not to', () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: 5000, width: 80, height: 20 });
+            const scrollIntoView = spyOnScroll(go);
+
+            agentOverlay().placeCursor(go, { dx: 30, dy: 10, scroll: false });
+
+            expect(scrollIntoView).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('presentClicks', () => {
+        it('does not scroll back to a clicked control the page has scrolled away from', async () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: 5000, width: 80, height: 20 });
+            const scrollIntoView = spyOnScroll(go);
+            const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
+
+            await visualizer.presentClicks([go]);
+
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            expect(moveCursor).not.toHaveBeenCalled();
         });
     });
 });

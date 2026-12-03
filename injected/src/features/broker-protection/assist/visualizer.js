@@ -1,5 +1,5 @@
 import { wait } from '../../../timer-utils.js';
-import { AgentOverlay } from './agent-overlay.js';
+import { AgentOverlay, isInViewport } from './agent-overlay.js';
 
 /**
  * @import { PirAction, UserAssistAction, ActionResponse } from '../types.js'
@@ -70,7 +70,7 @@ async function presentEach({ clicked, run }) {
         if (run !== drawing) {
             return;
         }
-        if (!element.isConnected) {
+        if (!element.isConnected || !isInViewport(element)) {
             continue;
         }
         await presentClick({ element, run });
@@ -85,6 +85,7 @@ async function presentClick({ element, run }) {
         dx: 30,
         dy: element.getBoundingClientRect().height / 2,
         label: isSubmitButton(element) ? 'Submitting' : 'Moving',
+        scroll: false,
     });
     if (run !== drawing) {
         return;
