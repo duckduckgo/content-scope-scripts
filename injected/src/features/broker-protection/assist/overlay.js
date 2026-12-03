@@ -5,6 +5,10 @@ import baseStyles from './overlay.css';
 const Z_INDEX = 1999999999;
 
 /**
+ * @typedef {{ left: number, top: number, width: number, height: number }} PageBox
+ */
+
+/**
  * Something drawn over the broker's page. Each instance is one `<ddg-pir-assist>` element, added to
  * the page when it's constructed and taken off by `remove()`. Subclasses pass their styles and
  * elements to the constructor and draw themselves in `position()`.
@@ -72,6 +76,14 @@ export class Overlay {
         return { left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height };
     }
 
+    /**
+     * @param {PageBox} box
+     */
+    boxAtPage(box) {
+        const origin = this.host.getBoundingClientRect();
+        return { ...box, left: box.left - window.scrollX - origin.left, top: box.top - window.scrollY - origin.top };
+    }
+
     position() {}
 
     remove() {
@@ -118,6 +130,18 @@ function constructedStyleSheet(styles) {
     } catch {
         return null;
     }
+}
+
+/**
+ * @param {Element} element
+ * @returns {PageBox | null}
+ */
+export function pageBoxOf(element) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+        return null;
+    }
+    return { left: rect.left + window.scrollX, top: rect.top + window.scrollY, width: rect.width, height: rect.height };
 }
 
 /**

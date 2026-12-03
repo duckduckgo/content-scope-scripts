@@ -13,13 +13,14 @@ const CURSOR_PATH = 'M10.5 8.5 L10.5 25.5 L14.4 21.8 L17 27.6 L19.9 26.4 L17.3 2
 
 /**
  * @typedef {{ from: number, deadline: number, keystrokeMs: number }} TypingPace
+ * @typedef {import('./overlay.js').PageBox} PageBox
  */
 
 /**
  * PIR's agent drawn over the broker's page: a cursor, field highlights and a typing caret.
  */
 export class AgentOverlay extends Overlay {
-    /** @type {{ element: Element, dx: number, dy: number } | null} */
+    /** @type {{ element: Element, dx: number, dy: number, lastBox: PageBox | null } | null} */
     cursorTarget = null;
     /** @type {Element | null} */
     fieldTarget = null;
@@ -41,7 +42,7 @@ export class AgentOverlay extends Overlay {
      * Moves the agent cursor to a point relative to an element's top-left corner, resolving once it gets there.
      *
      * @param {Element} element
-     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean }} options
+     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean, lastBox?: PageBox | null }} options
      */
     async moveCursor(element, options) {
         const durationMs = this.placeCursor(element, options);
@@ -53,12 +54,12 @@ export class AgentOverlay extends Overlay {
      * (0 when the cursor appears there instead).
      *
      * @param {Element} element
-     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean }} options
+     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean, lastBox?: PageBox | null }} options
      */
-    placeCursor(element, { dx, dy, label, durationMs = CURSOR_MOVE_MS, scroll = true }) {
+    placeCursor(element, { dx, dy, label, durationMs = CURSOR_MOVE_MS, scroll = true, lastBox = null }) {
         if (label) this.setCursorLabel(label);
         this.cursor.style.setProperty('--move-ms', `${durationMs}ms`);
-        this.cursorTarget = { element, dx, dy };
+        this.cursorTarget = { element, dx, dy, lastBox };
         if (scroll && !isInViewport(element)) element.scrollIntoView({ block: 'center', inline: 'nearest' });
         if (this.cursor.classList.contains('hidden')) {
             // A hidden cursor doesn't transition left and top, so moving it before showing it makes it
@@ -199,7 +200,7 @@ export class AgentOverlay extends Overlay {
         if (!target) {
             return;
         }
-        const box = this.boxOf(target.element);
+        const box = this.boxOf(target.element) ?? (target.lastBox && this.boxAtPage(target.lastBox));
         if (!box) {
             this.hideCursor();
             return;
