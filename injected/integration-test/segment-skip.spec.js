@@ -6,6 +6,7 @@ const PAGES = './integration-test/test-pages/segment-skip';
 const CONFIG = `${PAGES}/config/segment-skip-enabled.json`;
 const CONFIG_SELECTOR_MISS = `${PAGES}/config/segment-skip-selector-miss.json`;
 const CONFIG_NO_CONTROLS_SELECTORS = `${PAGES}/config/segment-skip-no-controls-selectors.json`;
+const CONFIG_NO_DESKTOP_CONTROLS_SELECTORS = `${PAGES}/config/segment-skip-no-desktop-controls-selectors.json`;
 const WATCH_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 const MOBILE_WATCH_URL = 'https://m.youtube.com/watch?v=dQw4w9WgXcQ';
 const EMBED_URL = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ';
@@ -415,6 +416,18 @@ test.describe('SegmentSkip', () => {
         await setControlsVisible(page, true);
         await seekTo(page, 3);
         await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+    });
+
+    test('an empty desktopControlsVisibleSelectors list keeps the desktop button low whatever the controls do', async ({
+        page,
+    }, testInfo) => {
+        await loadPlayer(page, testInfo, { config: CONFIG_NO_DESKTOP_CONTROLS_SELECTORS });
+        await expect(page.locator(MARKER)).toHaveCount(1);
+        await setDesktopControlsVisible(page, true);
+        await seekTo(page, 3);
+        const button = page.locator(SKIP_BUTTON);
+        await expect(button).toBeVisible();
+        await expect(button).toHaveCSS('bottom', '16px');
     });
 
     test('auto mode: skips a segment that playback enters naturally, then offers to undo', async ({ page }, testInfo) => {

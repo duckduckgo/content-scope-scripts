@@ -53,9 +53,12 @@ const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // Present while YouTube's mobile controls layer is on screen; the skip button hides then, so it never covers it.
 // m.youtube.com and the mobile embed (Duck Player) draw their controls in #player-control-overlay, which gets fadein
 // while it shows. Desktop youtube.com and its embed (macOS, iPad) have no such layer: there the button stays up and
-// updateSkip reads the player's ytp-autohide class instead. No match means "controls hidden", so a broken selector
+// DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match means "controls hidden", so a broken selector
 // leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
+// Matched against the desktop player itself: its controls show unless it autohides them or has none. A match raises the
+// button above the controls and pauses its countdown. No match, or an empty list, means "controls hidden".
+const DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [':not(.ytp-autohide):not(.ytp-hide-controls)'];
 
 // How long the skip button stays up after it appears for a segment, unless playback leaves the segment first. Counted
 // only while the video plays and the button is on screen, so a paused or buffering video keeps the button, and time
@@ -98,7 +101,7 @@ ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
     --ddg-segmentskip-font-size: 13px;
     --ddg-segmentskip-bottom-duration: .2s;
 }
-${DESKTOP_PLAYER_SELECTOR}:not(.ytp-autohide, .ytp-hide-controls) >.${SKIP_BUTTON_CLASS} {
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
     bottom: var(--ddg-segmentskip-controls-offset, 64px);
 }
 /* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. The row's
@@ -280,6 +283,7 @@ export class SegmentSkip extends ContentFeature {
     #skipButtonHostSelectors = DEFAULT_SKIP_BUTTON_HOST_SELECTORS;
     #adShowingSelectors = DEFAULT_AD_SHOWING_SELECTORS;
     #controlsVisibleSelectors = DEFAULT_CONTROLS_VISIBLE_SELECTORS;
+    #desktopControlsVisibleSelectors = DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS;
     /** @type {MutationObserver | null} re-checks the skip button when YouTube shows or hides its controls */
     #controlsObserver = null;
     /** @type {ResizeObserver | null} re-places the skip button when its host resizes, e.g. on rotation while paused */
@@ -331,6 +335,10 @@ export class SegmentSkip extends ContentFeature {
         this.#skipButtonHostSelectors = this.selectorsSetting('skipButtonHostSelectors', DEFAULT_SKIP_BUTTON_HOST_SELECTORS);
         this.#adShowingSelectors = this.selectorsSetting('adShowingSelectors', DEFAULT_AD_SHOWING_SELECTORS);
         this.#controlsVisibleSelectors = this.selectorsSetting('controlsVisibleSelectors', DEFAULT_CONTROLS_VISIBLE_SELECTORS);
+        this.#desktopControlsVisibleSelectors = this.selectorsSetting(
+            'desktopControlsVisibleSelectors',
+            DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS,
+        );
         // Android injects only into the top frame, so on Duck Player's page the embed gets no script of its own. An embed
         // opened directly is the player itself and has no embed inside it to wait for.
         if (
@@ -490,6 +498,14 @@ export class SegmentSkip extends ContentFeature {
     // YouTube's controls are on screen. The skip button sits where they draw, so it waits for them to fade.
     controlsVisible() {
         return findFirstVisible(this.#doc, this.#controlsVisibleSelectors) !== null;
+    }
+
+    /**
+     * Desktop youtube.com: the player's controls are on screen. The button stays up, raised above them.
+     * @param {Element} player
+     */
+    desktopControlsVisible(player) {
+        return this.#desktopControlsVisibleSelectors.some((selector) => player.matches(selector));
     }
 
     /**
@@ -714,9 +730,9 @@ export class SegmentSkip extends ContentFeature {
             return;
         }
         const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
-        // A desktop player without YouTube's controls (ytp-hide-controls) never autohides; treat it as controls hidden.
-        const controlsVisible = desktop ? !host.matches('.ytp-autohide, .ytp-hide-controls') : this.controlsVisible();
+        const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
         const skipButton = this.showSkipButton(host, kind, desktop || !controlsVisible);
+        skipButton.classList.toggle('controls-up', desktop && controlsVisible);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
             this.#skipButtonFor = uuid;
