@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { click } from '../src/features/broker-protection/actions/click.js';
 import { ErrorResponse, SuccessResponse } from '../src/features/broker-protection/types.js';
+import { recordClick } from '../src/features/broker-protection/assist/visualizer.js';
 
 describe('click', () => {
     it('does not report a disabled control it skips silently as clicked', () => {
@@ -36,6 +37,24 @@ describe('click', () => {
 
         expect(connected).toEqual([true]);
         expect(go.isConnected).toBe(false);
+    });
+
+    it('still clicks a control whose box the visualizer cannot read', () => {
+        const doc = new JSDOM('<button id="go">Remove</button>').window.document;
+        const go = /** @type {HTMLElement} */ (doc.getElementById('go'));
+        go.getBoundingClientRect = () => {
+            throw new Error('page broke getBoundingClientRect');
+        };
+        const clickSpy = spyOn(go, 'click').and.callThrough();
+        /** @type {ReturnType<typeof recordClick>[]} */
+        const clicked = [];
+        const action = { id: 'c', actionType: 'click', elements: [{ type: 'button', selector: '#go' }] };
+
+        const response = click(action, {}, doc, (element) => clicked.push(recordClick(element)));
+
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+        expect(response).toEqual(new SuccessResponse({ actionID: 'c', actionType: 'click', response: null }));
+        expect(clicked).toEqual([{ element: go, box: null }]);
     });
 
     describe('without onClick', () => {
