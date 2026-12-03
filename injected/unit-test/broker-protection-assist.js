@@ -162,7 +162,7 @@ describe('broker protection assist overlays', () => {
 
             await visualizer.presentClicks([visualizer.recordClick(go)]);
 
-            expect(moveCursor).toHaveBeenCalledTimes(1);
+            expect(moveCursor).toHaveBeenCalledOnceWith(go, jasmine.objectContaining({ scroll: false }));
         });
 
         it('does not draw a removed control whose saved spot is off screen', async () => {
