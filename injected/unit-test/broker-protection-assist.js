@@ -1,6 +1,8 @@
 import { JSDOM } from 'jsdom';
 import { AgentOverlay } from '../src/features/broker-protection/assist/agent-overlay.js';
 import * as visualizer from '../src/features/broker-protection/assist/visualizer.js';
+import * as turnOverlay from '../src/features/broker-protection/assist/turn-overlay.js';
+import { userAssist } from '../src/features/broker-protection/actions/user-assist.js';
 
 const GLOBALS = [
     'window',
@@ -80,6 +82,13 @@ describe('broker protection assist overlays', () => {
         return scrollIntoView;
     }
 
+    /**
+     * @param {number} ms
+     */
+    function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
     function agentOverlay() {
         const overlay = new AgentOverlay();
         overlays.push(overlay);
@@ -93,6 +102,7 @@ describe('broker protection assist overlays', () => {
 
     afterEach(() => {
         visualizer.hide();
+        turnOverlay.clear();
         for (const overlay of overlays) {
             overlay.remove();
         }
@@ -146,6 +156,34 @@ describe('broker protection assist overlays', () => {
             expect(overlay.cursor.classList.contains('hidden')).toBe(false);
             expect(overlay.cursor.style.left).toBe('40px');
             expect(overlay.cursor.style.top).toBe('110px');
+        });
+    });
+
+    describe('userAssist', () => {
+        it('scrolls to the widget once, even when the page replaces it', async () => {
+            const doc = dom.window.document;
+            doc.body.insertAdjacentHTML('beforeend', '<div class="widget"></div><input id="token">');
+            const scrollIntoView = jasmine.createSpy('scrollIntoView');
+            dom.window.Element.prototype.scrollIntoView = scrollIntoView;
+            /** @type {import('../src/features/broker-protection/types.js').UserAssistAction} */
+            const action = {
+                id: 'ua',
+                actionType: 'userAssist',
+                highlight: '.widget',
+                completeWhen: [{ type: 'element', selector: '#token[value]' }],
+            };
+
+            const pending = userAssist(action, doc, () => {});
+            const replacement = doc.createElement('div');
+            replacement.className = 'widget';
+            doc.querySelector('.widget')?.replaceWith(replacement);
+            await sleep(300);
+            const reshown = turnOverlay.isTracking(replacement);
+            doc.getElementById('token')?.setAttribute('value', 'x');
+            await pending;
+
+            expect(reshown).toBe(true);
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
         });
     });
 });

@@ -19,6 +19,7 @@ const POLL_MS = 250;
 export async function userAssist(action, root, onHandOff) {
     const handOffAt = Date.now() + (action.handOffAfterMs ?? 0);
     let handedOff = false;
+    let shown = false;
     while (!expectMany(action.completeWhen, root, { scrollParent: false }).every((x) => x.result)) {
         if (!handedOff && Date.now() >= handOffAt) {
             handedOff = true;
@@ -27,7 +28,8 @@ export async function userAssist(action, root, onHandOff) {
         }
         const widget = handedOff && action.highlight ? visibleMatch(root, action.highlight) : null;
         if (widget && !turnOverlay.isTracking(widget)) {
-            turnOverlay.show(widget);
+            turnOverlay.show(widget, { scroll: !shown });
+            shown = true;
         }
         await wait(POLL_MS);
     }
