@@ -41,7 +41,7 @@ export class AgentOverlay extends Overlay {
      * Moves the agent cursor to a point relative to an element's top-left corner, resolving once it gets there.
      *
      * @param {Element} element
-     * @param {{ dx: number, dy: number, label?: string, durationMs?: number }} options
+     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean }} options
      */
     async moveCursor(element, options) {
         const durationMs = this.placeCursor(element, options);
@@ -53,13 +53,13 @@ export class AgentOverlay extends Overlay {
      * (0 when the cursor appears there instead).
      *
      * @param {Element} element
-     * @param {{ dx: number, dy: number, label?: string, durationMs?: number }} options
+     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean }} options
      */
-    placeCursor(element, { dx, dy, label, durationMs = CURSOR_MOVE_MS }) {
+    placeCursor(element, { dx, dy, label, durationMs = CURSOR_MOVE_MS, scroll = true }) {
         if (label) this.setCursorLabel(label);
         this.cursor.style.setProperty('--move-ms', `${durationMs}ms`);
         this.cursorTarget = { element, dx, dy };
-        if (!isInViewport(element)) element.scrollIntoView({ block: 'center', inline: 'nearest' });
+        if (scroll && !isInViewport(element)) element.scrollIntoView({ block: 'center', inline: 'nearest' });
         if (this.cursor.classList.contains('hidden')) {
             // A hidden cursor doesn't transition left and top, so moving it before showing it makes it
             // appear at the destination rather than slide in from wherever it was last.
@@ -294,7 +294,7 @@ async function waitUntil(deadline) {
 /**
  * @param {Element} element
  */
-function isInViewport(element) {
+export function isInViewport(element) {
     const rect = element.getBoundingClientRect();
     return rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth;
 }
