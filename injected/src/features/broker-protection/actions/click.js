@@ -77,10 +77,10 @@ export function click(action, userData, root = document, onClick) {
                 return new ErrorResponse({ actionID: action.id, message: `could not click disabled element ${element.selector}'!` });
             }
             if ('click' in elem && typeof elem.click === 'function') {
-                elem.click();
                 if (!isDisabled) {
                     onClick?.(elem);
                 }
+                elem.click();
             }
         }
     }

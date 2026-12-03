@@ -24,6 +24,20 @@ describe('click', () => {
         expect(onClick).toHaveBeenCalledOnceWith(doc.getElementById('go'));
     });
 
+    it('reports a control before clicking it, so a control its click removes is still reported in place', () => {
+        const doc = new JSDOM('<button id="go">Close</button>').window.document;
+        const go = /** @type {HTMLElement} */ (doc.getElementById('go'));
+        go.addEventListener('click', () => go.remove());
+        /** @type {boolean[]} */
+        const connected = [];
+        const action = { id: 'c', actionType: 'click', elements: [{ type: 'button', selector: '#go' }] };
+
+        click(action, {}, doc, (element) => connected.push(element.isConnected));
+
+        expect(connected).toEqual([true]);
+        expect(go.isConnected).toBe(false);
+    });
+
     describe('without onClick', () => {
         function setup(html) {
             const doc = new JSDOM(html).window.document;
