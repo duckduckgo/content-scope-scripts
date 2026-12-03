@@ -3368,7 +3368,7 @@ h2 {
 .TopSitesPickerContent_heading {
   margin: 0;
   color: var(--top-sites-picker-text-primary);
-  font-size: calc(15 * var(--px-in-rem));
+  font-size: calc(17 * var(--px-in-rem));
   font-weight: 700;
   line-height: calc(18 * var(--px-in-rem));
   text-box-trim: trim-both;
@@ -3377,8 +3377,9 @@ h2 {
 .TopSitesPickerContent_description {
   margin: 0;
   color: var(--top-sites-picker-text-secondary);
-  font-size: calc(14 * var(--px-in-rem));
+  font-size: calc(15 * var(--px-in-rem));
   line-height: calc(17 * var(--px-in-rem));
+  text-wrap: pretty;
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
 }
@@ -3404,6 +3405,8 @@ h2 {
   font-family: var(--font-product);
   text-align: left;
   cursor: pointer;
+  box-shadow: inset 0 0 0 2px transparent;
+  transition: box-shadow 150ms ease-out;
 }
 .TopSitesPickerContent_email > .TopSitesPickerContent_site {
   gap: var(--sp-3);
@@ -3427,17 +3430,13 @@ h2 {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: var(--top-sites-picker-icon-background);
   color: rgba(0, 0, 0, 0.84);
   font-size: calc(20 * var(--px-in-rem));
   font-weight: 700;
-}
-.TopSitesPickerContent_email .TopSitesPickerContent_icon {
-  width: 48px;
-  height: 48px;
 }
 .TopSitesPickerContent_favicon {
   display: block;
@@ -3446,26 +3445,36 @@ h2 {
 }
 .TopSitesPickerContent_badge {
   position: absolute;
-  display: none;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
 }
 .TopSitesPickerContent_badge > svg {
   display: block;
 }
 .TopSitesPickerContent_check {
   top: -8px;
-  left: 30px;
+  left: 32px;
   color: var(--ds-accent-secondary);
 }
 .TopSitesPickerContent_site[data-on=true] .TopSitesPickerContent_check {
-  display: block;
+  opacity: 1;
+  transform: none;
+}
+.TopSitesPickerContent_site:hover:not(:disabled, [data-on=true]) .TopSitesPickerContent_check {
+  transition-delay: 150ms;
 }
 .TopSitesPickerContent_plus {
   top: -6.33px;
-  left: 31.67px;
+  left: 33.67px;
   color: var(--top-sites-picker-plus-fill);
 }
 .TopSitesPickerContent_site:hover:not(:disabled, [data-on=true]) .TopSitesPickerContent_plus {
-  display: block;
+  opacity: 1;
+  transform: none;
+}
+.TopSitesPickerContent_site[data-on=true] .TopSitesPickerContent_plus {
+  transition-delay: 150ms;
 }
 .TopSitesPickerContent_plusGlyph {
   fill: var(--top-sites-picker-plus-glyph);
@@ -3478,7 +3487,7 @@ h2 {
   min-width: 0;
 }
 .TopSitesPickerContent_title {
-  font-size: calc(14 * var(--px-in-rem));
+  font-size: calc(15 * var(--px-in-rem));
   font-weight: 700;
   line-height: calc(18 * var(--px-in-rem));
   text-box-trim: trim-both;
@@ -3486,10 +3495,17 @@ h2 {
 }
 .TopSitesPickerContent_siteDescription {
   color: var(--top-sites-picker-text-secondary);
-  font-size: calc(12 * var(--px-in-rem));
-  line-height: calc(17 * var(--px-in-rem));
+  font-size: calc(13 * var(--px-in-rem));
+  line-height: calc(16 * var(--px-in-rem));
+  text-wrap: pretty;
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
+}
+@media (prefers-reduced-motion: reduce) {
+  .TopSitesPickerContent_site,
+  .TopSitesPickerContent_badge {
+    transition: none;
+  }
 }
 .TopSitesPickerContent_actions {
   align-self: stretch;
@@ -3519,7 +3535,7 @@ h2 {
   --bubble-width: 397px;
 }
 .SingleStep_layout.SingleStep_topSitesPicker {
-  --bubble-width: 700px;
+  --bubble-width: 720px;
 }
 .SingleStep_layout.SingleStep_hasTop {
   --bubble-height: var(--bubble-top-height);

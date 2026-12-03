@@ -20138,13 +20138,13 @@
       title: "See fewer targeted ads in your feed.",
       note: "Line on the Facebook card of the Top Sites picker step."
     },
-    topSitesPicker_site_bbcNews: {
-      title: "No cookie pop-ups getting in the way of your news.",
-      note: "Line on the BBC News card of the Top Sites picker step."
-    },
     topSitesPicker_site_netflix: {
       title: "Netflix works just like it does in other browsers.",
       note: "Line on the Netflix card of the Top Sites picker step."
+    },
+    topSitesPicker_site_wikipedia: {
+      title: "Open an article's sources with less tracking on those sites.",
+      note: "Line on the Wikipedia card of the Top Sites picker step."
     },
     topSitesPicker_add: {
       title: "Add to Favorites",
@@ -22401,11 +22401,11 @@
       });
     };
     const add3 = () => {
-      const [first, ...rest] = picks.map(({ id, url: url2, title }) => ({ id, url: url2, title }));
-      if (finished.current || !first) return;
+      if (finished.current || pickedIds.length === 0) return;
       finished.current = true;
       setDone(true);
-      addFavorites({ favorites: [first, ...rest] });
+      const [first, ...rest] = picks.map(({ id, url: url2, title }) => ({ id, url: url2, title }));
+      if (first) addFavorites({ favorites: [first, ...rest] });
       advance();
     };
     const skip = () => {
@@ -22423,15 +22423,14 @@
       reddit: t3("topSitesPicker_site_reddit"),
       amazon: t3("topSitesPicker_site_amazon"),
       facebook: t3("topSitesPicker_site_facebook"),
-      bbcNews: t3("topSitesPicker_site_bbcNews"),
-      netflix: t3("topSitesPicker_site_netflix")
+      netflix: t3("topSitesPicker_site_netflix"),
+      wikipedia: t3("topSitesPicker_site_wikipedia")
     };
     return /* @__PURE__ */ k(Container, null, SECTIONS.map((section) => {
       const sectionSites = sites.filter((site) => site.section === section);
       if (sectionSites.length === 0) return null;
       return /* @__PURE__ */ k("div", { key: section, class: TopSitesPickerContent_default.section }, /* @__PURE__ */ k("div", { class: TopSitesPickerContent_default.header }, /* @__PURE__ */ k("h3", { class: TopSitesPickerContent_default.heading }, headers[section].heading), /* @__PURE__ */ k("p", { class: TopSitesPickerContent_default.description }, headers[section].description)), /* @__PURE__ */ k("div", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.sites, TopSitesPickerContent_default[section]) }, sectionSites.map((site, index2) => {
-        const existing = existingIds.includes(site.id);
-        const on = existing || pickedIds.includes(site.id);
+        const on = pickedIds.includes(site.id);
         const description = siteDescriptions[site.id];
         const titleId = `${idPrefix2}-${section}-${index2}-title`;
         const descriptionId = `${idPrefix2}-${section}-${index2}-description`;
@@ -22446,14 +22445,14 @@
             "aria-describedby": description ? descriptionId : void 0,
             class: TopSitesPickerContent_default.site,
             "data-on": on,
-            disabled: done || existing,
+            disabled: done,
             onClick: () => toggle(site)
           },
           /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.icon, "aria-hidden": "true" }, /* @__PURE__ */ k(SiteIcon, { site }), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.plus) }, /* @__PURE__ */ k(PlusBadge, null)), /* @__PURE__ */ k("span", { class: (0, import_classnames19.default)(TopSitesPickerContent_default.badge, TopSitesPickerContent_default.check) }, /* @__PURE__ */ k(CheckBadge, null))),
           /* @__PURE__ */ k("span", { class: TopSitesPickerContent_default.text }, /* @__PURE__ */ k("span", { id: titleId, class: TopSitesPickerContent_default.title }, site.title), description && /* @__PURE__ */ k("span", { id: descriptionId, class: TopSitesPickerContent_default.siteDescription }, description))
         );
       })));
-    }), /* @__PURE__ */ k("div", { class: TopSitesPickerContent_default.actions }, /* @__PURE__ */ k(Button, { variant: "secondary", onClick: skip, disabled: done }, t3("topSitesPicker_skip")), /* @__PURE__ */ k(Button, { variant: "primary", onClick: add3, disabled: done || picks.length === 0 }, t3("topSitesPicker_add"))));
+    }), /* @__PURE__ */ k("div", { class: TopSitesPickerContent_default.actions }, /* @__PURE__ */ k(Button, { variant: "secondary", onClick: skip, disabled: done }, t3("topSitesPicker_skip")), /* @__PURE__ */ k(Button, { variant: "primary", onClick: add3, disabled: done || pickedIds.length === 0 }, t3("topSitesPicker_add"))));
   }
   function PlusBadge() {
     return /* @__PURE__ */ k("svg", { width: "20.6667", height: "20.6667", viewBox: "0 0 20.6667 20.6667", "aria-hidden": "true" }, /* @__PURE__ */ k("circle", { cx: "10.3333", cy: "10.3333", r: "10.3333", fill: "#fff" }), /* @__PURE__ */ k("circle", { cx: "10.3333", cy: "10.3333", r: "8.3333", fill: "currentColor" }), /* @__PURE__ */ k(
@@ -22757,12 +22756,11 @@
       sites: [
         { id: "gmail", url: "https://mail.google.com", title: "Gmail", section: "email" },
         { id: "outlook", url: "https://outlook.live.com", title: "Outlook", section: "email" },
-        { id: "yahooMail", url: "https://mail.yahoo.com", title: "Yahoo Mail", section: "email" },
+        { id: "yahooMail", url: "https://login.yahoo.com", title: "Yahoo Mail", section: "email" },
         { id: "youtube", url: "https://www.youtube.com", title: "YouTube", section: "popular" },
         { id: "reddit", url: "https://www.reddit.com", title: "Reddit", section: "popular" },
         { id: "facebook", url: "https://www.facebook.com", title: "Facebook", section: "popular" },
         { id: "netflix", url: "https://www.netflix.com", title: "Netflix", section: "popular" },
-        { id: "bbcNews", url: "https://www.bbc.com/news", title: "BBC News", section: "popular" },
         {
           id: "wikipedia",
           url: "https://en.wikipedia.org",
