@@ -85,21 +85,20 @@ async function presentEach({ clicked, run }) {
         if (run !== drawing) {
             return;
         }
-        const onScreen = onScreenBox({ element, box });
-        if (!onScreen) {
+        if (!isOnScreen({ element, box })) {
             continue;
         }
-        await presentClick({ element, box, dy: visibleMiddle(onScreen), run });
+        await presentClick({ element, box, run });
     }
 }
 
 /**
- * @param {{ element: HTMLElement, box: PageBox | null, dy: number, run: number }} options
+ * @param {{ element: HTMLElement, box: PageBox | null, run: number }} options
  */
-async function presentClick({ element, box, dy, run }) {
+async function presentClick({ element, box, run }) {
     await agent().moveCursor(element, {
         dx: 30,
-        dy,
+        dy: (box?.height ?? element.getBoundingClientRect().height) / 2,
         label: clickLabel(element),
         scroll: false,
         lastBox: box,
@@ -115,26 +114,15 @@ async function presentClick({ element, box, dy, run }) {
 
 /**
  * @param {ClickedControl} clicked
- * @returns {{ top: number, height: number } | null}
  */
-function onScreenBox({ element, box }) {
+function isOnScreen({ element, box }) {
     const where = (element.isConnected ? pageBoxOf(element) : null) ?? box;
     if (!where) {
-        return null;
+        return false;
     }
     const left = where.left - window.scrollX;
     const top = where.top - window.scrollY;
-    const onScreen = left < window.innerWidth && top < window.innerHeight && left + where.width > 0 && top + where.height > 0;
-    return onScreen ? { top, height: where.height } : null;
-}
-
-/**
- * @param {{ top: number, height: number }} box
- */
-function visibleMiddle({ top, height }) {
-    const visibleTop = Math.max(top, 0);
-    const visibleBottom = Math.min(top + height, window.innerHeight);
-    return (visibleTop + visibleBottom) / 2 - top;
+    return left < window.innerWidth && top < window.innerHeight && left + where.width > 0 && top + where.height > 0;
 }
 
 function clearHighlight() {
