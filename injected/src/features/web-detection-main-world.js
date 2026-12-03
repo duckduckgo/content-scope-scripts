@@ -9,23 +9,4 @@ import WebDetection from './web-detection.js';
  * Their actions can't report: the page-world bundle has no `webEvents` for `fireEvent`, and
  * breakage reports only collect `webDetection`'s entries.
  */
-export default class WebDetectionMainWorld extends WebDetection {
-    load() {
-        if (!inAboutDocument()) super.load();
-    }
-
-    init() {
-        if (!inAboutDocument()) super.init();
-    }
-}
-
-/**
- * Whether this is an `about:` document, such as `about:blank` or `about:srcdoc`. The page-world bundle
- * runs in those so its protections reach them. This feature skips them, as the iOS isolated bundle
- * does, so pages with many blank frames don't pay for it.
- *
- * @returns {boolean}
- */
-function inAboutDocument() {
-    return window.location.protocol === 'about:';
-}
+export default class WebDetectionMainWorld extends WebDetection {}
