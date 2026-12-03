@@ -7,11 +7,11 @@ import { getElement } from './utils.js';
  * @param {Document | HTMLElement} root
  * @return {import("../types").BooleanResult[]}
  */
-export function expectMany(expectations, root) {
+export function expectMany(expectations, root, { scrollParent = true } = {}) {
     return expectations.map((expectation) => {
         switch (expectation.type) {
             case 'element':
-                return elementExpectation(expectation, root);
+                return elementExpectation(expectation, root, scrollParent);
             case 'text':
                 return textExpectation(expectation, root);
             case 'url':
@@ -34,7 +34,7 @@ export function expectMany(expectations, root) {
  * @param {Document | HTMLElement} root
  * @return {import("../types").BooleanResult}
  */
-export function elementExpectation(expectation, root) {
+export function elementExpectation(expectation, root, scrollParent = true) {
     if (expectation.parent) {
         const parent = getElement(root, expectation.parent);
         if (!parent) {
@@ -43,7 +43,9 @@ export function elementExpectation(expectation, root) {
                 error: `parent element not found with selector: ${expectation.parent}`,
             };
         }
-        parent.scrollIntoView();
+        if (scrollParent) {
+            parent.scrollIntoView();
+        }
     }
 
     const elementExists = getElement(root, expectation.selector) !== null;
