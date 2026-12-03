@@ -761,12 +761,29 @@ test.describe('SegmentSkip', () => {
 
             await seekTo(page, 3);
             await expect(page.locator(`#player-controls > ${SKIP_BUTTON}`)).toBeVisible();
-            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('height', '48px');
+            // Desktop Duck Player (macOS, Windows) loads the same embed, but its button gets the desktop size.
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('height', testInfo.project.name === 'android' ? '48px' : '36px');
             // Anchored above the layer's bottom row: 180px layer, row top at 100px, plus a 12px gap.
             await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '92px');
             // Fails with "intercepts pointer events" if the layer sits over the button.
             await page.locator(SKIP_BUTTON).click();
             expect(await currentTime(page)).toBeCloseTo(5, 1);
+        });
+
+        test('desktop Duck Player: the button stays up while the embed controls show', async ({ page }, testInfo) => {
+            test.skip(testInfo.project.name === 'android', 'Desktop-only: on mobile the embed button hides for the controls');
+            await loadPlayer(page, testInfo, { url: EMBED_URL });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            // The embed's mobile controls layer, as YouTube shows it on hover or pause.
+            await page.evaluate(() => {
+                const overlay = document.createElement('div');
+                overlay.id = 'player-control-overlay';
+                overlay.className = 'fadein';
+                document.querySelector('#player-controls')?.append(overlay);
+            });
+            await seekTo(page, 3);
+            await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '92px');
         });
 
         test('activates in a nocookie embed framed by a nocookie page (macOS Duck Player)', async ({ page }, testInfo) => {

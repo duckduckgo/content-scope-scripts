@@ -51,10 +51,10 @@ const DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ['#player-container-id', '#player-con
 // Present while YouTube plays an ad in the player; the video element then plays the ad, not the video.
 const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // Present while YouTube's mobile controls layer is on screen; the skip button hides then, so it never covers it.
-// m.youtube.com and the mobile embed (Duck Player) draw their controls in #player-control-overlay, which gets fadein
-// while it shows. Desktop youtube.com and its embed (macOS, iPad) have no such layer: there the button stays up and
-// DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match means "controls hidden", so a broken selector
-// leaves the button showing.
+// m.youtube.com and the embed (Duck Player) draw their controls in #player-control-overlay, which gets fadein while it
+// shows. On desktop Duck Player (macOS, Windows) it only pauses the countdown: the button stays up, as on desktop. Desktop youtube.com has
+// no such layer: there the button stays up and DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match
+// means "controls hidden", so a broken selector leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
 // Matched against the desktop player itself: its controls show unless it autohides them or has none. A match raises the
 // button above the controls and pauses its countdown. No match, or an empty list, means "controls hidden".
@@ -72,6 +72,10 @@ const COLLAPSE_FADE_AT_MS = 620;
 const COLLAPSE_DONE_MS = 840;
 const OVERLAY_CLASS = 'ddg-segmentskip-overlay';
 const SKIP_BUTTON_CLASS = 'ddg-segmentskip-skip';
+// On the skip button in desktop Duck Player (macOS, Windows): the embed draws YouTube's mobile controls, but the button gets the desktop size.
+const DESKTOP_SIZE_CLASS = 'desktop-size';
+// Platforms used with a mouse, where Duck Player's embed shows its mobile controls layer on every hover.
+const DESKTOP_EMBED_PLATFORMS = ['macos', 'windows'];
 const MOBILE_SKIP_BUTTON_BOTTOM = 16;
 const MOBILE_SKIP_BUTTON_RIGHT = 12;
 // On <html> while playback is inside a segment or the skip or undo button is up. Set on the root, not the player,
@@ -94,11 +98,13 @@ const STYLES = `
 #player-container-id > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS} {
     --ddg-segmentskip-padding: 16px 14px;
 }
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
-    right: 16px; bottom: 16px;
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS}.${DESKTOP_SIZE_CLASS} {
     --ddg-segmentskip-padding: 10px 12px;
     --ddg-segmentskip-gap: 6px;
     --ddg-segmentskip-font-size: 13px;
+}
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
+    right: 16px; bottom: 16px;
     --ddg-segmentskip-bottom-duration: .2s;
 }
 ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
@@ -730,9 +736,13 @@ export class SegmentSkip extends ContentFeature {
             return;
         }
         const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
+        // Desktop Duck Player's embed draws YouTube's mobile controls layer, but with a mouse they show on every hover, so
+        // the button stays up as on desktop. It already sits above the layer's bottom row, so it never covers it.
+        const desktopEmbed = host.id === 'player-controls' && DESKTOP_EMBED_PLATFORMS.includes(this.platform.name);
         const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
-        const skipButton = this.showSkipButton(host, kind, desktop || !controlsVisible);
+        const skipButton = this.showSkipButton(host, kind, desktop || desktopEmbed || !controlsVisible);
         skipButton.classList.toggle('controls-up', desktop && controlsVisible);
+        skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopEmbed);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
             this.#skipButtonFor = uuid;
