@@ -48,7 +48,7 @@ JavaScript features injected into web pages for privacy protections. Features ex
 - `ua-ch-brands` - Aligns `navigator.userAgentData.brands` with the Sec-CH-UA header
 - `web-compat` - Site compatibility fixes
 - `web-detection` - Config-driven detector framework (adwalls, video unavailability)
-- `web-detection-main-world` - The same detector framework in the page's main world, for fixes that act on page globals
+- `web-detection-main-world` - The same detector framework in the Apple page world, for fixes that act on page globals
 - `web-events` - Forwards events from other features to native
 - `web-interference-detection` / `web-telemetry` - Monitoring
 - `windows-permission-usage` - Reports geolocation, camera and microphone usage (Windows)

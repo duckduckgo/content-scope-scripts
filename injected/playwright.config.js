@@ -20,7 +20,6 @@ export default defineConfig({
                 'integration-test/duck-ai-chat-history.spec.js',
                 'integration-test/web-detection.spec.js',
                 'integration-test/web-detection-browser-reads.spec.js',
-                'integration-test/web-detection-main-world.spec.js',
                 'integration-test/detector-perf.spec.js',
                 'integration-test/turnstile-detection.spec.js',
                 'integration-test/web-events.spec.js',

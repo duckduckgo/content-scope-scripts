@@ -69,14 +69,12 @@ describe('Features definition', () => {
         }
     });
 
-    it('bundles `webDetectionMainWorld` in each bundle that runs in the page world and has web detection', () => {
-        const pageWorldBundles = Object.entries(platformSupport)
-            .filter(([platform, features]) => platform !== 'apple-isolated' && features.includes('webDetection'))
+    it('bundles `webDetectionMainWorld` only in `apple`, first, as the other platforms run `webDetection` in the page world', () => {
+        const bundles = Object.entries(platformSupport)
+            .filter(([, features]) => features.includes('webDetectionMainWorld'))
             .map(([platform]) => platform);
-        for (const platform of ['apple', ...pageWorldBundles]) {
-            expect(platformSupport[platform]).withContext(platform).toContain('webDetectionMainWorld');
-        }
-        expect(platformSupport['apple-isolated']).not.toContain('webDetectionMainWorld');
+        expect(bundles).toEqual(['apple']);
+        expect(platformSupport.apple[0]).toBe('webDetectionMainWorld');
     });
 });
 

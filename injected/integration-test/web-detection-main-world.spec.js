@@ -19,16 +19,14 @@ function setsGlobal(name) {
 }
 
 /**
- * Load the page with `webDetectionMainWorld` in this state with these detectors, and these
- * `webDetection` detectors.
+ * Load the page with `webDetectionMainWorld` in this state with these detectors.
  *
  * @param {import('@playwright/test').Page} page
  * @param {Record<string, any>} projectUse
- * @param {{ state: string, detectors: Record<string, any>, webDetectionDetectors?: Record<string, any> }} options
+ * @param {{ state: string, detectors: Record<string, any> }} options
  */
-async function load(page, projectUse, { state, detectors, webDetectionDetectors = {} }) {
+async function load(page, projectUse, { state, detectors }) {
     const config = JSON.parse(readFileSync(CONFIG, 'utf8'));
-    config.features.webDetection.settings.detectors = { test: webDetectionDetectors };
     config.features.webDetectionMainWorld = { state, hash: '', exceptions: [], settings: { detectors: { test: detectors } } };
     const collector = ResultsCollector.create(page, projectUse);
     collector.withMockResponse({ webDetectionAutoRun: null, breakageReportResult: null });
@@ -56,16 +54,5 @@ test.describe('webDetectionMainWorld', () => {
         // The detector runs on a 0 ms timer after init, so it would have run by now
         await page.waitForTimeout(200);
         expect(await pageGlobal(page, 'mainWorldMarker')).toBeUndefined();
-    });
-
-    test('runs alongside webDetection, each with its own detectors', async ({ page }, testInfo) => {
-        test.skip(!testInfo.project.name.startsWith('windows'), 'webDetection runs in the page world only on non-Apple bundles');
-        await load(page, testInfo.project.use, {
-            state: 'enabled',
-            detectors: { marker: setsGlobal('mainWorldMarker') },
-            webDetectionDetectors: { marker: setsGlobal('webDetectionMarker') },
-        });
-        await expect.poll(() => pageGlobal(page, 'mainWorldMarker')).toBe(true);
-        await expect.poll(() => pageGlobal(page, 'webDetectionMarker')).toBe(true);
     });
 });
