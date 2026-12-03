@@ -1,1 +1,1 @@
-- Add webDetectionMainWorld to run web detection in the page's main world (#3279)
+- fix(onboarding): update the Amazon logo and stop listing BBC as a picker site (#3282)
