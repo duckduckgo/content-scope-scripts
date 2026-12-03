@@ -12,9 +12,12 @@ const BADGE_HEIGHT = 22;
 class TurnOverlay extends Overlay {
     /**
      * @param {Element} widget
+     * @param {{ scroll: boolean }} options
      */
-    constructor(widget) {
-        widget.scrollIntoView({ block: 'center', inline: 'nearest' });
+    constructor(widget, { scroll }) {
+        if (scroll) {
+            widget.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
         const badgeBesideWidget = hasContentAbove(widget);
         const ring = hiddenDiv('ring');
         const badge = hiddenDiv('badge');
@@ -65,10 +68,11 @@ let current = null;
 
 /**
  * @param {Element} widget
+ * @param {{ scroll: boolean }} options
  */
-export function show(widget) {
+export function show(widget, { scroll }) {
     current?.remove();
-    current = new TurnOverlay(widget);
+    current = new TurnOverlay(widget, { scroll });
 }
 
 /**
