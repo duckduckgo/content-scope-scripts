@@ -179,11 +179,10 @@ describe('broker protection assist overlays', () => {
             placeAt(go, { left: 10, top: height - 10, width: 80, height: 80 });
             /** @type {string[]} */
             const cursorTops = [];
-            spyOn(AgentOverlay.prototype, 'highlightField').and.callFake(function (/** @type {Element | null} */ element) {
-                if (!element) {
-                    return;
-                }
-                const overlay = /** @type {AgentOverlay} */ (this);
+            /**
+             * @param {AgentOverlay} overlay
+             */
+            function scrollDuringDraw(overlay) {
                 cursorTops.push(overlay.cursor.style.top);
                 for (const box of [
                     { top: -10, height: 80 },
@@ -193,6 +192,11 @@ describe('broker protection assist overlays', () => {
                     placeAt(go, { left: 10, width: 80, ...box });
                     overlay.update();
                     cursorTops.push(overlay.cursor.style.top);
+                }
+            }
+            spyOn(AgentOverlay.prototype, 'highlightField').and.callFake(function (/** @type {Element | null} */ element) {
+                if (element) {
+                    scrollDuringDraw(/** @type {AgentOverlay} */ (this));
                 }
             });
 
