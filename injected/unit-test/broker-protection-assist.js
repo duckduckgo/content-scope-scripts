@@ -223,6 +223,26 @@ describe('broker protection assist overlays', () => {
             expect(overlay.cursor.classList.contains('hidden')).toBe(true);
             expect(overlay.cursorTarget).toBeNull();
         });
+
+        it('stops pointing at a removed control when a later click draw skips its off-screen control', async () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: 100, width: 80, height: 20 });
+            const clicked = visualizer.recordClick(go);
+            go.remove();
+            dom.window.document.body.insertAdjacentHTML('beforeend', '<button id="next">Next</button>');
+            const next = byId('next');
+            placeAt(next, { left: 10, top: 5000, width: 80, height: 20 });
+            const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
+
+            const first = visualizer.presentClicks([clicked]);
+            const second = visualizer.presentClicks([visualizer.recordClick(next)]);
+            await Promise.all([first, second]);
+
+            const overlay = /** @type {AgentOverlay} */ (moveCursor.calls.mostRecent().object);
+            overlay.update();
+            expect(overlay.cursor.classList.contains('hidden')).toBe(true);
+            expect(overlay.cursorTarget).toBeNull();
+        });
     });
 
     describe('userAssist', () => {

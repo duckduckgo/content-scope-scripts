@@ -103,13 +103,12 @@ async function presentClick({ element, box, run }) {
         scroll: false,
         lastBox: box,
     });
-    if (run !== drawing) {
-        return;
-    }
-    agent().highlightField(element);
-    await wait(CLICK_PAUSE_MS);
     if (run === drawing) {
-        agent().forgetLastBox();
+        agent().highlightField(element);
+        await wait(CLICK_PAUSE_MS);
+    }
+    if (box) {
+        overlay?.forgetLastBox(box);
     }
 }
 
