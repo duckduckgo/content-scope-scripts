@@ -85,20 +85,21 @@ async function presentEach({ clicked, run }) {
         if (run !== drawing) {
             return;
         }
-        if (!isOnScreen({ element, box })) {
+        const onScreen = onScreenBox({ element, box });
+        if (!onScreen) {
             continue;
         }
-        await presentClick({ element, box, run });
+        await presentClick({ element, box, dy: visibleMiddle(onScreen), run });
     }
 }
 
 /**
- * @param {{ element: HTMLElement, box: PageBox | null, run: number }} options
+ * @param {{ element: HTMLElement, box: PageBox | null, dy: number, run: number }} options
  */
-async function presentClick({ element, box, run }) {
+async function presentClick({ element, box, dy, run }) {
     await agent().moveCursor(element, {
         dx: 30,
-        dy: (box?.height ?? element.getBoundingClientRect().height) / 2,
+        dy,
         label: clickLabel(element),
         scroll: false,
         lastBox: box,
@@ -114,15 +115,26 @@ async function presentClick({ element, box, run }) {
 
 /**
  * @param {ClickedControl} clicked
+ * @returns {{ top: number, height: number } | null}
  */
-function isOnScreen({ element, box }) {
+function onScreenBox({ element, box }) {
     const where = (element.isConnected ? pageBoxOf(element) : null) ?? box;
     if (!where) {
-        return false;
+        return null;
     }
     const left = where.left - window.scrollX;
     const top = where.top - window.scrollY;
-    return left < window.innerWidth && top < window.innerHeight && left + where.width > 0 && top + where.height > 0;
+    const onScreen = left < window.innerWidth && top < window.innerHeight && left + where.width > 0 && top + where.height > 0;
+    return onScreen ? { top, height: where.height } : null;
+}
+
+/**
+ * @param {{ top: number, height: number }} box
+ */
+function visibleMiddle({ top, height }) {
+    const visibleTop = Math.max(top, 0);
+    const visibleBottom = Math.min(top + height, window.innerHeight);
+    return (visibleTop + visibleBottom) / 2 - top;
 }
 
 function clearHighlight() {
