@@ -73,14 +73,23 @@ export const featureConfigDependencies = {
 };
 
 /**
- * Features load and init in the order listed. `webDetection` comes first, after `cookie` where a platform
- * has it, so its reader captures native getters and methods before any other feature replaces them.
- * `cookie` replaces only `Document.prototype.cookie`.
+ * Features load and init in the order listed. `webDetection` and `webDetectionMainWorld` come first, after
+ * `cookie` where a platform has it, so their readers capture native getters and methods before any other
+ * feature replaces them. `cookie` replaces only `Document.prototype.cookie`.
  *
  * @type {Record<string, FeatureName[]>}
  */
 export const platformSupport = {
-    apple: ['webCompat', 'duckPlayerNative', ...baseFeatures, 'pageContext', 'print', 'trackerProtection', 'textSelection'],
+    apple: [
+        'webDetectionMainWorld',
+        'webCompat',
+        'duckPlayerNative',
+        ...baseFeatures,
+        'pageContext',
+        'print',
+        'trackerProtection',
+        'textSelection',
+    ],
     'apple-isolated': [
         'webDetection',
         'contextMenu',
@@ -109,6 +118,7 @@ export const platformSupport = {
     'apple-ai-history': ['duckAiChatHistory'],
     android: [
         'webDetection',
+        'webDetectionMainWorld',
         ...baseFeatures,
         'webCompat',
         'webEvents',
@@ -128,6 +138,7 @@ export const platformSupport = {
     'android-autofill-import': ['autofillImport'],
     'android-adsjs': [
         'webDetection',
+        'webDetectionMainWorld',
         'apiManipulation',
         'webCompat',
         'fingerprintingHardware',
@@ -142,6 +153,7 @@ export const platformSupport = {
     windows: [
         'cookie',
         'webDetection',
+        'webDetectionMainWorld',
         ...baseFeatures,
         'webEvents',
         'webInterferenceDetection',
@@ -163,8 +175,35 @@ export const platformSupport = {
         'selectionTools',
         'segmentSkip',
     ],
-    firefox: ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
-    chrome: ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
-    'chrome-mv3': ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
-    integration: ['webDetection', ...baseFeatures, ...otherFeatures],
+    firefox: [
+        'cookie',
+        'webDetection',
+        'webDetectionMainWorld',
+        ...baseFeatures,
+        'clickToLoad',
+        'webEvents',
+        'webInterferenceDetection',
+        'breakageReporting',
+    ],
+    chrome: [
+        'cookie',
+        'webDetection',
+        'webDetectionMainWorld',
+        ...baseFeatures,
+        'clickToLoad',
+        'webEvents',
+        'webInterferenceDetection',
+        'breakageReporting',
+    ],
+    'chrome-mv3': [
+        'cookie',
+        'webDetection',
+        'webDetectionMainWorld',
+        ...baseFeatures,
+        'clickToLoad',
+        'webEvents',
+        'webInterferenceDetection',
+        'breakageReporting',
+    ],
+    integration: ['webDetection', 'webDetectionMainWorld', ...baseFeatures, ...otherFeatures],
 };
