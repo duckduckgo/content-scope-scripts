@@ -84,11 +84,14 @@ export class AgentOverlay extends Overlay {
         if (label !== null) this.cursorLabel.textContent = label;
     }
 
-    forgetLastBox() {
-        if (this.cursorTarget) {
+    /**
+     * @param {PageBox} box
+     */
+    forgetLastBox(box) {
+        if (this.cursorTarget?.lastBox === box) {
             this.cursorTarget.lastBox = null;
+            this.update();
         }
-        this.update();
     }
 
     hideCursor() {
