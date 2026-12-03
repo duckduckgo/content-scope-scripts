@@ -267,6 +267,7 @@ export class SegmentSkip extends ContentFeature {
     #locale = 'en';
     /** @type {Set<ErrorType>} error events already sent for the current video; timeupdate re-detects them many times a second */
     #firedErrors = new Set();
+    #barMisses = 0;
     /** @type {{ uuid: string, end: number } | null} our last jump out of a segment, until the next check shows where it landed */
     #pendingSkip = null;
 
@@ -406,6 +407,7 @@ export class SegmentSkip extends ContentFeature {
         if (videoID === this.#videoID) return;
         this.#videoID = videoID;
         this.#firedErrors.clear();
+        this.#barMisses = 0;
         this.#pendingSkip = null;
         this.#segments = [];
         this.#undoPlayback = null;
@@ -440,15 +442,20 @@ export class SegmentSkip extends ContentFeature {
             this.#overlay?.remove();
             return;
         }
-        const duration = getMainVideo(this.#doc)?.duration ?? NaN;
+        const video = getMainVideo(this.#doc);
+        const duration = video?.duration ?? NaN;
         if (this.#overlay?.isConnected && duration === this.#renderedDuration) return;
 
         if (!(duration > 0)) return;
         const bar = findFirstVisible(this.#doc, this.#progressBarSelectors);
         if (!bar) {
-            void this.fireError('segmentHighlightError');
+            // Eight misses at the usual timeupdate cadence take about two seconds of playback.
+            if (video && !video.paused && video.readyState >= video.HAVE_FUTURE_DATA && ++this.#barMisses >= 8) {
+                void this.fireError('segmentHighlightError');
+            }
             return;
         }
+        this.#barMisses = 0;
 
         if (!this.#overlay) {
             this.#overlay = this.#doc.createElement('div');
@@ -532,7 +539,7 @@ export class SegmentSkip extends ContentFeature {
     async fireError(type) {
         if (this.#firedErrors.has(type)) return;
         const settings = this.getFeatureSetting('interferenceTypes', 'webInterferenceDetection')?.segmentSkip;
-        if (settings?.state !== 'enabled' || settings.fireDetectionEvents?.[type] !== true) return;
+        if (!this._isStateEnabled(settings?.state) || settings.fireDetectionEvents?.[type] !== true) return;
         this.#firedErrors.add(type);
         try {
             const result = await this.callFeatureMethod('webEvents', 'fireEvent', { type: `segmentSkip_${type}` });

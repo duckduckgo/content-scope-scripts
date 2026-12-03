@@ -69,11 +69,11 @@ The feature loads only when the remote config names `segmentSkip` with a state t
 
 The feature reports when its UI or a skip fails, through `webEvents.fireEvent`, as a `webEvent` notification with `type` `segmentSkip_<error>` and empty `data`. Each type is sent at most once per video.
 
-| Error                   | Sent when                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `buttonPlacementError`  | the skip or undo button should show, but no `skipButtonHostSelectors` entry has a visible match             |
-| `segmentHighlightError` | there are segments, no ad is playing and the duration is known, but no `progressBarSelectors` entry matches |
-| `segmentSkipError`      | after our jump to a segment's end, the next check finds playback still inside that segment                  |
+| Error                   | Sent when                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buttonPlacementError`  | the skip or undo button should show, but no `skipButtonHostSelectors` entry has a visible match                                                                           |
+| `segmentHighlightError` | there are segments, no ad is playing, the duration is known, and no `progressBarSelectors` entry matches for eight consecutive checks during playback (about two seconds) |
+| `segmentSkipError`      | after our jump to a segment's end, the next check finds playback still inside that segment                                                                                |
 
 They measure the same selectors that place and draw the UI, so a selector that breaks after a YouTube change shows up here. The events are off unless the `webInterferenceDetection` config turns them on (listed in `featureConfigDependencies`, so its settings reach this bundle):
 

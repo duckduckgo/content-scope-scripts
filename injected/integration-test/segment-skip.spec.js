@@ -94,10 +94,10 @@ async function routeYouTube(page) {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').TestInfo} testInfo
- * @param {{ config?: string, responses?: Record<string, any>, url?: string, framedBy?: string }} [options]
+ * @param {{ config?: string | Record<string, any>, responses?: Record<string, any>, url?: string, framedBy?: string, internal?: boolean }} [options]
  *   `framedBy` loads that URL as a page that embeds the player in an iframe instead of the player itself.
  */
-async function loadPlayer(page, testInfo, { config = CONFIG, responses = {}, url = WATCH_URL, framedBy } = {}) {
+async function loadPlayer(page, testInfo, { config = CONFIG, responses = {}, url = WATCH_URL, framedBy, internal } = {}) {
     const collector = ResultsCollector.create(page, testInfo.project.use);
     collector.withMockResponse({
         getConfig: CONFIG_MANUAL,
@@ -120,7 +120,7 @@ async function loadPlayer(page, testInfo, { config = CONFIG, responses = {}, url
             }),
         );
     }
-    await collector.setup({ config });
+    await collector.setup({ config, platform: internal ? { internal } : undefined });
     await page.goto(framedBy ?? url);
     return collector;
 }
@@ -706,12 +706,13 @@ test.describe('SegmentSkip', () => {
     test.describe('error events', () => {
         test('a selector miss fires buttonPlacementError and segmentHighlightError once each', async ({ page }, testInfo) => {
             const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS_SELECTOR_MISS });
-            await expect.poll(() => webEventTypes(collector)).toContain('segmentSkip_segmentHighlightError');
+            await expect(page.locator('video')).toHaveJSProperty('readyState', 4);
             await seekTo(page, 3);
-            await expect.poll(() => webEventTypes(collector)).toContain('segmentSkip_buttonPlacementError');
-            // timeupdate re-detects both many times a second; each is sent once per video.
+            await expect.poll(() => webEventTypes(collector)).toEqual(['segmentSkip_buttonPlacementError']);
+            // Both selectors stay missing through repeated timeupdates during playback.
             await play(page);
-            await expect.poll(() => currentTime(page)).toBeGreaterThan(4);
+            await expect.poll(() => currentTime(page)).toBeGreaterThan(6.5);
+            await expect.poll(() => webEventTypes(collector)).toContain('segmentSkip_segmentHighlightError');
             await pause(page);
             expect((await webEventTypes(collector)).sort()).toEqual([
                 'segmentSkip_buttonPlacementError',
@@ -722,6 +723,40 @@ test.describe('SegmentSkip', () => {
                 expect(/** @type {any} */ (msg.payload).params.data).toEqual({});
             }
         });
+
+        test('replacing the progress bar during playback draws the marks again without firing an error', async ({ page }, testInfo) => {
+            const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            await play(page);
+
+            await page.evaluate(async () => {
+                const bar = /** @type {HTMLElement} */ (document.querySelector('.ytp-progress-bar'));
+                const container = /** @type {HTMLElement} */ (bar.parentElement);
+                const video = /** @type {HTMLVideoElement} */ (document.querySelector('video'));
+                bar.remove();
+                await new Promise((resolve) => video.addEventListener('timeupdate', resolve, { once: true }));
+                container.append(bar.cloneNode());
+            });
+
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            await expect.poll(() => currentTime(page)).toBeGreaterThan(3.5);
+            await pause(page);
+            expect(await webEventTypes(collector)).toEqual([]);
+        });
+
+        for (const internal of [true, false]) {
+            test(`internal rollout with the platform flag ${internal ? 'on' : 'off'}`, async ({ page }, testInfo) => {
+                const config = JSON.parse(readFileSync(CONFIG_ERROR_EVENTS, 'utf8'));
+                config.features.segmentSkip.settings.progressBarSelectors = ['.does-not-exist'];
+                config.features.webInterferenceDetection.settings.interferenceTypes.segmentSkip.state = 'internal';
+                const collector = await loadPlayer(page, testInfo, { config, internal });
+                await expect.poll(() => requestsFor(collector, 'getSegments')).toHaveLength(1);
+                await play(page);
+                await expect.poll(() => currentTime(page)).toBeGreaterThan(3.5);
+                await pause(page);
+                expect(await webEventTypes(collector)).toEqual(internal ? ['segmentSkip_segmentHighlightError'] : []);
+            });
+        }
 
         test('a skip the player reverts fires segmentSkipError', async ({ page }, testInfo) => {
             const collector = await loadPlayer(page, testInfo, { config: CONFIG_ERROR_EVENTS });
@@ -748,7 +783,7 @@ test.describe('SegmentSkip', () => {
             await seekTo(page, 3);
             await expect.poll(() => currentTime(page)).toBeCloseTo(3, 1);
             await play(page);
-            await expect.poll(() => currentTime(page)).toBeGreaterThan(3.5);
+            await expect.poll(() => currentTime(page)).toBeGreaterThan(6.5);
             await pause(page);
             expect(await webEventTypes(collector)).toEqual([]);
         });
