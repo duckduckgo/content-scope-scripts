@@ -155,6 +155,28 @@ describe('broker protection assist overlays', () => {
             expect(moveCursor).not.toHaveBeenCalled();
         });
 
+        it('draws a clicked control that is partly on screen', async () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: dom.window.innerHeight - 10, width: 80, height: 40 });
+            const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
+
+            await visualizer.presentClicks([visualizer.recordClick(go)]);
+
+            expect(moveCursor).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not draw a removed control whose saved spot is off screen', async () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: 5000, width: 80, height: 20 });
+            const clicked = visualizer.recordClick(go);
+            go.remove();
+            const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
+
+            await visualizer.presentClicks([clicked]);
+
+            expect(moveCursor).not.toHaveBeenCalled();
+        });
+
         it('says Selecting while it clicks a dropdown option', async () => {
             const doc = dom.window.document;
             doc.body.insertAdjacentHTML('beforeend', '<ul><li id="ca" role="option">California</li></ul>');

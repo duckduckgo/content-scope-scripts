@@ -1,5 +1,5 @@
 import { wait } from '../../../timer-utils.js';
-import { AgentOverlay, isInViewport } from './agent-overlay.js';
+import { AgentOverlay } from './agent-overlay.js';
 import { pageBoxOf } from './overlay.js';
 
 /**
@@ -85,7 +85,7 @@ async function presentEach({ clicked, run }) {
         if (run !== drawing) {
             return;
         }
-        if (element.isConnected ? !isInViewport(element) : !box) {
+        if (!isOnScreen({ element, box })) {
             continue;
         }
         await presentClick({ element, box, run });
@@ -111,6 +111,19 @@ async function presentClick({ element, box, run }) {
     if (run === drawing) {
         agent().forgetLastBox();
     }
+}
+
+/**
+ * @param {ClickedControl} clicked
+ */
+function isOnScreen({ element, box }) {
+    const where = (element.isConnected ? pageBoxOf(element) : null) ?? box;
+    if (!where) {
+        return false;
+    }
+    const left = where.left - window.scrollX;
+    const top = where.top - window.scrollY;
+    return left < window.innerWidth && top < window.innerHeight && left + where.width > 0 && top + where.height > 0;
 }
 
 function clearHighlight() {
