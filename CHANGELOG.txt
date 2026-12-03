@@ -1,3 +1,1 @@
-- feat(onboarding): import Smartling translations and add the Wikipedia tagline (#3280)
-- feat(onboarding): drop BBC News and stop preselecting existing favorites (#3276)
-- feat(onboarding): apply design tweaks to the top sites picker (#3274)
+- Add webDetectionMainWorld to run web detection in the page's main world (#3279)

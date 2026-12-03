@@ -860,7 +860,16 @@
     ]
   );
   var platformSupport = {
-    apple: ["webCompat", "duckPlayerNative", ...baseFeatures, "pageContext", "print", "trackerProtection", "textSelection"],
+    apple: [
+      "webDetectionMainWorld",
+      "webCompat",
+      "duckPlayerNative",
+      ...baseFeatures,
+      "pageContext",
+      "print",
+      "trackerProtection",
+      "textSelection"
+    ],
     "apple-isolated": [
       "webDetection",
       "contextMenu",

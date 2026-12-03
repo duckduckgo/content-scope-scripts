@@ -1636,7 +1636,16 @@
     cookie: ["adClickAttribution"]
   };
   var platformSupport = {
-    apple: ["webCompat", "duckPlayerNative", ...baseFeatures, "pageContext", "print", "trackerProtection", "textSelection"],
+    apple: [
+      "webDetectionMainWorld",
+      "webCompat",
+      "duckPlayerNative",
+      ...baseFeatures,
+      "pageContext",
+      "print",
+      "trackerProtection",
+      "textSelection"
+    ],
     "apple-isolated": [
       "webDetection",
       "contextMenu",
@@ -2215,6 +2224,7 @@
     "print",
     "webInterferenceDetection",
     "webDetection",
+    "webDetectionMainWorld",
     "webEvents",
     "detectorPerf",
     "pageObserver",
@@ -9813,7 +9823,7 @@
     const importConfig = {
       trackerLookup: void 0,
       injectName: "apple-broker-protection",
-      contentScopeScriptsVersion: "23.15.0"
+      contentScopeScriptsVersion: "23.16.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
