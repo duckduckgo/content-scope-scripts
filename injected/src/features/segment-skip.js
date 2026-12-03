@@ -110,8 +110,9 @@ ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
 ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
     bottom: var(--ddg-segmentskip-controls-offset, 64px);
 }
-/* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. The row's
-   height changes with orientation, so updateSkip measures it and overrides the bottom offset when the row is found. */
+/* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. On desktop Duck Player
+   the row's height changes with the player, so updateSkip measures it and overrides the bottom offset when the row is
+   found; on mobile Duck Player updateSkip pins the button to the video's corner instead. */
 #player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
 `;
 const SKIP_BUTTON_STYLES = `
@@ -767,8 +768,9 @@ export class SegmentSkip extends ContentFeature {
         const mobile = host.id === 'player-container-id';
         if (!mobile && host.id !== 'player-controls') return;
         const hostRect = host.getBoundingClientRect();
-        if (mobile || this.#doc !== document) {
-            // On m.youtube.com and Android Duck Player, the host can extend past the video's edges.
+        if (mobile || !desktopEmbed) {
+            // On m.youtube.com and mobile Duck Player the host can extend past the video's edges (the embed letterboxes
+            // it), so pin the button to the video's corner. It shows only while the controls are hidden: nothing to clear.
             const videoRect = video?.getBoundingClientRect();
             if (videoRect?.height) {
                 // Clamped: a video scaled past the host (zoom to fill) would otherwise push the button out of it.

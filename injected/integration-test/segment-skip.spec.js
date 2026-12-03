@@ -763,8 +763,14 @@ test.describe('SegmentSkip', () => {
             await expect(page.locator(`#player-controls > ${SKIP_BUTTON}`)).toBeVisible();
             // Desktop Duck Player (macOS, Windows) loads the same embed, but its button gets the desktop size.
             await expect(page.locator(SKIP_BUTTON)).toHaveCSS('height', testInfo.project.name === 'android' ? '48px' : '36px');
-            // Anchored above the layer's bottom row: 180px layer, row top at 100px, plus a 12px gap.
-            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '92px');
+            if (testInfo.project.name === 'android') {
+                // Mobile Duck Player: pinned to the video's bottom-right corner; the layer here matches the video.
+                await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '16px');
+                await expect(page.locator(SKIP_BUTTON)).toHaveCSS('right', '12px');
+            } else {
+                // Desktop Duck Player: anchored above the layer's bottom row: 180px layer, row top at 100px, plus a 12px gap.
+                await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '92px');
+            }
             // Fails with "intercepts pointer events" if the layer sits over the button.
             await page.locator(SKIP_BUTTON).click();
             expect(await currentTime(page)).toBeCloseTo(5, 1);
