@@ -33,6 +33,7 @@ describe('broker protection assist overlays', () => {
      */
     function installDom(html) {
         dom = new JSDOM(html, { pretendToBeVisual: true });
+        dom.window.document.elementFromPoint = () => null;
         const win = /** @type {any} */ (dom.window);
         saved = new Map();
         for (const name of GLOBALS) {
@@ -197,10 +198,14 @@ describe('broker protection assist overlays', () => {
                 completeWhen: [{ type: 'element', selector: '#token[value]' }],
             };
 
+            const original = /** @type {Element} */ (doc.querySelector('.widget'));
+            placeAt(original, { left: 10, top: 100, width: 300, height: 80 });
+
             const pending = userAssist(action, doc, () => {});
             const replacement = doc.createElement('div');
             replacement.className = 'widget';
-            doc.querySelector('.widget')?.replaceWith(replacement);
+            placeAt(replacement, { left: 10, top: 100, width: 300, height: 80 });
+            original.replaceWith(replacement);
             await sleep(300);
             const reshown = turnOverlay.isTracking(replacement);
             doc.getElementById('token')?.setAttribute('value', 'x');
@@ -208,6 +213,58 @@ describe('broker protection assist overlays', () => {
 
             expect(reshown).toBe(true);
             expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the scroll for the real widget when a hidden placeholder matches first', async () => {
+            const doc = dom.window.document;
+            doc.body.insertAdjacentHTML('beforeend', '<div class="widget"></div><input id="token">');
+            const scrollIntoView = jasmine.createSpy('scrollIntoView');
+            dom.window.Element.prototype.scrollIntoView = scrollIntoView;
+            /** @type {import('../src/features/broker-protection/types.js').UserAssistAction} */
+            const action = {
+                id: 'ua',
+                actionType: 'userAssist',
+                highlight: '.widget',
+                completeWhen: [{ type: 'element', selector: '#token[value]' }],
+            };
+
+            const pending = userAssist(action, doc, () => {});
+            const widget = doc.createElement('div');
+            widget.className = 'widget';
+            placeAt(widget, { left: 10, top: 2000, width: 300, height: 80 });
+            doc.querySelector('.widget')?.replaceWith(widget);
+            await sleep(300);
+            doc.getElementById('token')?.setAttribute('value', 'x');
+            await pending;
+
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
+            expect(scrollIntoView.calls.mostRecent().object).toBe(widget);
+        });
+
+        it('scrolls to a hidden widget once it gets a box', async () => {
+            const doc = dom.window.document;
+            doc.body.insertAdjacentHTML('beforeend', '<div class="widget"></div><input id="token">');
+            const scrollIntoView = jasmine.createSpy('scrollIntoView');
+            dom.window.Element.prototype.scrollIntoView = scrollIntoView;
+            /** @type {import('../src/features/broker-protection/types.js').UserAssistAction} */
+            const action = {
+                id: 'ua',
+                actionType: 'userAssist',
+                highlight: '.widget',
+                completeWhen: [{ type: 'element', selector: '#token[value]' }],
+            };
+            const widget = /** @type {Element} */ (doc.querySelector('.widget'));
+
+            const pending = userAssist(action, doc, () => {});
+            const scrolledWhileHidden = scrollIntoView.calls.count();
+            placeAt(widget, { left: 10, top: 2000, width: 300, height: 80 });
+            await sleep(300);
+            doc.getElementById('token')?.setAttribute('value', 'x');
+            await pending;
+
+            expect(scrolledWhileHidden).toBe(0);
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
+            expect(scrollIntoView.calls.mostRecent().object).toBe(widget);
         });
     });
 });
