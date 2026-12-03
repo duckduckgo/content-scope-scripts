@@ -45,7 +45,9 @@ const DEFAULT_PROGRESS_BAR_SELECTORS = [
 // #player-container-id, so mount there to stay above that layer and receive taps. The embed player (Duck Player)
 // draws the same layer in a fixed #player-controls outside the player, so mount in the layer itself. Desktop
 // youtube.com uses the player itself.
-const DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ['#player-container-id', '#player-controls', '#movie_player', '.html5-video-player'];
+const DESKTOP_PLAYER_SELECTORS = ['#movie_player', '.html5-video-player'];
+const DESKTOP_PLAYER_SELECTOR = `:is(${DESKTOP_PLAYER_SELECTORS.join(', ')})`;
+const DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ['#player-container-id', '#player-controls', ...DESKTOP_PLAYER_SELECTORS];
 // Present while YouTube plays an ad in the player; the video element then plays the ad, not the video.
 const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // Present while YouTube's mobile controls layer is on screen; the skip button hides then, so it never covers it.
@@ -66,6 +68,8 @@ const COLLAPSE_FADE_AT_MS = 620;
 const COLLAPSE_DONE_MS = 840;
 const OVERLAY_CLASS = 'ddg-segmentskip-overlay';
 const SKIP_BUTTON_CLASS = 'ddg-segmentskip-skip';
+const MOBILE_SKIP_BUTTON_BOTTOM = 16;
+const MOBILE_SKIP_BUTTON_RIGHT = 12;
 // On <html> while playback is inside a segment or the skip or undo button is up. Set on the root, not the player,
 // since YouTube rewrites the player's classes.
 const BUSY_ATTR = 'data-ddg-segmentskip-busy';
@@ -82,7 +86,20 @@ const STYLES = `
 /* Skip button host: bottom-right over the video, above the progress bar, like YouTube's own "Skip ad" button. The
    button itself lives in the host's closed shadow root, so only its placement is styled from here. */
 .${SKIP_BUTTON_CLASS} { position: absolute; right: 12px; bottom: 72px; z-index: 1000; pointer-events: auto; }
-#player-container-id > .${SKIP_BUTTON_CLASS} { right: 8px; bottom: 40px; }
+#player-container-id > .${SKIP_BUTTON_CLASS} { right: ${MOBILE_SKIP_BUTTON_RIGHT}px; bottom: ${MOBILE_SKIP_BUTTON_BOTTOM}px; }
+#player-container-id > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS}.android-embed {
+    --ddg-segmentskip-padding: 16px 14px;
+}
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
+    right: 16px; bottom: 16px;
+    --ddg-segmentskip-padding: 10px 12px;
+    --ddg-segmentskip-gap: 6px;
+    --ddg-segmentskip-font-size: 13px;
+    --ddg-segmentskip-bottom-duration: .2s;
+}
+${DESKTOP_PLAYER_SELECTOR}:not(.ytp-autohide) > .${SKIP_BUTTON_CLASS} {
+    bottom: var(--ddg-segmentskip-controls-offset, 64px);
+}
 /* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. The row's
    height changes with orientation, so updateSkip measures it and overrides the bottom offset when the row is found. */
 #player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
@@ -92,14 +109,19 @@ const SKIP_BUTTON_STYLES = `
    so the hit area moves with what the user sees. */
 :host {
     transform: translateX(calc(100% + 24px)); opacity: 0;
-    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease;
+    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
 }
 :host(.on) { transform: none; opacity: 1; }
 /* Exit after a tap, phase 2 (.out): fade and shrink. Phase 1 (.collapse) is on the button below. */
-:host(.collapse.out) { opacity: 0; transform: scale(.85); transition: opacity .2s ease, transform .2s ease; }
+:host(.collapse.out) {
+    opacity: 0; transform: scale(.85);
+    transition: opacity .2s ease, transform .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+}
 button {
-    all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 20px;
-    border-radius: 999px; background: #242323; color: #fff; font: 700 16px/16px Roboto, Arial, sans-serif;
+    all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center;
+    gap: var(--ddg-segmentskip-gap, 8px); padding: var(--ddg-segmentskip-padding, 12px 20px);
+    border-radius: 999px; background: #242323; color: #fff;
+    font: 700 var(--ddg-segmentskip-font-size, 16px)/16px Roboto, Arial, sans-serif;
     white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.08);
     transition: gap .32s cubic-bezier(.4, 0, .2, 1), padding .32s cubic-bezier(.4, 0, .2, 1), transform .1s;
 }
@@ -549,7 +571,12 @@ export class SegmentSkip extends ContentFeature {
             label.textContent = this.localized(kind === 'undo' ? 'undoSkipButton' : 'skipButton');
         }
         const moved = host.parentElement !== parent;
-        if (moved) parent.append(host);
+        if (moved) {
+            host.style.bottom = '';
+            host.style.right = '';
+            host.style.removeProperty('--ddg-segmentskip-controls-offset');
+            parent.append(host);
+        }
         if (!visible) {
             if (host.classList.contains('on')) {
                 // Slides out to the right, as when it leaves for good, then hides.
@@ -677,8 +704,9 @@ export class SegmentSkip extends ContentFeature {
             this.hideSkipButton();
             return;
         }
-        const controlsVisible = this.controlsVisible();
-        const skipButton = this.showSkipButton(host, kind, !controlsVisible);
+        const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
+        const controlsVisible = desktop ? !host.classList.contains('ytp-autohide') : this.controlsVisible();
+        const skipButton = this.showSkipButton(host, kind, desktop || !controlsVisible);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
             this.#skipButtonFor = uuid;
@@ -691,6 +719,15 @@ export class SegmentSkip extends ContentFeature {
         } else {
             this.stopSkipButtonCountdown();
         }
+        if (desktop && controlsVisible) {
+            const bar = host.querySelector('.ytp-chrome-bottom')?.getBoundingClientRect();
+            const offset = bar?.height ? host.getBoundingClientRect().bottom - bar.top : 0;
+            if (offset > 0) {
+                skipButton.style.setProperty('--ddg-segmentskip-controls-offset', `${offset + 24}px`);
+            } else {
+                skipButton.style.removeProperty('--ddg-segmentskip-controls-offset');
+            }
+        }
         if (host.id !== 'player-controls') return;
         const hostRect = host.getBoundingClientRect();
         if (this.#doc !== document) {
@@ -699,8 +736,8 @@ export class SegmentSkip extends ContentFeature {
             // bottom-right corner, as on m.youtube.com.
             const videoRect = video?.getBoundingClientRect();
             if (!videoRect?.height) return;
-            skipButton.style.bottom = `${Math.round(hostRect.bottom - videoRect.bottom) + 40}px`;
-            skipButton.style.right = `${Math.round(hostRect.right - videoRect.right) + 8}px`;
+            skipButton.style.bottom = `${Math.round(hostRect.bottom - videoRect.bottom) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+            skipButton.style.right = `${Math.round(hostRect.right - videoRect.right) + MOBILE_SKIP_BUTTON_RIGHT}px`;
             return;
         }
         const row = host.querySelector('.player-controls-bottom');
@@ -722,6 +759,7 @@ export class SegmentSkip extends ContentFeature {
     createSkipButton() {
         const host = this.#doc.createElement('div');
         host.className = SKIP_BUTTON_CLASS;
+        if (this.#doc !== document) host.classList.add('android-embed');
         const shadow = host.attachShadow({ mode: 'closed' });
         const style = this.#doc.createElement('style');
         style.textContent = SKIP_BUTTON_STYLES;
