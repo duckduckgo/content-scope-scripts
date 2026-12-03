@@ -19,7 +19,7 @@ const POLL_MS = 250;
 export async function userAssist(action, root, onHandOff) {
     const handOffAt = Date.now() + (action.handOffAfterMs ?? 0);
     let handedOff = false;
-    let shown = false;
+    let scrolled = false;
     while (!expectMany(action.completeWhen, root, { scrollParent: false }).every((x) => x.result)) {
         if (!handedOff && Date.now() >= handOffAt) {
             handedOff = true;
@@ -27,9 +27,12 @@ export async function userAssist(action, root, onHandOff) {
             visualizer.hide();
         }
         const widget = handedOff && action.highlight ? visibleMatch(root, action.highlight) : null;
-        if (widget && !turnOverlay.isTracking(widget)) {
-            turnOverlay.show(widget, { scroll: !shown });
-            shown = true;
+        const scroll = widget ? !scrolled && hasBox(widget) : false;
+        if (widget && (scroll || !turnOverlay.isTracking(widget))) {
+            turnOverlay.show(widget, { scroll });
+        }
+        if (scroll) {
+            scrolled = true;
         }
         await wait(POLL_MS);
     }
@@ -45,5 +48,13 @@ export async function userAssist(action, root, onHandOff) {
  */
 function visibleMatch(root, selector) {
     const matches = Array.from(getElements(root, selector) ?? []);
-    return matches.find((el) => el.getBoundingClientRect().width > 0 || el.getBoundingClientRect().height > 0) ?? matches[0];
+    return matches.find(hasBox) ?? matches[0];
+}
+
+/**
+ * @param {Element} element
+ */
+function hasBox(element) {
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
 }
