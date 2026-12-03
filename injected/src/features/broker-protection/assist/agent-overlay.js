@@ -64,6 +64,9 @@ export class AgentOverlay extends Overlay {
             // A hidden cursor doesn't transition left and top, so moving it before showing it makes it
             // appear at the destination rather than slide in from wherever it was last.
             this.update();
+            if (!this.cursorTarget) {
+                return 0;
+            }
             void this.cursor.offsetWidth;
             this.cursor.classList.remove('hidden');
             return 0;
