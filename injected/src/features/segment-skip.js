@@ -91,7 +91,7 @@ const STYLES = `
    button itself lives in the host's closed shadow root, so only its placement is styled from here. */
 .${SKIP_BUTTON_CLASS} { position: absolute; right: 12px; bottom: 72px; z-index: 1000; pointer-events: auto; }
 #player-container-id > .${SKIP_BUTTON_CLASS} { right: ${MOBILE_SKIP_BUTTON_RIGHT}px; bottom: ${MOBILE_SKIP_BUTTON_BOTTOM}px; }
-#player-container-id > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS}.android-embed {
+#player-container-id > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS} {
     --ddg-segmentskip-padding: 16px 14px;
 }
 ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
@@ -789,7 +789,6 @@ export class SegmentSkip extends ContentFeature {
     createSkipButton() {
         const host = this.#doc.createElement('div');
         host.className = SKIP_BUTTON_CLASS;
-        if (this.#doc !== document) host.classList.add('android-embed');
         const shadow = host.attachShadow({ mode: 'closed' });
         const style = this.#doc.createElement('style');
         style.textContent = SKIP_BUTTON_STYLES;
