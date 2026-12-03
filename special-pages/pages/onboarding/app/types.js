@@ -31,15 +31,21 @@ import { useContext } from 'preact/hooks';
  *   | MakeDefaultSingleStep
  *   | DuckPlayerSingleStep
  *   | AddressBarModeStep
+ *   | SearchOrChatStep
+ *   | TopSitesPickerStep
  * } Step
  * @typedef {Record<Step['id'], Step>} StepDefinitions
  * @typedef {{ kind: 'info'; id: 'welcome' }} WelcomeStep
- * @typedef {{ kind: 'info'; id: 'getStarted'; options?: SystemValueId[] }} GetStartedStep
+ * @typedef {SystemValueId | 'sideload-extensions' | 'open-at-startup'} GetStartedOption
+ * @typedef {{ kind: 'info'; id: 'getStarted'; options?: GetStartedOption[] }} GetStartedStep
  * @typedef {{ kind: 'settings'; id: 'systemSettings'; rows: SystemValueId[]; }} SystemSettingsStep
  * @typedef {{ kind: 'settings'; id: 'customize'; rows: SystemValueId[]; }} CustomizeStep
  * @typedef {{ kind: 'settings'; id: 'makeDefaultSingle'; rows: SystemValueId[]; }} MakeDefaultSingleStep
  * @typedef {{ kind: 'info'; id: 'duckPlayerSingle'; variant?: 'ad-free' }} DuckPlayerSingleStep
  * @typedef {{ kind: 'info'; id: 'addressBarMode' }} AddressBarModeStep
+ * @typedef {{ kind: 'info'; id: 'searchOrChat' }} SearchOrChatStep
+ * @typedef {{ kind: 'info'; id: 'topSitesPicker'; sites: TopSitesPickerSite[]; existingFavorites: string[] }} TopSitesPickerStep
+ * @typedef {import('../types/onboarding.ts').TopSitesPickerSite} TopSitesPickerSite
  */
 
 /** @type {Step['id'][]} */
@@ -50,15 +56,39 @@ export const EVERY_PAGE_ID = [
     'makeDefaultSingle',
     'duckPlayerSingle',
     'customize',
+    'topSitesPicker',
     'addressBarMode',
+    'searchOrChat',
+];
+
+/**
+ * The page's own order for every step it can show. When native sends `steps`, the page shows only those, in this order.
+ * @type {Step['id'][]}
+ */
+export const STEPS_ORDER = [
+    'welcome',
+    'getStarted',
+    'makeDefaultSingle',
+    'systemSettings',
+    'duckPlayerSingle',
+    'customize',
+    'topSitesPicker',
+    'addressBarMode',
+    'searchOrChat',
 ];
 
 /** @type {Step['id'][]} */
-export const ORDER_V4 = ['welcome', 'getStarted', 'makeDefaultSingle', 'systemSettings', 'duckPlayerSingle', 'customize', 'addressBarMode'];
+const OPT_IN_STEPS = ['topSitesPicker', 'searchOrChat'];
+
+/**
+ * Today's onboarding. Used when native doesn't send `steps`, so it never includes steps a client must opt into.
+ * @type {Step['id'][]}
+ */
+export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
 
 /**
  * @typedef {BooleanSystemValue} SystemValue - values sent in messages to the host
- * @typedef {{ enabled: boolean }} BooleanSystemValue
+ * @typedef {import('../types/onboarding.ts').SystemValue} BooleanSystemValue
  * @typedef {'idle' | 'accepted' | 'skipped'} UIValue
  */
 
@@ -98,8 +128,13 @@ export const ORDER_V4 = ['welcome', 'getStarted', 'makeDefaultSingle', 'systemSe
  *   | ShowOverlayEvent
  *   | DismissOverlayEvent
  *   | ConfigUpdateEvent
+ *   | TopSitesPickerAskEvent
+ *   | TopSitesPickerAnswerEvent
  *   | TelemetryEvent
- *   | RequestChromeExtensionEvent} GlobalEvents
+ *   | RequestChromeExtensionEvent
+ *   | SetOnboardingInstallOptionsEvent
+ *   | SubmitQueryEvent
+ *   | AddFavoritesEvent} GlobalEvents
  *  All the events that the UI can dispatch
  * @typedef {{ kind: "enqueue-next"; }} NextEvent
  * @typedef {{ kind: "advance" }} AdvanceEvent
@@ -113,8 +148,21 @@ export const ORDER_V4 = ['welcome', 'getStarted', 'makeDefaultSingle', 'systemSe
  * @typedef {{ kind: "show-overlay"; overlay: OverlayId }} ShowOverlayEvent
  * @typedef {{ kind: "dismiss-overlay" }} DismissOverlayEvent
  * @typedef {{ kind: "config-update"; stepDefinitions?: Record<string, any>; exclude?: Step['id'][] }} ConfigUpdateEvent
+ * @typedef {{ kind: "top-sites-picker-ask" }} TopSitesPickerAskEvent
+ * @typedef {{ kind: "top-sites-picker-answer"; show: boolean; existingFavorites?: string[] }} TopSitesPickerAnswerEvent
  * @typedef {{ kind: "telemetry"; attributes: import('../types/onboarding.ts').TelemetryEvent['attributes'] }} TelemetryEvent
  * @typedef {{ kind: "request-chrome-extension" }} RequestChromeExtensionEvent
+ * @typedef {{ kind: "set-onboarding-install-options"; payload: import('../types/onboarding.ts').OnboardingInstallOptions }} SetOnboardingInstallOptionsEvent
+ * @typedef {{ kind: "submit-query"; params: SubmitQueryParams }} SubmitQueryEvent
+ * @typedef {{ kind: "add-favorites"; params: AddFavoritesParams }} AddFavoritesEvent
+ */
+
+/**
+ * What the searchOrChat step offers, from the user's choice on addressBarMode.
+ * @typedef {'searchAndDuckAi' | 'searchOnly'} SearchOrChatVariant
+ *
+ * @typedef {import('../types/onboarding.ts').SubmitQuery} SubmitQueryParams
+ * @typedef {import('../types/onboarding.ts').AddFavorites} AddFavoritesParams
  */
 
 /** @type {ImportMeta['injectName'][]} */

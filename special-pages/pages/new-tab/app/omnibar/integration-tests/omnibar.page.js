@@ -288,6 +288,16 @@ export class OmnibarPage {
     }
 
     /**
+     * @returns {Promise<void>}
+     */
+    async didChangeUserDefaultModel() {
+        const event = sub('omnibar_onUserDefaultModelChange').payload({});
+        await test.step('simulate a new default model in Duck.ai settings', async () => {
+            await this.ntp.mocks.simulateSubscriptionEvent(event);
+        });
+    }
+
+    /**
      * @param {Config} config
      * @returns {Promise<void>}
      */
@@ -395,6 +405,14 @@ export class OmnibarPage {
         return this.toolsMenu().getByRole('menuitemcheckbox', { name: /Create Image/ });
     }
 
+    createImageSuggestionsTab() {
+        return this.page.getByRole('tab', { name: 'Open create and edit images suggestions' });
+    }
+
+    editPhotoSuggestion() {
+        return this.page.getByRole('button', { name: 'Edit Photo' });
+    }
+
     createImageChip() {
         return this.context().getByRole('button', { name: 'Create Image' });
     }
@@ -480,10 +498,11 @@ export class OmnibarPage {
      * @param {object} clipboard
      * @param {string} [clipboard.text]
      * @param {{ name: string, type: string, base64: string }[]} [clipboard.files]
+     * @param {import('@playwright/test').Locator} [input] - defaults to the chat input
      * @returns {Promise<{ defaultPrevented: boolean }>}
      */
-    async pasteIntoChatInput({ text, files = [] }) {
-        return await this.chatInput().evaluate(
+    async pasteIntoChatInput({ text, files = [] }, input = this.chatInput()) {
+        return await input.evaluate(
             (textarea, { text, files }) => {
                 const data = new DataTransfer();
                 if (text) data.setData('text/plain', text);
@@ -609,6 +628,44 @@ export class OmnibarPage {
 
     removeImageButton() {
         return this.attachmentChips().locator('button[aria-label="Remove image"]');
+    }
+
+    textPastedChips() {
+        return this.attachmentChips().locator('[data-attachment-kind="text"]');
+    }
+
+    /** The "N characters" line on the pasted-text chips; `data-invalid` while the prompt is over the limit. */
+    textPastedChipMetadata() {
+        return this.textPastedChips().getByText(/characters$/);
+    }
+
+    /** @param {string} summary - start of the pasted text */
+    removeTextPastedButton(summary) {
+        return this.attachmentChips().getByRole('button', { name: `Remove pasted text “${summary}”` });
+    }
+
+    textPastedModal() {
+        return this.context().getByRole('dialog', { name: 'Pasted Text' });
+    }
+
+    textPastedModalInput() {
+        return this.textPastedModal().getByRole('textbox', { name: 'Pasted Text' });
+    }
+
+    textPastedModalSaveButton() {
+        return this.textPastedModal().getByRole('button', { name: 'Save Changes' });
+    }
+
+    textPastedModalDeleteButton() {
+        return this.textPastedModal().getByRole('button', { name: 'Delete text' });
+    }
+
+    textPastedModalCancelButton() {
+        return this.textPastedModal().getByRole('button', { name: 'Cancel' });
+    }
+
+    promptTooLongWarning() {
+        return this.context().getByRole('alert').filter({ hasText: 'Your message is too long' });
     }
 
     tabLimitWarning() {

@@ -5,6 +5,8 @@ import { join } from 'path';
 import * as esbuild from 'esbuild';
 import { commentPlugin } from './comment-plugin.js';
 const ROOT = join(cwd(import.meta.url), '..', '..');
+// The release workflow stamps the tag into the root package.json; main has no version
+const { version: contentScopeScriptsVersion = null } = JSON.parse(readFileSync(join(ROOT, '..', 'package.json'), 'utf8'));
 const DEBUG = false;
 
 const prefixMessage = '/*! © DuckDuckGo ContentScopeScripts $INJECT_NAME$ https://github.com/duckduckgo/content-scope-scripts/ */';
@@ -16,17 +18,19 @@ const prefixMessage = '/*! © DuckDuckGo ContentScopeScripts $INJECT_NAME$ https
  * @param {string[]} [params.featureNames]
  * @param {string} [params.name]
  * @param {boolean} [params.sourcemap] - Enable inline source maps for debugging
+ * @param {'iife' | 'esm'} [params.format] - 'esm' output has no banner: the caller wraps it
  * @return {Promise<string>}
  */
 export async function bundle(params) {
-    const { scriptPath, platform, name, featureNames, sourcemap = false } = params;
+    const { scriptPath, platform, name, featureNames, sourcemap = false, format = 'iife' } = params;
 
     const extensions = ['firefox', 'chrome-mv3'];
     const isExtension = extensions.includes(platform);
     let trackerLookup = '$TRACKER_LOOKUP$';
     if (!isExtension) {
-        const trackerLookupData = readFileSync('../build/tracker-lookup.json', 'utf8');
-        trackerLookup = trackerLookupData;
+        // Only the cookie feature reads the tracker lookup
+        const bundledFeatures = featureNames ?? platformSupport[platform] ?? [];
+        trackerLookup = bundledFeatures.includes('cookie') ? readFileSync('../build/tracker-lookup.json', 'utf8') : 'undefined';
     }
     const loadFeaturesPlugin = loadFeatures(platform, featureNames);
     // The code is using a global, that we define here which means once tree shaken we get a browser specific output.
@@ -39,7 +43,7 @@ export async function bundle(params) {
         write: false,
         outdir: 'build',
         target: 'es2021',
-        format: 'iife',
+        format,
         bundle: true,
         metafile: true,
         legalComments: 'inline',
@@ -52,11 +56,10 @@ export async function bundle(params) {
             'import.meta.env': 'development',
             'import.meta.injectName': JSON.stringify(platform),
             'import.meta.trackerLookup': trackerLookup,
+            'import.meta.contentScopeScriptsVersion': JSON.stringify(contentScopeScriptsVersion),
         },
         plugins: [loadFeaturesPlugin, commentPlugin()],
-        banner: {
-            js: outputPrefixName,
-        },
+        banner: format === 'iife' ? { js: outputPrefixName } : undefined,
         // Inline source maps embed mapping data as base64 data URL - useful for debugging
         // without requiring separate .map files. Only parsed when DevTools are open.
         ...(sourcemap && { sourcemap: 'inline' }),

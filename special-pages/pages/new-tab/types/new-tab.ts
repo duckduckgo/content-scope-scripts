@@ -62,6 +62,10 @@ export type Suggestion =
   | WebsiteSuggestion
   | HistoryEntrySuggestion
   | InternalPageSuggestion;
+/**
+ * Stable server key for a reasoning-effort option on a reasoning-capable model (e.g. 'none', 'medium', 'extended'). Server-controlled and round-tripped on submit.
+ */
+export type ReasoningEffort = string;
 export type OmnibarMode = "search" | "ai";
 /**
  * Whether the user is eligible for a free trial. When false, gated 'subscribe' upsells show 'Upgrade' instead of 'Try for free'. Missing/undefined is treated as true for backward compatibility.
@@ -79,19 +83,23 @@ export type EnableRecentAIChats = boolean;
  */
 export type EnableAIChatTools = boolean;
 /**
- * The user's currently selected AI model, persisted across tabs
+ * The user's currently selected AI model, persisted across tabs. With enablePerTabModelPick, the new-chat default instead.
  */
 export type SelectedModelID = string;
 /**
- * Stable server key for a reasoning-effort option on a reasoning-capable model (e.g. 'none', 'medium', 'extended'). Server-controlled and round-tripped on submit.
+ * When true, selectedModelId and selectedReasoningEffort are the new-chat default. The page keeps each tab's model and effort pick, never writes them through omnibar_setConfig, and clears a tab's pick when it submits a chat.
  */
-export type ReasoningEffort = string;
+export type EnablePerTabModelPick = boolean;
+/**
+ * Used with enablePerTabModelPick and enableUpdatedCreateImage: the model a tab switches to when Create Image turns on and the tab's model can't create images.
+ */
+export type ImageGenerationModelID = string;
 /**
  * Identifier for an AI chat tool.
  */
 export type ToolId = "WebSearch" | "GenerateImage";
 /**
- * Stable server key for this reasoning-effort option; round-tripped on submit.
+ * Stable server key for a reasoning-effort option on a reasoning-capable model (e.g. 'none', 'medium', 'extended'). Server-controlled and round-tripped on submit.
  */
 export type ReasoningEffort1 = string;
 /**
@@ -143,6 +151,10 @@ export type EnableAskDuckAiSuggestion = boolean;
  */
 export type EnableAttachTabs = boolean;
 /**
+ * Show the Duck.ai suggested-prompt chips (How Duck.ai Works, Chat Suggestions, Create & Edit Images) below the input in Duck.ai mode. Native decides who sees them, e.g. new Duck.ai users, and turns it off once enough Duck.ai prompts have been sent from the NTP.
+ */
+export type ShowSuggestedPrompts = boolean;
+/**
  * The screenshot capture mode the user chose: `dragToSelect` (drag to select a region) or `selectWindowOrDisplay` (pick a window or a display).
  */
 export type ScreenshotMode = "dragToSelect" | "selectWindowOrDisplay";
@@ -154,6 +166,10 @@ export type ScreenshotModes = ScreenshotMode[];
  * When true, pasting into the Duck.ai prompt attaches copied images and files (unless the clipboard also carries text). When false or absent, paste is left to the browser (text only).
  */
 export type EnablePastedAttachments = boolean;
+/**
+ * When true, a text paste into the Duck.ai prompt of at least `pastedTextLimits.pasteConversionThreshold` characters becomes a pasted-text attachment, sent as `textPasted` in `omnibar_submitChat`, and the prompt is capped at `pastedTextLimits.maxCharacters`. Not applied in image-generation mode. When false or absent, text pastes inline with no cap.
+ */
+export type EnablePastedText = boolean;
 /**
  * Show a delete button on recent AI chat suggestions. When true, clicking the button prompts a native confirmation dialog before deleting the chat.
  */
@@ -374,6 +390,8 @@ export interface NewTabMessages {
     | OmnibarOpenSuggestionNotification
     | OmnibarRemoveSuggestionNotification
     | OmnibarSelectLauncherPromoCtaNotification
+    | OmnibarSelectModelNotification
+    | OmnibarSelectReasoningEffortNotification
     | OmnibarSelectUsageLimitsCtaNotification
     | OmnibarSetConfigNotification
     | OmnibarSetCustomizeResponsesActiveNotification
@@ -437,6 +455,7 @@ export interface NewTabMessages {
     | NextStepsOnConfigUpdateSubscription
     | NextStepsOnDataUpdateSubscription
     | OmnibarOnConfigUpdateSubscription
+    | OmnibarOnUserDefaultModelChangeSubscription
     | ProtectionsOnConfigUpdateSubscription
     | ProtectionsOnDataUpdateSubscription
     | ProtectionsScrollSubscription
@@ -927,6 +946,39 @@ export interface OmnibarSelectLauncherPromoCtaNotification {
  */
 export interface SelectLauncherPromoCTA {}
 /**
+ * Generated from @see "../messages/omnibar_selectModel.notify.json"
+ */
+export interface OmnibarSelectModelNotification {
+  method: "omnibar_selectModel";
+  params: SelectModel;
+}
+/**
+ * Sent with enablePerTabModelPick when the user picks a model in a tab. Native doesn't keep the pick; it only reacts to it (for example, settling a usage-limits message).
+ */
+export interface SelectModel {
+  /**
+   * The model the user picked.
+   */
+  modelId: string;
+  /**
+   * The model the tab was on before the pick.
+   */
+  previousModelId?: string;
+}
+/**
+ * Generated from @see "../messages/omnibar_selectReasoningEffort.notify.json"
+ */
+export interface OmnibarSelectReasoningEffortNotification {
+  method: "omnibar_selectReasoningEffort";
+  params: SelectReasoningEffort;
+}
+/**
+ * Sent with enablePerTabModelPick when the user picks a reasoning effort in a tab. Native doesn't keep the pick.
+ */
+export interface SelectReasoningEffort {
+  reasoningEffort: ReasoningEffort;
+}
+/**
  * Generated from @see "../messages/omnibar_selectUsageLimitsCta.notify.json"
  */
 export interface OmnibarSelectUsageLimitsCtaNotification {
@@ -959,6 +1011,8 @@ export interface OmnibarConfig {
   enableAiChatTools?: EnableAIChatTools;
   selectedModelId?: SelectedModelID;
   selectedReasoningEffort?: ReasoningEffort;
+  enablePerTabModelPick?: EnablePerTabModelPick;
+  imageGenerationModelId?: ImageGenerationModelID;
   aiModelSections?: AIModelSections;
   attachmentLimits?: AttachmentLimits;
   showViewAllAiChats?: ShowViewAllAIChats;
@@ -972,8 +1026,11 @@ export interface OmnibarConfig {
   customizationActive?: CustomizationActive;
   enableAskAiSuggestion?: EnableAskDuckAiSuggestion;
   enableAttachTabs?: EnableAttachTabs;
+  showSuggestedPrompts?: ShowSuggestedPrompts;
   screenshotModes?: ScreenshotModes;
   enablePastedAttachments?: EnablePastedAttachments;
+  enablePastedText?: EnablePastedText;
+  pastedTextLimits?: PastedTextLimits;
   enableAiChatDeletion?: EnableAIChatDeletion;
   enableSearchSuggestionDeletion?: EnableSearchSuggestionDeletion;
   requiresAiTermsAcceptance?: RequiresAITermsAcceptance;
@@ -990,6 +1047,19 @@ export interface AIModelSection {
    * Optional section header text (e.g. 'Subscriber Exclusive')
    */
   header?: string;
+  /**
+   * Optional additional section action. Individual model availability and upsell actions are unchanged.
+   */
+  cta?: {
+    /**
+     * Localized label for the section action.
+     */
+    label: string;
+    /**
+     * Which subscription flow the action opens: 'subscribe' for non-subscribers or 'upgrade' for existing subscribers who need a higher tier.
+     */
+    upsell: "subscribe" | "upgrade";
+  };
   /**
    * List of AI models in this section
    */
@@ -1040,7 +1110,7 @@ export interface AIModelItem {
    */
   reasoningEfforts?: ReasoningEffortOption[];
   /**
-   * For a gated (disabled) model, which upsell flow it leads to. Absent for enabled models. Absent on a gated model means the row shows but is inert, with no upsell action; send an explicit value whenever the row should be actionable.
+   * Which subscription flow the action opens: 'subscribe' for non-subscribers or 'upgrade' for existing subscribers who need a higher tier.
    */
   upsell?: "subscribe" | "upgrade";
 }
@@ -1062,7 +1132,7 @@ export interface ReasoningEffortOption {
    */
   isAvailable: boolean;
   /**
-   * For a gated (isAvailable: false) option, which upsell flow it leads to. Absent for available options. Absent on a gated option means the row shows but is inert, with no upsell action; send an explicit value whenever the row should be actionable.
+   * Which subscription flow the action opens: 'subscribe' for non-subscribers or 'upgrade' for existing subscribers who need a higher tier.
    */
   upsell?: "subscribe" | "upgrade";
   /**
@@ -1123,6 +1193,19 @@ export interface AttachmentLimits {
   };
 }
 /**
+ * Pasted-text settings, in UTF-16 code units, applied only when `enablePastedText` is on: the paste length that becomes a pasted-text chip, and the cap on typed text plus pastes. Native reads them from remote config. When absent, the omnibar uses 4000 and 16000.
+ */
+export interface PastedTextLimits {
+  /**
+   * Shortest text paste that becomes a pasted-text attachment.
+   */
+  pasteConversionThreshold: number;
+  /**
+   * Most characters a prompt may have: the typed text plus every pasted-text attachment.
+   */
+  maxCharacters: number;
+}
+/**
  * Generated from @see "../messages/omnibar_setCustomizeResponsesActive.notify.json"
  */
 export interface OmnibarSetCustomizeResponsesActiveNotification {
@@ -1153,6 +1236,10 @@ export interface SetImageGenerationActive {
    * Whether Create Image is now active in this New Tab Page omnibar.
    */
   active: boolean;
+  /**
+   * The model the tab was on when Create Image turned on. Native builds the model-switch notice from it.
+   */
+  modelId?: string;
 }
 /**
  * Generated from @see "../messages/omnibar_showSubscriptionUpgrade.notify.json"
@@ -1238,9 +1325,22 @@ export interface SubmitChatAction {
    */
   files?: NativePromptFile[];
   /**
+   * Long text pastes attached as pasted-text parts (see `enablePastedText`), in attach order. Each entry mirrors Duck.ai's `NativePromptTextPasted` shape so native forwards them through unchanged. Omitted when there are none.
+   */
+  textPasted?: {
+    /**
+     * The pasted text, verbatim.
+     */
+    content: string;
+  }[];
+  /**
    * True when the launcherPromo drawer was on screen as the prompt was sent, so native can treat the prompt as passing over it. Omitted otherwise.
    */
   launcherPromoVisible?: boolean;
+  /**
+   * Fixed catalog ID of the suggested-prompt chip the prompt came from (e.g. 'jobapplication', 'createcomic'), so native can attribute the submission. Omitted for typed prompts.
+   */
+  suggestedPromptId?: string;
 }
 /**
  * Extracted page content for a specific tab, used as a Duck.ai chat attachment. Mirrors the shape produced by the Duck.ai sidebar's page-context extraction.
@@ -1426,7 +1526,11 @@ export interface NTPTelemetryEvent {
     | OmnibarScreenshotRemoved
     | OmnibarScreenshotFailed
     | OmnibarImageAttached
-    | OmnibarImageRemoved;
+    | OmnibarImageRemoved
+    | OmnibarPastedTextAttached
+    | OmnibarPastedTextRemoved
+    | OmnibarPastedTextEdited
+    | OmnibarPastedTextDialogOpened;
 }
 export interface StatsShowMore {
   name: "stats_toggle";
@@ -1522,6 +1626,30 @@ export interface OmnibarImageRemoved {
   value: {
     source: ImageAttachmentSource;
   };
+}
+/**
+ * Fired when a long text paste is attached to the prompt as a pasted-text chip.
+ */
+export interface OmnibarPastedTextAttached {
+  name: "omnibar_pasted_text_attached";
+}
+/**
+ * Fired when the user removes a pasted-text chip. Chips cleared by submitting the prompt don't fire it.
+ */
+export interface OmnibarPastedTextRemoved {
+  name: "omnibar_pasted_text_removed";
+}
+/**
+ * Fired when the user saves changed text in the Pasted Text dialog. Saving unchanged text doesn't fire it.
+ */
+export interface OmnibarPastedTextEdited {
+  name: "omnibar_pasted_text_edited";
+}
+/**
+ * Fired when the user opens the Pasted Text dialog from a pasted-text chip.
+ */
+export interface OmnibarPastedTextDialogOpened {
+  name: "omnibar_pasted_text_dialog_opened";
 }
 /**
  * Generated from @see "../messages/updateNotification_dismiss.notify.json"
@@ -1727,6 +1855,7 @@ export interface InitialSetupResponse {
   customizer?: CustomizerData;
   updateNotification: null | UpdateNotificationData;
   tabs?: null | Tabs;
+  omnibar?: OmnibarInitialSetup;
 }
 export interface WidgetListItem {
   /**
@@ -1781,6 +1910,14 @@ export interface UpdateNotification {
 export interface Tabs {
   tabId: string;
   tabIds: string[];
+}
+/**
+ * The subset of omnibar config that affects its height, sent up front so the loading placeholder reserves the right space. Same meaning as the matching `omnibar_getConfig` fields.
+ */
+export interface OmnibarInitialSetup {
+  mode: OmnibarMode;
+  enableAi: boolean;
+  showAiSetting: boolean;
 }
 /**
  * Generated from @see "../messages/nextSteps_getConfig.request.json"
@@ -2217,6 +2354,19 @@ export interface NextStepsOnDataUpdateSubscription {
 export interface OmnibarOnConfigUpdateSubscription {
   subscriptionEvent: "omnibar_onConfigUpdate";
   params: OmnibarConfig;
+}
+/**
+ * Generated from @see "../messages/omnibar_onUserDefaultModelChange.subscribe.json"
+ */
+export interface OmnibarOnUserDefaultModelChangeSubscription {
+  subscriptionEvent: "omnibar_onUserDefaultModelChange";
+  params: UserDefaultModelChange;
+}
+/**
+ * Sent with enablePerTabModelPick when the user changes their default model in Duck.ai settings. Every tab drops its pick and starts on the new default.
+ */
+export interface UserDefaultModelChange {
+  [k: string]: unknown;
 }
 /**
  * Generated from @see "../messages/protections_onConfigUpdate.subscribe.json"

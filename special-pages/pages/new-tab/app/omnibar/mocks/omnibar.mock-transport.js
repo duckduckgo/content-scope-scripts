@@ -243,6 +243,7 @@ export function omnibarMockTransport() {
         customizationActive: false,
         enableAskAiSuggestion: true,
         enableAttachTabs: false,
+        showSuggestedPrompts: false,
         attachmentLimits: {
             tabs: {
                 maxAttached: 3,
@@ -313,13 +314,18 @@ export function omnibarMockTransport() {
                     config.createImageModelSwitch = null;
                     if (msg.params.active) {
                         const models = config.aiModelSections?.flatMap((section) => section.items) ?? [];
+                        const previousModelId = msg.params.modelId ?? config.selectedModelId;
                         const previousModel =
-                            models.find((model) => model.id === config.selectedModelId && model.isAvailable) ??
+                            models.find((model) => model.id === previousModelId && model.isAvailable) ??
                             models.find((model) => model.isAvailable);
-                        const imageModel = models.find((model) => model.isAvailable && model.supportedTools?.includes('GenerateImage'));
+                        const imageModel = previousModel?.supportedTools?.includes('GenerateImage')
+                            ? previousModel
+                            : (models.find((model) => model.id === config.imageGenerationModelId && model.isAvailable) ??
+                              models.find((model) => model.isAvailable && model.supportedTools?.includes('GenerateImage')));
 
                         if (previousModel && imageModel && previousModel.id !== imageModel.id) {
-                            config.selectedModelId = imageModel.id;
+                            // With per-tab picks the page switches its own tab; native only builds the notice.
+                            if (config.enablePerTabModelPick !== true) config.selectedModelId = imageModel.id;
                             const hasExtraPrivacy = previousModel.id.includes('gpt-oss') || previousModel.id.startsWith('tinfoil/');
                             config.createImageModelSwitch = {
                                 message: `Now using ${imageModel.shortName}`,
@@ -346,7 +352,7 @@ export function omnibarMockTransport() {
                 }
                 case 'omnibar_selectUsageLimitsCta': {
                     console.warn('Mock: selectUsageLimitsCta', msg.params);
-                    if (msg.params?.modelId) {
+                    if (msg.params?.modelId && config.enablePerTabModelPick !== true) {
                         config.selectedModelId = msg.params.modelId;
                     }
                     config.usageLimits = null;
@@ -357,6 +363,8 @@ export function omnibarMockTransport() {
                     console.log('Mock: removing suggestion', msg.params.url);
                     break;
                 }
+                case 'omnibar_selectModel':
+                case 'omnibar_selectReasoningEffort':
                 case 'omnibar_viewAllAIChats':
                 case 'omnibar_openAiChat':
                 case 'omnibar_openCustomizeResponses':
@@ -382,7 +390,7 @@ export function omnibarMockTransport() {
         subscribe(_msg, cb) {
             /** @type {import('../../../types/new-tab.ts').NewTabMessages['subscriptions']['subscriptionEvent']} */
             const sub = /** @type {any} */ (_msg.subscriptionName);
-            if (sub === 'omnibar_onConfigUpdate') {
+            if (sub === 'omnibar_onConfigUpdate' || sub === 'omnibar_onUserDefaultModelChange') {
                 subs.set(sub, cb);
                 return () => {};
             }
@@ -414,6 +422,8 @@ export function omnibarMockTransport() {
                         parseBooleanQueryParam('omnibar.enableUpdatedCreateImage') ?? config.enableUpdatedCreateImage;
                     config.enableWebSearch = parseBooleanQueryParam('omnibar.enableWebSearch') ?? config.enableWebSearch;
                     config.selectedModelId = url.searchParams.get('omnibar.selectedModelId') ?? config.selectedModelId;
+                    config.enablePerTabModelPick = parseBooleanQueryParam('omnibar.enablePerTabModelPick') ?? config.enablePerTabModelPick;
+                    config.imageGenerationModelId = url.searchParams.get('omnibar.imageGenerationModelId') ?? config.imageGenerationModelId;
                     if (parseBooleanQueryParam('omnibar.subscription') === true) {
                         config.aiModelSections = config.aiModelSections?.map((section) => ({
                             ...section,
@@ -479,6 +489,30 @@ export function omnibarMockTransport() {
                             };
                         });
                     }
+                    const modelSectionCta = url.searchParams.get('omnibar.modelSectionCta');
+                    if (modelSectionCta === 'subscribe' || modelSectionCta === 'upgrade') {
+                        config.aiModelSections = config.aiModelSections?.map((section) => {
+                            if (!section.items.some((model) => !model.isAvailable)) return section;
+                            return {
+                                header: modelSectionCta === 'upgrade' ? 'Pro Plan Exclusive.' : 'Unlock with subscription.',
+                                cta: {
+                                    label:
+                                        modelSectionCta === 'upgrade'
+                                            ? 'Upgrade'
+                                            : config.isEligibleForFreeTrial === false
+                                              ? 'Subscribe'
+                                              : 'Try for free',
+                                    upsell: modelSectionCta,
+                                },
+                                items: section.items
+                                    .filter((item) => modelSectionCta !== 'upgrade' || item.accessTier === 'pro')
+                                    .map((item) => ({
+                                        ...item,
+                                        upsell: item.upsell ? modelSectionCta : undefined,
+                                    })),
+                            };
+                        });
+                    }
                     const reasoningSections = url.searchParams.get('omnibar.reasoningSections');
                     if (reasoningSections === 'first-gated' || reasoningSections === 'multiple' || reasoningSections === 'grouped') {
                         config.aiModelSections = config.aiModelSections?.map((section) => ({
@@ -503,6 +537,7 @@ export function omnibarMockTransport() {
                     config.enableVoiceChatAccess = parseBooleanQueryParam('omnibar.enableVoiceChatAccess') ?? config.enableVoiceChatAccess;
                     config.enableAskAiSuggestion = parseBooleanQueryParam('omnibar.enableAskAiSuggestion') ?? config.enableAskAiSuggestion;
                     config.enableAttachTabs = parseBooleanQueryParam('omnibar.enableAttachTabs') ?? config.enableAttachTabs;
+                    config.showSuggestedPrompts = parseBooleanQueryParam('omnibar.showSuggestedPrompts') ?? config.showSuggestedPrompts;
                     // Comma-separated, e.g. `omnibar.screenshotModes=dragToSelect,selectWindowOrDisplay`
                     const screenshotModes = url.searchParams.get('omnibar.screenshotModes');
                     if (screenshotModes !== null) {
@@ -512,6 +547,16 @@ export function omnibarMockTransport() {
                     }
                     config.enablePastedAttachments =
                         parseBooleanQueryParam('omnibar.enablePastedAttachments') ?? config.enablePastedAttachments;
+                    config.enablePastedText = parseBooleanQueryParam('omnibar.enablePastedText') ?? config.enablePastedText;
+                    // e.g. `omnibar.pasteConversionThreshold=10&omnibar.maxCharacters=30`; either one alone keeps the other's default.
+                    const pasteConversionThreshold = parseInt(url.searchParams.get('omnibar.pasteConversionThreshold') ?? '', 10);
+                    const maxCharacters = parseInt(url.searchParams.get('omnibar.maxCharacters') ?? '', 10);
+                    if (pasteConversionThreshold > 0 || maxCharacters > 0) {
+                        config.pastedTextLimits = {
+                            pasteConversionThreshold: pasteConversionThreshold > 0 ? pasteConversionThreshold : 4000,
+                            maxCharacters: maxCharacters > 0 ? maxCharacters : 16000,
+                        };
+                    }
                     config.showAttachmentPrivacyDisclaimer =
                         parseBooleanQueryParam('omnibar.showAttachmentPrivacyDisclaimer') ?? config.showAttachmentPrivacyDisclaimer;
                     config.enableCustomizeResponses =
@@ -523,6 +568,9 @@ export function omnibarMockTransport() {
                         const imageMaxPerTurn = parseInt(url.searchParams.get('omnibar.imageMaxPerTurn') ?? '', 10);
                         if (imageMaxPerTurn > 0 && config.attachmentLimits.images)
                             config.attachmentLimits.images.maxPerTurn = imageMaxPerTurn;
+                        const imageMaxInputChars = parseInt(url.searchParams.get('omnibar.imageMaxInputChars') ?? '', 10);
+                        if (imageMaxInputChars > 0 && config.attachmentLimits.images)
+                            config.attachmentLimits.images.maxInputCharsWithAttachments = imageMaxInputChars;
                         const fileMaxPerConversation = parseInt(url.searchParams.get('omnibar.fileMaxPerConversation') ?? '', 10);
                         if (fileMaxPerConversation > 0 && config.attachmentLimits.files)
                             config.attachmentLimits.files.maxPerConversation = fileMaxPerConversation;

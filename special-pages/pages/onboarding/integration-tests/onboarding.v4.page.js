@@ -172,6 +172,11 @@ export class OnboardingV4Page extends OnboardingPage {
     async startBrowsing() {
         const { page } = this;
         await page.getByRole('button', { name: 'Start Browsing' }).click();
+        await this.didDismissToAddressBar();
+    }
+
+    async didDismissToAddressBar() {
+        await this.mocks.waitForCallCount({ method: 'dismissToAddressBar', count: 1 });
         const calls = await this.mocks.outgoing({ names: ['dismissToAddressBar'] });
         expect(calls).toMatchObject([
             {
@@ -183,6 +188,83 @@ export class OnboardingV4Page extends OnboardingPage {
                 },
             },
         ]);
+    }
+
+    /**
+     * @param {import('../app/types').SubmitQueryParams} params
+     */
+    async didSubmitQuery(params) {
+        const calls = await this.mocks.outgoing({ names: ['submitQuery'] });
+        expect(calls).toMatchObject([
+            {
+                payload: {
+                    context: 'specialPages',
+                    featureName: 'onboarding',
+                    method: 'submitQuery',
+                    params,
+                },
+            },
+        ]);
+    }
+
+    /**
+     * @param {import('../types/onboarding.ts').AddFavorites['favorites']} favorites
+     */
+    async didAddFavorites(favorites) {
+        const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
+        expect(calls).toMatchObject([
+            {
+                payload: {
+                    context: 'specialPages',
+                    featureName: 'onboarding',
+                    method: 'addFavorites',
+                    params: { favorites },
+                },
+            },
+        ]);
+    }
+
+    async didNotAddFavorites() {
+        const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
+        expect(calls).toHaveLength(0);
+    }
+
+    /**
+     * @param {{ steps?: string[], region?: string }} [options]
+     */
+    async goToTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'], region } = {}) {
+        this.withInitData({ stepDefinitions: null, steps, region });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'topSitesPicker' });
+        await this.page.getByRole('button', { name: 'Skip' }).waitFor({ timeout: 1000 });
+    }
+
+    /**
+     * @param {{ steps?: string[] }} [options]
+     */
+    async goToStepBeforeTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'] } = {}) {
+        this.withInitData({ stepDefinitions: null, steps });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'customize' });
+        await this.skippedBookmarksBar();
+        await this.skippedSessionRestore();
+        await this.skippedShowHomeButton();
+    }
+
+    /**
+     * Opens the addressBarMode step with searchOrChat listed after it, optionally picks Search Only, and moves on.
+     * @param {{ searchOnly?: boolean }} [options]
+     */
+    async goToSearchOrChat({ searchOnly = false } = {}) {
+        const { page } = this;
+        this.withInitData({ stepDefinitions: null, steps: ['welcome', 'getStarted', 'addressBarMode', 'searchOrChat'] });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'addressBarMode' });
+        if (searchOnly) {
+            await page.getByRole('button', { name: 'Search Only' }).click();
+        }
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('textbox').waitFor({ timeout: 1000 });
     }
 
     async hasAdditionalInformationV4() {

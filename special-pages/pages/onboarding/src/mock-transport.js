@@ -19,6 +19,11 @@ export function mockTransport() {
             window.__playwright_01?.mocks?.outgoing?.push?.({ payload: structuredClone(_msg) });
             const msg = /** @type {any} */ (_msg);
             switch (msg.method) {
+                case 'setOnboardingInstallOptions':
+                case 'submitQuery':
+                case 'addFavorites': {
+                    break;
+                }
                 default: {
                     console.warn('unhandled notification', msg);
                 }
@@ -65,6 +70,17 @@ export function mockTransport() {
                         };
                     }
 
+                    const installOptions = /** @type {import('../app/types.js').GetStartedOption[]} */ ([]);
+                    if (url.searchParams.get('sideloadExtensions') === 'true') installOptions.push('sideload-extensions');
+                    if (url.searchParams.get('openAtStartup') === 'true') installOptions.push('open-at-startup');
+                    if (installOptions.length > 0) {
+                        stepDefinitions.getStarted = {
+                            id: 'getStarted',
+                            kind: 'info',
+                            options: [...(stepDefinitions.getStarted?.options ?? []), ...installOptions],
+                        };
+                    }
+
                     const duckPlayerVariant = url.searchParams.get('duckPlayer');
                     if (duckPlayerVariant === 'ad-free') {
                         stepDefinitions.duckPlayerSingle = {
@@ -79,6 +95,16 @@ export function mockTransport() {
                         exclude: [],
                         locale: 'en',
                         env: 'development',
+                    });
+                }
+                case 'shouldShowTopSitesPicker': {
+                    if (url.searchParams.get('topSitesPicker') === 'hide') {
+                        return Promise.resolve({ show: false });
+                    }
+                    const existingFavorites = url.searchParams.get('existingFavorites');
+                    return Promise.resolve({
+                        show: true,
+                        ...(existingFavorites ? { existingFavorites: existingFavorites.split(',') } : {}),
                     });
                 }
                 case 'requestImport':

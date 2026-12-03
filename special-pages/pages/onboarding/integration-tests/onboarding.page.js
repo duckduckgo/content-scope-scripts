@@ -30,10 +30,13 @@ export class OnboardingPage {
             requestSetAsDefault: {},
             requestDockOptIn: {},
             requestImport: { enabled: true },
+            shouldShowTopSitesPicker: { show: true },
             stepCompleted: {},
+            telemetryEvent: {},
             setAdBlocking: {},
             reportPageException: {},
             reportInitException: {},
+            setOnboardingInstallOptions: {},
             init: {
                 stepDefinitions: {
                     systemSettings: {
@@ -68,6 +71,14 @@ export class OnboardingPage {
 
     withInitData(data) {
         this.defaultResponses = { ...this.defaultResponses, init: data };
+        this.mocks.defaultResponses(this.defaultResponses);
+    }
+
+    /**
+     * @param {import('../types/onboarding.ts').TopSitesPickerAnswer} answer
+     */
+    withTopSitesPickerAnswer(answer) {
+        this.defaultResponses = { ...this.defaultResponses, shouldShowTopSitesPicker: answer };
         this.mocks.defaultResponses(this.defaultResponses);
     }
 

@@ -11,6 +11,10 @@
         --bubble-width: 397px;
     }
 
+    &.topSitesPicker {
+        --bubble-width: 720px;
+    }
+
     &.hasTop {
         --bubble-height: var(--bubble-top-height);
     }

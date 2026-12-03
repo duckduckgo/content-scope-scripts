@@ -37,7 +37,8 @@ export function reducer(state, action) {
         }
         let nextOrder = state.order;
         if (action.exclude) {
-            nextOrder = state.order.filter((id) => !action.exclude?.includes(id));
+            // Keep the active step so advancing from it still finds the next one
+            nextOrder = state.order.filter((id) => id === state.activeStep || !action.exclude?.includes(id));
         }
         return {
             ...state,
@@ -49,7 +50,8 @@ export function reducer(state, action) {
     switch (state.status.kind) {
         case 'idle': {
             switch (action.kind) {
-                case 'update-system-value': {
+                case 'update-system-value':
+                case 'top-sites-picker-ask': {
                     return { ...state, status: { kind: 'executing', action } };
                 }
                 case 'error-boundary': {
@@ -101,9 +103,16 @@ export function reducer(state, action) {
             }
         }
         case 'executing': {
+            if (state.status.action.kind === 'top-sites-picker-ask') {
+                if (action.kind !== 'top-sites-picker-answer') return state;
+                return { ...applyTopSitesPickerAnswer(state, action), status: { kind: 'idle' } };
+            }
             switch (action.kind) {
                 case 'telemetry':
                     return state;
+                case 'title-complete': {
+                    return { ...state, activeStepVisible: true };
+                }
                 case 'exec-complete': {
                     if (state.step.kind === 'settings') {
                         // only advance to another row if we're updating the current item.
@@ -178,12 +187,32 @@ export function reducer(state, action) {
 }
 
 /**
+ * @param {GlobalState} state
+ * @param {import('./types').TopSitesPickerAnswerEvent} action
+ * @return {GlobalState}
+ */
+function applyTopSitesPickerAnswer(state, action) {
+    if (!action.show) {
+        return { ...state, order: state.order.filter((id) => id !== 'topSitesPicker') };
+    }
+    const topSitesPicker = state.stepDefinitions.topSitesPicker;
+    if (!action.existingFavorites || topSitesPicker?.id !== 'topSitesPicker') return state;
+    return {
+        ...state,
+        stepDefinitions: {
+            ...state.stepDefinitions,
+            topSitesPicker: { ...topSitesPicker, existingFavorites: action.existingFavorites },
+        },
+    };
+}
+
+/**
  * Provides navigation functionality for the application.
  * @param {Object} props - The properties for the NavigationProvider component.
  * @param {import('./types').Step['id'][]} props.order - The order of screens to display
  * @param {import("preact").ComponentChild} props.children - The children components.
  * @param {import('./types').StepDefinitions} props.stepDefinitions -
- * @param {import("./messages.js").OnboardingMessages} props.messaging - The messaging object used for communication.
+ * @param {import("../src/index.js").OnboardingPage} props.messaging - The messaging object used for communication.
  * @param {import('./types').Step['id']} [props.firstPage]
  */
 export function GlobalProvider({ order, children, stepDefinitions, messaging, firstPage = 'welcome' }) {
@@ -216,8 +245,29 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
     });
 
     const platform = usePlatformName();
+
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
+            // Native enrolls the user in the experiment when asked, so ask only on the way into the picker
+            if (msg.kind === 'advance' && nextStepId(state.order, state.activeStep) === 'topSitesPicker') {
+                dispatch({ kind: 'top-sites-picker-ask' });
+                askTopSitesPicker(messaging)
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .then((answer) => {
+                        const nextOrder = answer.show ? state.order : state.order.filter((id) => id !== 'topSitesPicker');
+                        dispatch({ kind: 'top-sites-picker-answer', ...answer });
+                        if (nextStepId(nextOrder, state.activeStep) === null) {
+                            messaging.dismissToAddressBar();
+                            return;
+                        }
+                        dispatch({ kind: 'advance' });
+                        reportStepCompleted(state, nextOrder, messaging);
+                    })
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .catch((e) => console.warn('handling the picker answer failed', e));
+                return;
+            }
+
             /**
              * Regular global state updates
              */
@@ -227,16 +277,7 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
              * Side effects that don't impact global state (advance to non-customize step, or other message kinds).
              */
             if (msg.kind === 'advance') {
-                const currentIndex = state.order.indexOf(state.activeStep);
-                const next = state.order[currentIndex + 1] ?? null;
-                messaging.stepCompleted({ id: state.activeStep, next });
-                // Fire row_shown for the first row of the incoming settings step
-                if (next) {
-                    const nextStepDef = state.stepDefinitions[next];
-                    if (nextStepDef?.kind === 'settings' && nextStepDef.rows[0]) {
-                        messaging.telemetryEvent({ attributes: { name: 'row_shown', value: nextStepDef.rows[0] } });
-                    }
-                }
+                reportStepCompleted(state, state.order, messaging);
             }
             if (msg.kind === 'show-overlay' && msg.overlay === 'dock-instructions') {
                 messaging.telemetryEvent({ attributes: { name: 'dock_instructions_shown' } });
@@ -253,8 +294,17 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
             if (msg.kind === 'dismiss') {
                 messaging.dismissToAddressBar();
             }
+            if (msg.kind === 'submit-query') {
+                messaging.submitQuery(msg.params);
+            }
+            if (msg.kind === 'add-favorites') {
+                messaging.addFavorites(msg.params);
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
+            }
+            if (msg.kind === 'set-onboarding-install-options') {
+                messaging.setOnboardingInstallOptions(msg.payload);
             }
         },
         [state, messaging],
@@ -281,7 +331,7 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
     // handle 'update-system-value' messages from the UI
     useEffect(() => {
         if (state.status.kind !== 'executing') return;
-        if (state.status.action.kind !== 'update-system-value') throw new Error('only update-system-value is currently supported');
+        if (state.status.action.kind !== 'update-system-value') return;
 
         /** @type {import('./types').UpdateSystemValueEvent} */
         const action = state.status.action;
@@ -321,10 +371,65 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
 }
 
 /**
+ * @param {import('./types').Step['id'][]} order
+ * @param {import('./types').Step['id']} activeStep
+ * @returns {import('./types').Step['id'] | null}
+ */
+function nextStepId(order, activeStep) {
+    return order[order.indexOf(activeStep) + 1] ?? null;
+}
+
+/**
+ * @param {GlobalState} state
+ * @param {import('./types').Step['id'][]} order
+ * @param {import("../src/index.js").OnboardingPage} messaging
+ */
+function reportStepCompleted(state, order, messaging) {
+    const next = nextStepId(order, state.activeStep);
+    messaging.stepCompleted({ id: state.activeStep, next });
+    // Fire row_shown for the first row of the incoming settings step
+    if (next) {
+        const nextStepDef = state.stepDefinitions[next];
+        if (nextStepDef?.kind === 'settings' && nextStepDef.rows[0]) {
+            messaging.telemetryEvent({ attributes: { name: 'row_shown', value: nextStepDef.rows[0] } });
+        }
+    }
+}
+
+const PICKER_ANSWER_TIMEOUT_MS = 2000;
+
+/**
+ * @param {import("../src/index.js").OnboardingPage} messaging
+ * @param {number} [timeoutMs]
+ * @returns {Promise<Omit<import('./types').TopSitesPickerAnswerEvent, 'kind'>>}
+ */
+async function askTopSitesPicker(messaging, timeoutMs = PICKER_ANSWER_TIMEOUT_MS) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+    });
+    try {
+        const answer = await Promise.race([messaging.shouldShowTopSitesPicker(), timeout]);
+        if (answer === null) console.warn(`shouldShowTopSitesPicker got no answer within ${timeoutMs}ms, skipping the picker`);
+        if (answer?.show !== true) return { show: false };
+        return {
+            show: true,
+            existingFavorites: Array.isArray(answer.existingFavorites) ? answer.existingFavorites : undefined,
+        };
+    } catch (e) {
+        console.warn('shouldShowTopSitesPicker failed, skipping the picker', e);
+        return { show: false };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
  * A single place to handle all messages from the UI that update system settings.
  *
  * @param {import('./types').UpdateSystemValueEvent} action
- * @param {import("./messages").OnboardingMessages} messaging
+ * @param {import("../src/index.js").OnboardingPage} messaging
  * @param {ImportMeta['platform']} platform
  */
 async function handleSystemSettingUpdate(action, messaging, platform) {
