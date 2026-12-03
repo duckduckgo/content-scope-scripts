@@ -108,6 +108,9 @@ async function presentClick({ element, box, run }) {
     }
     agent().highlightField(element);
     await wait(CLICK_PAUSE_MS);
+    if (run === drawing) {
+        agent().forgetLastBox();
+    }
 }
 
 function clearHighlight() {

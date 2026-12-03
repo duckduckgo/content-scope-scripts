@@ -173,14 +173,33 @@ describe('broker protection assist overlays', () => {
             placeAt(go, { left: 10, top: 100, width: 80, height: 20 });
             const clicked = visualizer.recordClick(go);
             go.remove();
+            /** @type {{ hidden: boolean, left: string, top: string }[]} */
+            const drawn = [];
+            spyOn(AgentOverlay.prototype, 'highlightField').and.callFake(function (/** @type {Element | null} */ element) {
+                if (element) {
+                    const { cursor } = /** @type {AgentOverlay} */ (this);
+                    drawn.push({ hidden: cursor.classList.contains('hidden'), left: cursor.style.left, top: cursor.style.top });
+                }
+            });
+
+            await visualizer.presentClicks([clicked]);
+
+            expect(drawn).toEqual([{ hidden: false, left: '40px', top: '110px' }]);
+        });
+
+        it('stops pointing at a removed control once its click is drawn', async () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: 100, width: 80, height: 20 });
+            const clicked = visualizer.recordClick(go);
+            go.remove();
             const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
 
             await visualizer.presentClicks([clicked]);
 
             const overlay = /** @type {AgentOverlay} */ (moveCursor.calls.mostRecent().object);
-            expect(overlay.cursor.classList.contains('hidden')).toBe(false);
-            expect(overlay.cursor.style.left).toBe('40px');
-            expect(overlay.cursor.style.top).toBe('110px');
+            overlay.update();
+            expect(overlay.cursor.classList.contains('hidden')).toBe(true);
+            expect(overlay.cursorTarget).toBeNull();
         });
     });
 
