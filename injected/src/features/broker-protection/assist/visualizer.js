@@ -36,7 +36,11 @@ function agent() {
  * @returns {ClickedControl}
  */
 export function recordClick(element) {
-    return { element, box: pageBoxOf(element) };
+    try {
+        return { element, box: pageBoxOf(element) };
+    } catch {
+        return { element, box: null };
+    }
 }
 
 /**
