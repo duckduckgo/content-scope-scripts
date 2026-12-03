@@ -52,13 +52,14 @@ const DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ['#player-container-id', '#player-con
 const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // Present while YouTube's mobile controls layer is on screen; the skip button hides then, so it never covers it.
 // m.youtube.com and the mobile embed (Duck Player) draw their controls in #player-control-overlay, which gets fadein
-// while it shows. Desktop youtube.com and its embed (macOS, iPad) have no such layer, so there the button stays up
-// whether the controls show or not. No match means "controls hidden", so a broken selector leaves the button showing.
+// while it shows. Desktop youtube.com and its embed (macOS, iPad) have no such layer: there the button stays up and
+// updateSkip reads the player's ytp-autohide class instead. No match means "controls hidden", so a broken selector
+// leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
 
 // How long the skip button stays up after it appears for a segment, unless playback leaves the segment first. Counted
 // only while the video plays and the button is on screen, so a paused or buffering video keeps the button, and time
-// spent hidden while YouTube's controls show doesn't count against it.
+// spent while YouTube's controls show doesn't count against it.
 const SKIP_BUTTON_TIMEOUT_MS = 8000;
 // How long the "Undo Skip" button stays up after an automatic skip, in wall-clock time.
 const UNDO_TIMEOUT_MS = 5000;
@@ -97,7 +98,7 @@ ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
     --ddg-segmentskip-font-size: 13px;
     --ddg-segmentskip-bottom-duration: .2s;
 }
-${DESKTOP_PLAYER_SELECTOR}:not(.ytp-autohide) > .${SKIP_BUTTON_CLASS} {
+${DESKTOP_PLAYER_SELECTOR}:not(.ytp-autohide, .ytp-hide-controls) >.${SKIP_BUTTON_CLASS} {
     bottom: var(--ddg-segmentskip-controls-offset, 64px);
 }
 /* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. The row's
@@ -281,6 +282,8 @@ export class SegmentSkip extends ContentFeature {
     #controlsVisibleSelectors = DEFAULT_CONTROLS_VISIBLE_SELECTORS;
     /** @type {MutationObserver | null} re-checks the skip button when YouTube shows or hides its controls */
     #controlsObserver = null;
+    /** @type {ResizeObserver | null} re-places the skip button when its host resizes, e.g. on rotation while paused */
+    #hostResizeObserver = null;
     /** @type {Element | null} the element #controlsObserver watches */
     #controlsObserved = null;
     // The document holding the player. On Android Duck Player it is the embed's, since the script runs only in the top frame.
@@ -507,6 +510,10 @@ export class SegmentSkip extends ContentFeature {
             attributeFilter: ['class'],
             subtree: true,
         });
+        // The button's offsets are measured from the video, so a resize with no media or class event must re-place it.
+        this.#hostResizeObserver ??= new ResizeObserver(() => this.updateSkip());
+        this.#hostResizeObserver.disconnect();
+        this.#hostResizeObserver.observe(host);
         this.#controlsObserved = host;
     }
 
@@ -554,8 +561,9 @@ export class SegmentSkip extends ContentFeature {
 
     /**
      * Shows the skip button in `parent` as `kind`, sliding it in when it wasn't on screen. Showing it while it animates
-     * out turns it back around. While YouTube's controls show it slides away and stays mounted but hidden, so its
-     * countdown keeps the time already used, and slides in again once they fade.
+     * out turns it back around. On mobile, while YouTube's controls show it slides away and stays mounted but hidden, so
+     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible and
+     * moves above the controls; its countdown pauses while they show.
      * @param {Element} parent
      * @param {'skip' | 'undo'} kind
      * @param {boolean} visible
@@ -611,6 +619,7 @@ export class SegmentSkip extends ContentFeature {
         this.stopSkipButtonCountdown();
         this.#skipButtonFor = null;
         this.#controlsObserver?.disconnect();
+        this.#hostResizeObserver?.disconnect();
         this.#controlsObserved = null;
         if (!this.#skipButton?.host.isConnected || this.#skipButtonExit) return;
         const { host, collapsible } = this.#skipButton;
@@ -705,7 +714,8 @@ export class SegmentSkip extends ContentFeature {
             return;
         }
         const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
-        const controlsVisible = desktop ? !host.classList.contains('ytp-autohide') : this.controlsVisible();
+        // A desktop player without YouTube's controls (ytp-hide-controls) never autohides; treat it as controls hidden.
+        const controlsVisible = desktop ? !host.matches('.ytp-autohide, .ytp-hide-controls') : this.controlsVisible();
         const skipButton = this.showSkipButton(host, kind, desktop || !controlsVisible);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
@@ -735,8 +745,9 @@ export class SegmentSkip extends ContentFeature {
             // On m.youtube.com and Android Duck Player, the host can extend past the video's edges.
             const videoRect = video?.getBoundingClientRect();
             if (videoRect?.height) {
-                skipButton.style.bottom = `${Math.round(hostRect.bottom - videoRect.bottom) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
-                skipButton.style.right = `${Math.round(hostRect.right - videoRect.right) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+                // Clamped: a video scaled past the host (zoom to fill) would otherwise push the button out of it.
+                skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+                skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
             } else if (mobile) {
                 skipButton.style.bottom = '';
                 skipButton.style.right = '';
