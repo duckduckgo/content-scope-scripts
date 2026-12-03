@@ -126,7 +126,7 @@ export default class BrokerProtection extends ActionExecutorBase {
         const filled = [];
         const response = await execute(action, data, document, {
             onHandOff: (actionID) => this.messaging.notify('userTurnNeeded', { actionID }),
-            onClick: this.visualize ? (element) => clicked.push(element) : undefined,
+            onClick: this.visualize ? (element) => clicked.push(visualizer.recordClick(element)) : undefined,
             onFill: this.visualize ? (element) => filled.push(element) : undefined,
         });
         // Visualising runs inside retry(), so if it threw after a click or fill, retry() would run the action again.

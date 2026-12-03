@@ -1,8 +1,11 @@
 import { wait } from '../../../timer-utils.js';
 import { AgentOverlay, isInViewport } from './agent-overlay.js';
+import { pageBoxOf } from './overlay.js';
 
 /**
  * @import { PirAction, UserAssistAction, ActionResponse } from '../types.js'
+ * @import { PageBox } from './overlay.js'
+ * @typedef {{ element: HTMLElement, box: PageBox | null }} ClickedControl
  */
 
 const CLICK_PAUSE_MS = 200;
@@ -29,7 +32,15 @@ function agent() {
 }
 
 /**
- * @param {HTMLElement[]} clicked
+ * @param {HTMLElement} element
+ * @returns {ClickedControl}
+ */
+export function recordClick(element) {
+    return { element, box: pageBoxOf(element) };
+}
+
+/**
+ * @param {ClickedControl[]} clicked
  */
 export async function presentClicks(clicked) {
     const run = ++drawing;
@@ -63,29 +74,30 @@ export function hide() {
 }
 
 /**
- * @param {{ clicked: HTMLElement[], run: number }} options
+ * @param {{ clicked: ClickedControl[], run: number }} options
  */
 async function presentEach({ clicked, run }) {
-    for (const element of clicked) {
+    for (const { element, box } of clicked) {
         if (run !== drawing) {
             return;
         }
-        if (!element.isConnected || !isInViewport(element)) {
+        if (element.isConnected ? !isInViewport(element) : !box) {
             continue;
         }
-        await presentClick({ element, run });
+        await presentClick({ element, box, run });
     }
 }
 
 /**
- * @param {{ element: HTMLElement, run: number }} options
+ * @param {{ element: HTMLElement, box: PageBox | null, run: number }} options
  */
-async function presentClick({ element, run }) {
+async function presentClick({ element, box, run }) {
     await agent().moveCursor(element, {
         dx: 30,
-        dy: element.getBoundingClientRect().height / 2,
+        dy: (box?.height ?? element.getBoundingClientRect().height) / 2,
         label: isSubmitButton(element) ? 'Submitting' : 'Moving',
         scroll: false,
+        lastBox: box,
     });
     if (run !== drawing) {
         return;

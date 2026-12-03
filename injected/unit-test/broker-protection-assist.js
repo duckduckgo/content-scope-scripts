@@ -127,10 +127,25 @@ describe('broker protection assist overlays', () => {
             const scrollIntoView = spyOnScroll(go);
             const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
 
-            await visualizer.presentClicks([go]);
+            await visualizer.presentClicks([visualizer.recordClick(go)]);
 
             expect(scrollIntoView).not.toHaveBeenCalled();
             expect(moveCursor).not.toHaveBeenCalled();
+        });
+
+        it('draws a clicked control the page removed where it was clicked', async () => {
+            const go = byId('go');
+            placeAt(go, { left: 10, top: 100, width: 80, height: 20 });
+            const clicked = visualizer.recordClick(go);
+            go.remove();
+            const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
+
+            await visualizer.presentClicks([clicked]);
+
+            const overlay = /** @type {AgentOverlay} */ (moveCursor.calls.mostRecent().object);
+            expect(overlay.cursor.classList.contains('hidden')).toBe(false);
+            expect(overlay.cursor.style.left).toBe('40px');
+            expect(overlay.cursor.style.top).toBe('110px');
         });
     });
 });
