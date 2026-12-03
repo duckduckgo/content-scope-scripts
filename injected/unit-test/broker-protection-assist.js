@@ -159,10 +159,18 @@ describe('broker protection assist overlays', () => {
             const go = byId('go');
             placeAt(go, { left: 10, top: dom.window.innerHeight - 10, width: 80, height: 40 });
             const moveCursor = spyOn(AgentOverlay.prototype, 'moveCursor').and.callThrough();
+            /** @type {string[]} */
+            const cursorTops = [];
+            spyOn(AgentOverlay.prototype, 'highlightField').and.callFake(function (/** @type {Element | null} */ element) {
+                if (element) {
+                    cursorTops.push(/** @type {AgentOverlay} */ (this).cursor.style.top);
+                }
+            });
 
             await visualizer.presentClicks([visualizer.recordClick(go)]);
 
             expect(moveCursor).toHaveBeenCalledOnceWith(go, jasmine.objectContaining({ scroll: false }));
+            expect(cursorTops).toEqual([`${dom.window.innerHeight - 5}px`]);
         });
 
         it('does not draw a removed control whose saved spot is off screen', async () => {
