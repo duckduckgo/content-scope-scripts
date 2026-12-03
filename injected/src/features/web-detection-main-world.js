@@ -11,21 +11,21 @@ import WebDetection from './web-detection.js';
  */
 export default class WebDetectionMainWorld extends WebDetection {
     load() {
-        if (!inAboutSubframe()) super.load();
+        if (!inAboutDocument()) super.load();
     }
 
     init() {
-        if (!inAboutSubframe()) super.init();
+        if (!inAboutDocument()) super.init();
     }
 }
 
 /**
- * Whether this is an `about:` subframe, such as `about:blank` or `about:srcdoc`. The page-world bundle
+ * Whether this is an `about:` document, such as `about:blank` or `about:srcdoc`. The page-world bundle
  * runs in those so its protections reach them. This feature skips them, as the iOS isolated bundle
  * does, so pages with many blank frames don't pay for it.
  *
  * @returns {boolean}
  */
-function inAboutSubframe() {
-    return globalThis.location?.protocol === 'about:' && window.self !== window.top;
+function inAboutDocument() {
+    return window.location.protocol === 'about:';
 }

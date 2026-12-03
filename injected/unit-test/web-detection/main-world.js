@@ -1,5 +1,9 @@
 import WebDetectionMainWorld from '../../src/features/web-detection-main-world.js';
-import { detects, inTopFrame, mockFrame, report } from './support.js';
+import { detects, mockFrame, report } from './support.js';
+
+/**
+ * @typedef {import('../../src/features/web-detection/evaluate/breakage-entries.js').BreakageEntry} BreakageEntry
+ */
 
 /**
  * A `WebDetectionMainWorld` instance after `load` and `init`, with these feature settings.
@@ -24,15 +28,37 @@ function createMainWorldInstance(featureSettings) {
     return instance;
 }
 
+/**
+ * Mock a frame whose document URL has this protocol, until the returned function is called.
+ *
+ * @param {string} protocol
+ * @param {boolean} isTopFrame
+ * @returns {() => void}
+ */
+function mockDocument(protocol, isTopFrame) {
+    const restore = mockFrame(isTopFrame);
+    /** @type {any} */ (globalThis.window).location = { protocol };
+    return restore;
+}
+
 describe('WebDetectionMainWorld feature', () => {
-    describe('in the top frame', () => {
-        inTopFrame();
+    /** @type {() => void} */
+    let restore = () => {};
+    afterEach(() => restore());
+
+    /** @type {BreakageEntry[]} */
+    const DETECTED = [{ detectorId: 'group.detector', detected: true }];
+
+    describe('in an https: top frame', () => {
+        beforeEach(() => {
+            restore = mockDocument('https:', true);
+        });
 
         const detectors = { group: { detector: detects(true) } };
 
         it('runs the detectors under its own key', () => {
             const instance = createMainWorldInstance({ webDetectionMainWorld: { detectors } });
-            expect(report(instance)).toEqual([{ detectorId: 'group.detector', detected: true }]);
+            expect(report(instance)).toEqual(DETECTED);
         });
 
         it("doesn't run the detectors under `webDetection`", () => {
@@ -44,46 +70,18 @@ describe('WebDetectionMainWorld feature', () => {
     describe('in `about:` documents', () => {
         const anyFrame = [{ context: { top: true } }, { context: { frame: true } }];
         const detectors = { group: { detector: detects(true, { triggers: { breakageReport: { runConditions: anyFrame } } }) } };
-        /** @type {import('../../src/features/web-detection/evaluate/breakage-entries.js').BreakageEntry[]} */
-        const DETECTED = [{ detectorId: 'group.detector', detected: true }];
 
-        /** @type {PropertyDescriptor | undefined} */
-        let originalLocation;
-        /** @type {() => void} */
-        let restoreFrame = () => {};
-
-        beforeEach(() => {
-            originalLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
-        });
-
-        afterEach(() => {
-            restoreFrame();
-            if (originalLocation) Object.defineProperty(globalThis, 'location', originalLocation);
-            else delete (/** @type {any} */ (globalThis).location);
-        });
-
-        /**
-         * Report from a frame at a URL with this protocol.
-         *
-         * @param {string} protocol
-         * @param {boolean} isTopFrame
-         */
-        function reportIn(protocol, isTopFrame) {
-            Object.defineProperty(globalThis, 'location', { value: { protocol }, configurable: true, writable: true });
-            restoreFrame = mockFrame(isTopFrame);
-            return report(createMainWorldInstance({ webDetectionMainWorld: { detectors } }));
+        /** @type {Array<[string, string, boolean, BreakageEntry[]]>} */
+        const cases = [
+            ["doesn't run in an `about:` top frame", 'about:', true, []],
+            ["doesn't run in an `about:` subframe", 'about:', false, []],
+            ['runs a detector allowed in frames in an `https:` subframe', 'https:', false, DETECTED],
+        ];
+        for (const [name, protocol, isTopFrame, expected] of cases) {
+            it(name, () => {
+                restore = mockDocument(protocol, isTopFrame);
+                expect(report(createMainWorldInstance({ webDetectionMainWorld: { detectors } }))).toEqual(expected);
+            });
         }
-
-        it("doesn't run in an `about:` subframe, even for a detector that runs in frames", () => {
-            expect(reportIn('about:', false)).toEqual([]);
-        });
-
-        it('runs that detector in an `https:` subframe', () => {
-            expect(reportIn('https:', false)).toEqual(DETECTED);
-        });
-
-        it('runs in a top-level `about:` document', () => {
-            expect(reportIn('about:', true)).toEqual(DETECTED);
-        });
     });
 });
