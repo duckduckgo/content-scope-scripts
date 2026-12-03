@@ -91,6 +91,7 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
         amazon: t('topSitesPicker_site_amazon'),
         facebook: t('topSitesPicker_site_facebook'),
         netflix: t('topSitesPicker_site_netflix'),
+        wikipedia: t('topSitesPicker_site_wikipedia'),
     };
 
     return (
