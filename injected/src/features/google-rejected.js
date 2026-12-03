@@ -1,6 +1,8 @@
 import ContentFeature from '../content-feature';
 
 export default class GoogleRejected extends ContentFeature {
+    initImmediately = true;
+
     init() {
         try {
             if ('browsingTopics' in Document.prototype) {
