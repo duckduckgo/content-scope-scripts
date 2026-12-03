@@ -613,6 +613,10 @@
     "title": "Netflix works just like it does in other browsers.",
     "note": "Line on the Netflix card of the Top Sites picker step."
   },
+  "topSitesPicker_site_wikipedia": {
+    "title": "Open an article's sources with less tracking on those sites.",
+    "note": "Line on the Wikipedia card of the Top Sites picker step."
+  },
   "topSitesPicker_add": {
     "title": "Add to Favorites",
     "note": "Button on the Top Sites picker step that adds the picked sites to the user's favorites and moves on."
