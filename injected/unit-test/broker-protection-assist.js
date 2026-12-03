@@ -173,6 +173,34 @@ describe('broker protection assist overlays', () => {
             expect(cursorTops).toEqual([`${dom.window.innerHeight - 5}px`]);
         });
 
+        it('keeps the click cursor on the visible part of its control when the page scrolls during the draw', async () => {
+            const go = byId('go');
+            const height = dom.window.innerHeight;
+            placeAt(go, { left: 10, top: height - 10, width: 80, height: 80 });
+            /** @type {string[]} */
+            const cursorTops = [];
+            spyOn(AgentOverlay.prototype, 'highlightField').and.callFake(function (/** @type {Element | null} */ element) {
+                if (!element) {
+                    return;
+                }
+                const overlay = /** @type {AgentOverlay} */ (this);
+                cursorTops.push(overlay.cursor.style.top);
+                for (const box of [
+                    { top: -10, height: 80 },
+                    { top: -1000, height: 3000 },
+                    { top: height - 30, height: 80 },
+                ]) {
+                    placeAt(go, { left: 10, width: 80, ...box });
+                    overlay.update();
+                    cursorTops.push(overlay.cursor.style.top);
+                }
+            });
+
+            await visualizer.presentClicks([visualizer.recordClick(go)]);
+
+            expect(cursorTops).toEqual([`${height - 5}px`, '30px', `${height / 2}px`, `${height - 15}px`]);
+        });
+
         it('does not draw a removed control whose saved spot is off screen', async () => {
             const go = byId('go');
             placeAt(go, { left: 10, top: 5000, width: 80, height: 20 });

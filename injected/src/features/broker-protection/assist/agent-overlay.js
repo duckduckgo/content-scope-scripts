@@ -219,7 +219,22 @@ export class AgentOverlay extends Overlay {
         // Keep the cursor inside the element, even when it's narrower than the requested offset.
         const dx = Math.min(Math.max(target.dx, 0), Math.max(box.width - 12, 0));
         this.cursor.style.left = `${box.left + dx}px`;
-        this.cursor.style.top = `${box.top + target.dy}px`;
+        this.cursor.style.top = `${box.top + this.visibleDy(box, target.dy)}px`;
+    }
+
+    /**
+     * @param {{ top: number, height: number }} box
+     * @param {number} dy
+     */
+    visibleDy(box, dy) {
+        const viewportTop = -this.host.getBoundingClientRect().top;
+        const top = Math.max(box.top, viewportTop);
+        const bottom = Math.min(box.top + box.height, viewportTop + window.innerHeight);
+        const y = box.top + dy;
+        if (top >= bottom || (y >= top && y <= bottom)) {
+            return dy;
+        }
+        return (top + bottom) / 2 - box.top;
     }
 
     /**
