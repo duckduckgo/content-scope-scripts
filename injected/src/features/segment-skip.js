@@ -52,9 +52,10 @@ const DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ['#player-container-id', '#player-con
 const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // Present while YouTube's mobile controls layer is on screen; the skip button hides then, so it never covers it.
 // m.youtube.com and the embed (Duck Player) draw their controls in #player-control-overlay, which gets fadein while it
-// shows. On desktop Duck Player (macOS, Windows) it only pauses the countdown: the button stays up, as on desktop. Desktop youtube.com has
-// no such layer: there the button stays up and DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match
-// means "controls hidden", so a broken selector leaves the button showing.
+// shows. In Duck Player on the desktop site (macOS, Windows, iPad) the button stays up instead: the controls only move it
+// and pause its countdown. Desktop youtube.com has no such layer: there the button stays up and
+// DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match means "controls hidden", so a broken selector
+// leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
 // Matched against the desktop player itself: its controls show unless it autohides them or has none. A match raises the
 // button above the controls and pauses its countdown. No match, or an empty list, means "controls hidden".
@@ -72,10 +73,11 @@ const COLLAPSE_FADE_AT_MS = 620;
 const COLLAPSE_DONE_MS = 840;
 const OVERLAY_CLASS = 'ddg-segmentskip-overlay';
 const SKIP_BUTTON_CLASS = 'ddg-segmentskip-skip';
-// On the skip button in desktop Duck Player (macOS, Windows): the embed draws YouTube's mobile controls, but the button gets the desktop size.
+// On the skip button on platforms used with a mouse: the smaller desktop size. Touch platforms keep the larger one, also
+// on the desktop site (iPad).
 const DESKTOP_SIZE_CLASS = 'desktop-size';
-// Platforms used with a mouse, where Duck Player's embed shows its mobile controls layer on every hover.
-const DESKTOP_EMBED_PLATFORMS = ['macos', 'windows'];
+// Platforms used with a mouse.
+const DESKTOP_PLATFORMS = ['macos', 'windows'];
 const MOBILE_SKIP_BUTTON_BOTTOM = 16;
 const MOBILE_SKIP_BUTTON_RIGHT = 12;
 // On <html> while playback is inside a segment or the skip or undo button is up. Set on the root, not the player,
@@ -95,10 +97,9 @@ const STYLES = `
    button itself lives in the host's closed shadow root, so only its placement is styled from here. */
 .${SKIP_BUTTON_CLASS} { position: absolute; right: 12px; bottom: 72px; z-index: 1000; pointer-events: auto; }
 #player-container-id > .${SKIP_BUTTON_CLASS} { right: ${MOBILE_SKIP_BUTTON_RIGHT}px; bottom: ${MOBILE_SKIP_BUTTON_BOTTOM}px; }
-#player-container-id > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS} {
-    --ddg-segmentskip-padding: 16px 14px;
-}
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}, #player-controls > .${SKIP_BUTTON_CLASS}.${DESKTOP_SIZE_CLASS} {
+/* Sized by input, not by site: 48px for touch, 36px with a mouse. */
+.${SKIP_BUTTON_CLASS} { --ddg-segmentskip-padding: 16px 14px; }
+.${SKIP_BUTTON_CLASS}.${DESKTOP_SIZE_CLASS} {
     --ddg-segmentskip-padding: 10px 12px;
     --ddg-segmentskip-gap: 6px;
     --ddg-segmentskip-font-size: 13px;
@@ -110,10 +111,9 @@ ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
 ${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
     bottom: var(--ddg-segmentskip-controls-offset, 64px);
 }
-/* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. On desktop Duck Player
-   the row's height changes with the player, so updateSkip measures it and overrides the bottom offset when the row is
-   found; on mobile Duck Player updateSkip pins the button to the video's corner instead. */
-#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
+/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner, or, on the desktop site
+   while the controls show, above the controls layer's bottom row, which holds the fullscreen button. */
+#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; --ddg-segmentskip-bottom-duration: .2s; }
 `;
 const SKIP_BUTTON_STYLES = `
 /* Hidden until .on: off the right edge. Removing .on plays the same transition back. The host moves, not the button,
@@ -737,13 +737,16 @@ export class SegmentSkip extends ContentFeature {
             return;
         }
         const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
-        // Desktop Duck Player's embed draws YouTube's mobile controls layer, but with a mouse they show on every hover, so
-        // the button stays up as on desktop. It already sits above the layer's bottom row, so it never covers it.
-        const desktopEmbed = host.id === 'player-controls' && DESKTOP_EMBED_PLATFORMS.includes(this.platform.name);
+        const desktopPlatform = DESKTOP_PLATFORMS.includes(this.platform.name);
+        // Duck Player's embed draws YouTube's mobile controls layer everywhere. Where YouTube serves its desktop site (a
+        // desktop platform, or iPad, whose user agent has no "Mobile" token), the button stays up as on desktop
+        // youtube.com and moves above the controls while they show.
+        const desktopEmbed =
+            host.id === 'player-controls' && (desktopPlatform || (this.platform.name === 'ios' && !/\bMobile\b/.test(navigator.userAgent)));
         const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
         const skipButton = this.showSkipButton(host, kind, desktop || desktopEmbed || !controlsVisible);
         skipButton.classList.toggle('controls-up', desktop && controlsVisible);
-        skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopEmbed);
+        skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopPlatform);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
             this.#skipButtonFor = uuid;
@@ -768,22 +771,23 @@ export class SegmentSkip extends ContentFeature {
         const mobile = host.id === 'player-container-id';
         if (!mobile && host.id !== 'player-controls') return;
         const hostRect = host.getBoundingClientRect();
-        if (mobile || !desktopEmbed) {
-            // On m.youtube.com and mobile Duck Player the host can extend past the video's edges (the embed letterboxes
-            // it), so pin the button to the video's corner. It shows only while the controls are hidden: nothing to clear.
-            const videoRect = video?.getBoundingClientRect();
-            if (videoRect?.height) {
-                // Clamped: a video scaled past the host (zoom to fill) would otherwise push the button out of it.
-                skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
-                skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
-            } else if (mobile) {
-                skipButton.style.bottom = '';
-                skipButton.style.right = '';
-            }
-            return;
+        // The host can extend past the video's edges (the embed letterboxes it), so the button is placed from the video.
+        const videoRect = video?.getBoundingClientRect();
+        // Desktop-site Duck Player with its controls up: clear the layer's bottom row, which holds the fullscreen button.
+        const row = desktopEmbed && controlsVisible ? host.querySelector('.player-controls-bottom') : null;
+        if (row) {
+            skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
+        } else if (videoRect?.height) {
+            // Clamped: a video scaled past the host (zoom to fill) would otherwise push the button out of it.
+            skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+        } else if (mobile) {
+            skipButton.style.bottom = '';
         }
-        const row = host.querySelector('.player-controls-bottom');
-        if (row) skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
+        if (videoRect?.height) {
+            skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+        } else if (mobile) {
+            skipButton.style.right = '';
+        }
     }
 
     /**
