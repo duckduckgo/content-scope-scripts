@@ -728,16 +728,19 @@ export class SegmentSkip extends ContentFeature {
                 skipButton.style.removeProperty('--ddg-segmentskip-controls-offset');
             }
         }
-        if (host.id !== 'player-controls') return;
+        const mobile = host.id === 'player-container-id';
+        if (!mobile && host.id !== 'player-controls') return;
         const hostRect = host.getBoundingClientRect();
-        if (this.#doc !== document) {
-            // Android's Duck Player embed: the host fills the embed's viewport, which in fullscreen letterboxes the video.
-            // The button only shows while the controls are hidden, so it has nothing to clear: pin it to the video's
-            // bottom-right corner, as on m.youtube.com.
+        if (mobile || this.#doc !== document) {
+            // On m.youtube.com and Android Duck Player, the host can extend past the video's edges.
             const videoRect = video?.getBoundingClientRect();
-            if (!videoRect?.height) return;
-            skipButton.style.bottom = `${Math.round(hostRect.bottom - videoRect.bottom) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
-            skipButton.style.right = `${Math.round(hostRect.right - videoRect.right) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+            if (videoRect?.height) {
+                skipButton.style.bottom = `${Math.round(hostRect.bottom - videoRect.bottom) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+                skipButton.style.right = `${Math.round(hostRect.right - videoRect.right) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+            } else if (mobile) {
+                skipButton.style.bottom = '';
+                skipButton.style.right = '';
+            }
             return;
         }
         const row = host.querySelector('.player-controls-bottom');

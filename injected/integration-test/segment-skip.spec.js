@@ -300,8 +300,15 @@ test.describe('SegmentSkip', () => {
         const button = page.locator(`#player-container-id > ${SKIP_BUTTON}`);
         await expect(button).toBeVisible();
         await expect(button).toHaveCSS('height', '48px');
-        await expect(button).toHaveCSS('bottom', '16px');
-        await expect(button).toHaveCSS('right', '12px');
+        await expect
+            .poll(() =>
+                button.evaluate((element) => {
+                    const buttonRect = element.getBoundingClientRect();
+                    const videoRect = /** @type {HTMLVideoElement} */ (document.querySelector('video')).getBoundingClientRect();
+                    return { bottom: videoRect.bottom - buttonRect.bottom, right: videoRect.right - buttonRect.right };
+                }),
+            )
+            .toEqual({ bottom: 16, right: 12 });
         await setControlsVisible(page, true);
         await expect(page.locator(SKIP_BUTTON)).toBeHidden();
         await setControlsVisible(page, false);
