@@ -95,7 +95,7 @@ async function presentClick({ element, box, run }) {
     await agent().moveCursor(element, {
         dx: 30,
         dy: (box?.height ?? element.getBoundingClientRect().height) / 2,
-        label: isSubmitButton(element) ? 'Submitting' : 'Moving',
+        label: clickLabel(element),
         scroll: false,
         lastBox: box,
     });
@@ -142,8 +142,14 @@ async function replayField({ field, budgetMs }) {
 /**
  * @param {HTMLElement} element
  */
-function isSubmitButton(element) {
-    return (element instanceof HTMLButtonElement || element instanceof HTMLInputElement) && element.type === 'submit';
+function clickLabel(element) {
+    if ((element instanceof HTMLButtonElement || element instanceof HTMLInputElement) && element.type === 'submit') {
+        return 'Submitting';
+    }
+    if (element instanceof HTMLOptionElement || element.getAttribute('role') === 'option') {
+        return 'Selecting';
+    }
+    return 'Moving';
 }
 
 /**

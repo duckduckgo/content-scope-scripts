@@ -104,7 +104,8 @@ export class AgentOverlay extends Overlay {
     async pointAt({ field, budgetMs }) {
         const deadline = performance.now() + budgetMs;
         const dy = field.getBoundingClientRect().height / 2;
-        await this.moveToField({ field, dy, label: 'Moving', budgetMs });
+        const label = field instanceof HTMLSelectElement ? 'Selecting' : 'Moving';
+        await this.moveToField({ field, dy, label, budgetMs });
         await waitUntil(deadline);
     }
 

@@ -119,6 +119,17 @@ describe('broker protection assist overlays', () => {
             expect(overlay.cursorTarget).toBeNull();
         });
 
+        it('says Selecting while it points at a dropdown', async () => {
+            const select = dom.window.document.createElement('select');
+            dom.window.document.body.append(select);
+            const labels = spyOn(AgentOverlay.prototype, 'setCursorLabel').and.callThrough();
+
+            await agentOverlay().pointAt({ field: select, budgetMs: 0 });
+
+            expect(labels).toHaveBeenCalledWith('Selecting');
+            expect(labels).not.toHaveBeenCalledWith('Moving');
+        });
+
         it('does not scroll to a target outside the viewport when asked not to', () => {
             const go = byId('go');
             placeAt(go, { left: 10, top: 5000, width: 80, height: 20 });
@@ -141,6 +152,19 @@ describe('broker protection assist overlays', () => {
 
             expect(scrollIntoView).not.toHaveBeenCalled();
             expect(moveCursor).not.toHaveBeenCalled();
+        });
+
+        it('says Selecting while it clicks a dropdown option', async () => {
+            const doc = dom.window.document;
+            doc.body.insertAdjacentHTML('beforeend', '<ul><li id="ca" role="option">California</li></ul>');
+            const option = byId('ca');
+            placeAt(option, { left: 10, top: 100, width: 80, height: 20 });
+            const labels = spyOn(AgentOverlay.prototype, 'setCursorLabel').and.callThrough();
+
+            await visualizer.presentClicks([visualizer.recordClick(option)]);
+
+            expect(labels).toHaveBeenCalledWith('Selecting');
+            expect(labels).not.toHaveBeenCalledWith('Moving');
         });
 
         it('draws a clicked control the page removed where it was clicked', async () => {
