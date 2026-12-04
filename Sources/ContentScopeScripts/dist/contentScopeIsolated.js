@@ -16269,9 +16269,12 @@ ul.messages {
     ".YtProgressBarLineHost",
     ".YtmProgressBarProgressBarLine"
   ];
-  var DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ["#player-container-id", "#player-controls", "#movie_player", ".html5-video-player"];
+  var DESKTOP_PLAYER_SELECTORS = ["#movie_player", ".html5-video-player"];
+  var DESKTOP_PLAYER_SELECTOR = `:is(${DESKTOP_PLAYER_SELECTORS.join(", ")})`;
+  var DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ["#player-container-id", "#player-controls", ...DESKTOP_PLAYER_SELECTORS];
   var DEFAULT_AD_SHOWING_SELECTORS = [".ad-showing"];
   var DEFAULT_CONTROLS_VISIBLE_SELECTORS = ["#player-control-overlay.fadein"];
+  var DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [":not(.ytp-autohide):not(.ytp-hide-controls)"];
   var SKIP_BUTTON_TIMEOUT_MS = 8e3;
   var UNDO_TIMEOUT_MS = 5e3;
   var SLIDE_OUT_MS = 450;
@@ -16279,6 +16282,10 @@ ul.messages {
   var COLLAPSE_DONE_MS = 840;
   var OVERLAY_CLASS = "ddg-segmentskip-overlay";
   var SKIP_BUTTON_CLASS = "ddg-segmentskip-skip";
+  var DESKTOP_SIZE_CLASS = "desktop-size";
+  var DESKTOP_PLATFORMS = ["macos", "windows"];
+  var MOBILE_SKIP_BUTTON_BOTTOM = 16;
+  var MOBILE_SKIP_BUTTON_RIGHT = 12;
   var BUSY_ATTR = "data-ddg-segmentskip-busy";
   var STYLES = `
 /* Duck Player's in-player "Watch in Duck Player" icon sits where the skip button does; keep it out of the way. */
@@ -16293,24 +16300,43 @@ ul.messages {
 /* Skip button host: bottom-right over the video, above the progress bar, like YouTube's own "Skip ad" button. The
    button itself lives in the host's closed shadow root, so only its placement is styled from here. */
 .${SKIP_BUTTON_CLASS} { position: absolute; right: 12px; bottom: 72px; z-index: 1000; pointer-events: auto; }
-#player-container-id > .${SKIP_BUTTON_CLASS} { right: 8px; bottom: 40px; }
-/* Embed: the fullscreen button sits in the top-right of the controls layer's bottom row; clear it. The row's
-   height changes with orientation, so updateSkip measures it and overrides the bottom offset when the row is found. */
-#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
+#player-container-id > .${SKIP_BUTTON_CLASS} { right: ${MOBILE_SKIP_BUTTON_RIGHT}px; bottom: ${MOBILE_SKIP_BUTTON_BOTTOM}px; }
+/* Sized by input, not by site: 48px for touch, 36px with a mouse. */
+.${SKIP_BUTTON_CLASS} { --ddg-segmentskip-padding: 16px 14px; }
+.${SKIP_BUTTON_CLASS}.${DESKTOP_SIZE_CLASS} {
+    --ddg-segmentskip-padding: 10px 12px;
+    --ddg-segmentskip-gap: 6px;
+    --ddg-segmentskip-font-size: 13px;
+}
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
+    right: 16px; bottom: 16px;
+    --ddg-segmentskip-bottom-duration: .2s;
+}
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
+    bottom: var(--ddg-segmentskip-controls-offset, 64px);
+}
+/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner, or, on the desktop site
+   while the controls show, above the controls layer's bottom row, which holds the fullscreen button. */
+#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; --ddg-segmentskip-bottom-duration: .2s; }
 `;
   var SKIP_BUTTON_STYLES = `
 /* Hidden until .on: off the right edge. Removing .on plays the same transition back. The host moves, not the button,
    so the hit area moves with what the user sees. */
 :host {
     transform: translateX(calc(100% + 24px)); opacity: 0;
-    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease;
+    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
 }
 :host(.on) { transform: none; opacity: 1; }
 /* Exit after a tap, phase 2 (.out): fade and shrink. Phase 1 (.collapse) is on the button below. */
-:host(.collapse.out) { opacity: 0; transform: scale(.85); transition: opacity .2s ease, transform .2s ease; }
+:host(.collapse.out) {
+    opacity: 0; transform: scale(.85);
+    transition: opacity .2s ease, transform .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+}
 button {
-    all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 20px;
-    border-radius: 999px; background: #242323; color: #fff; font: 700 16px/16px Roboto, Arial, sans-serif;
+    all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center;
+    gap: var(--ddg-segmentskip-gap, 8px); padding: var(--ddg-segmentskip-padding, 12px 20px);
+    border-radius: 999px; background: #242323; color: #fff;
+    font: 700 var(--ddg-segmentskip-font-size, 16px)/16px Roboto, Arial, sans-serif;
     white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.08);
     transition: gap .32s cubic-bezier(.4, 0, .2, 1), padding .32s cubic-bezier(.4, 0, .2, 1), transform .1s;
 }
@@ -16392,7 +16418,7 @@ img { display: block; width: 16px; height: 16px; }
       });
     });
   }
-  var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _controlsObserver, _controlsObserved, _doc, _locale;
+  var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _desktopControlsVisibleSelectors, _controlsObserver, _hostResizeObserver, _controlsObserved, _doc, _locale;
   var SegmentSkip = class extends ContentFeature {
     constructor() {
       super(...arguments);
@@ -16439,8 +16465,11 @@ img { display: block; width: 16px; height: 16px; }
       __privateAdd(this, _skipButtonHostSelectors, DEFAULT_SKIP_BUTTON_HOST_SELECTORS);
       __privateAdd(this, _adShowingSelectors, DEFAULT_AD_SHOWING_SELECTORS);
       __privateAdd(this, _controlsVisibleSelectors, DEFAULT_CONTROLS_VISIBLE_SELECTORS);
+      __privateAdd(this, _desktopControlsVisibleSelectors, DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS);
       /** @type {MutationObserver | null} re-checks the skip button when YouTube shows or hides its controls */
       __privateAdd(this, _controlsObserver, null);
+      /** @type {ResizeObserver | null} re-places the skip button when its host resizes, e.g. on rotation while paused */
+      __privateAdd(this, _hostResizeObserver, null);
       /** @type {Element | null} the element #controlsObserver watches */
       __privateAdd(this, _controlsObserved, null);
       // The document holding the player. On Android Duck Player it is the embed's, since the script runs only in the top frame.
@@ -16479,6 +16508,10 @@ img { display: block; width: 16px; height: 16px; }
       __privateSet(this, _skipButtonHostSelectors, this.selectorsSetting("skipButtonHostSelectors", DEFAULT_SKIP_BUTTON_HOST_SELECTORS));
       __privateSet(this, _adShowingSelectors, this.selectorsSetting("adShowingSelectors", DEFAULT_AD_SHOWING_SELECTORS));
       __privateSet(this, _controlsVisibleSelectors, this.selectorsSetting("controlsVisibleSelectors", DEFAULT_CONTROLS_VISIBLE_SELECTORS));
+      __privateSet(this, _desktopControlsVisibleSelectors, this.selectorsSetting(
+        "desktopControlsVisibleSelectors",
+        DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS
+      ));
       if (this.platform.name === "android" && frame.isTop && isNoCookieOrigin(origin) && !window.location.pathname.startsWith("/embed/")) {
         __privateSet(this, _doc, await duckPlayerEmbedDocument());
         const style = __privateGet(this, _doc).createElement("style");
@@ -16605,6 +16638,13 @@ img { display: block; width: 16px; height: 16px; }
       return findFirstVisible(__privateGet(this, _doc), __privateGet(this, _controlsVisibleSelectors)) !== null;
     }
     /**
+     * Desktop youtube.com: the player's controls are on screen. The button stays up, raised above them.
+     * @param {Element} player
+     */
+    desktopControlsVisible(player) {
+      return __privateGet(this, _desktopControlsVisibleSelectors).some((selector) => player.matches(selector));
+    }
+    /**
      * Toggling the controls changes only classes: no media event fires, and a paused video sends no timeupdate. So while
      * the button is mounted, class changes in its host's subtree re-check it. The host contains the controls on every
      * known surface (the player on desktop, its container or controls layer on mobile).
@@ -16621,6 +16661,9 @@ img { display: block; width: 16px; height: 16px; }
         attributeFilter: ["class"],
         subtree: true
       });
+      __privateGet(this, _hostResizeObserver) ?? __privateSet(this, _hostResizeObserver, new ResizeObserver(() => this.updateSkip()));
+      __privateGet(this, _hostResizeObserver).disconnect();
+      __privateGet(this, _hostResizeObserver).observe(host);
       __privateSet(this, _controlsObserved, host);
     }
     /**
@@ -16660,8 +16703,9 @@ img { display: block; width: 16px; height: 16px; }
     }
     /**
      * Shows the skip button in `parent` as `kind`, sliding it in when it wasn't on screen. Showing it while it animates
-     * out turns it back around. While YouTube's controls show it slides away and stays mounted but hidden, so its
-     * countdown keeps the time already used, and slides in again once they fade.
+     * out turns it back around. On mobile, while YouTube's controls show it slides away and stays mounted but hidden, so
+     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible and
+     * moves above the controls; its countdown pauses while they show.
      * @param {Element} parent
      * @param {'skip' | 'undo'} kind
      * @param {boolean} visible
@@ -16677,7 +16721,12 @@ img { display: block; width: 16px; height: 16px; }
         label.textContent = this.localized(kind === "undo" ? "undoSkipButton" : "skipButton");
       }
       const moved = host.parentElement !== parent;
-      if (moved) parent.append(host);
+      if (moved) {
+        host.style.bottom = "";
+        host.style.right = "";
+        host.style.removeProperty("--ddg-segmentskip-controls-offset");
+        parent.append(host);
+      }
       if (!visible) {
         if (host.classList.contains("on")) {
           host.classList.remove("on");
@@ -16709,6 +16758,7 @@ img { display: block; width: 16px; height: 16px; }
       this.stopSkipButtonCountdown();
       __privateSet(this, _skipButtonFor, null);
       __privateGet(this, _controlsObserver)?.disconnect();
+      __privateGet(this, _hostResizeObserver)?.disconnect();
       __privateSet(this, _controlsObserved, null);
       if (!__privateGet(this, _skipButton)?.host.isConnected || __privateGet(this, _skipButtonExit)) return;
       const { host, collapsible } = __privateGet(this, _skipButton);
@@ -16788,8 +16838,13 @@ img { display: block; width: 16px; height: 16px; }
         this.hideSkipButton();
         return;
       }
-      const controlsVisible = this.controlsVisible();
-      const skipButton = this.showSkipButton(host, kind, !controlsVisible);
+      const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
+      const desktopPlatform = DESKTOP_PLATFORMS.includes(this.platform.name);
+      const desktopEmbed = host.id === "player-controls" && (desktopPlatform || this.platform.name === "ios" && !/\bMobile\b/.test(navigator.userAgent));
+      const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
+      const skipButton = this.showSkipButton(host, kind, desktop || desktopEmbed || !controlsVisible);
+      skipButton.classList.toggle("controls-up", desktop && controlsVisible);
+      skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopPlatform);
       if (skippable && __privateGet(this, _skipButtonFor) !== uuid) {
         this.stopSkipButtonCountdown();
         __privateSet(this, _skipButtonFor, uuid);
@@ -16801,17 +16856,32 @@ img { display: block; width: 16px; height: 16px; }
       } else {
         this.stopSkipButtonCountdown();
       }
-      if (host.id !== "player-controls") return;
-      const hostRect = host.getBoundingClientRect();
-      if (__privateGet(this, _doc) !== document) {
-        const videoRect = video?.getBoundingClientRect();
-        if (!videoRect?.height) return;
-        skipButton.style.bottom = `${Math.round(hostRect.bottom - videoRect.bottom) + 40}px`;
-        skipButton.style.right = `${Math.round(hostRect.right - videoRect.right) + 8}px`;
-        return;
+      if (desktop && controlsVisible) {
+        const bar = host.querySelector(".ytp-chrome-bottom")?.getBoundingClientRect();
+        const offset = bar?.height ? host.getBoundingClientRect().bottom - bar.top : 0;
+        if (offset > 0) {
+          skipButton.style.setProperty("--ddg-segmentskip-controls-offset", `${offset + 24}px`);
+        } else {
+          skipButton.style.removeProperty("--ddg-segmentskip-controls-offset");
+        }
       }
-      const row = host.querySelector(".player-controls-bottom");
-      if (row) skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
+      const mobile = host.id === "player-container-id";
+      if (!mobile && host.id !== "player-controls") return;
+      const hostRect = host.getBoundingClientRect();
+      const videoRect = video?.getBoundingClientRect();
+      const row = desktopEmbed && controlsVisible ? host.querySelector(".player-controls-bottom") : null;
+      if (row) {
+        skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
+      } else if (videoRect?.height) {
+        skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+      } else if (mobile) {
+        skipButton.style.bottom = "";
+      }
+      if (videoRect?.height) {
+        skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+      } else if (mobile) {
+        skipButton.style.right = "";
+      }
     }
     /**
      * Localized copy for a key: the bundled locale, then bundled English.
@@ -16890,7 +16960,9 @@ img { display: block; width: 16px; height: 16px; }
   _skipButtonHostSelectors = new WeakMap();
   _adShowingSelectors = new WeakMap();
   _controlsVisibleSelectors = new WeakMap();
+  _desktopControlsVisibleSelectors = new WeakMap();
   _controlsObserver = new WeakMap();
+  _hostResizeObserver = new WeakMap();
   _controlsObserved = new WeakMap();
   _doc = new WeakMap();
   _locale = new WeakMap();
@@ -17633,7 +17705,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: void 0,
       injectName: "apple-isolated",
-      contentScopeScriptsVersion: "23.18.0"
+      contentScopeScriptsVersion: "23.19.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
