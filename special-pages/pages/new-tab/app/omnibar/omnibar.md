@@ -60,6 +60,7 @@ Without the flag (older native), the pick is shared through `omnibar_setConfig` 
   - `enableAskAiSuggestion` — when `false`, hides the inline "Ask Duck.ai: <query>" entry in the suggestions dropdown. Missing/undefined is treated as `true` (default `true`). Does not affect the Duck.ai mode pill or any other AI affordance — those remain governed by `enableAi`
   - `enableAttachTabs` — when `true`, the omnibar shows the page context entry point and accepts `@` mentions for attaching open tabs as context. Requires native to handle `omnibar_getOpenTabs` and `omnibar_getTabContent` (default `false`).
   - `showSuggestedPrompts` — when `true`, shows the Duck.ai suggested-prompt chips below the input in Duck.ai mode: "How Duck.ai Works", "Chat Suggestions" and, when `enableImageGeneration` is on, "Create & Edit Images". Selecting a prompt sends `omnibar_submitChat` straight away, with `suggestedPromptId` set to the prompt's catalog ID and without `aiTermsAccepted`. "Edit Photo" turns on Create Image and opens the image picker instead. Native counts Duck.ai prompts sent from the NTP and pushes `false` once enough have been sent (default `false`).
+  - `promptSuggestions` — `{ image, file, createImage }`, each an array of `{ id, label, text, selection? }` chips with copy already localized. While the prompt is empty, the page shows one set inside the Duck.ai composer: `image` when only images are attached, `file` when only files are attached, `createImage` when Create Image is on with nothing attached. Any other mix shows none; attached tabs and pasted text alone pick no set. Clicking a chip puts its `text` in the input without sending, then selects `selection` (a UTF-16 `{ start, length }` range in `text`) or puts the caret at the end. While a set shows, the `showSuggestedPrompts` chips keep only "How Duck.ai Works". Absent or `null` shows no chips.
   - `screenshotModes` — capture modes (`"dragToSelect"`, `"selectWindowOrDisplay"`) listed, in order, under "Add Screenshot" in the paperclip menu. Absent or empty hides the screenshot UI. Requires native to handle `omnibar_captureScreenshot`. The row is disabled while a capture is pending, at the image cap, when the model cannot take images, or when the prompt is blocked.
   - `enablePastedAttachments` — when `true`, pasting into the Duck.ai prompt attaches copied images and files (see [Paste](#paste)). When `false` or absent, paste is left to the browser (text only) (default `false`). The page needs no native support to paste; the flag lets native roll the behaviour out and switch it off remotely.
   - `enablePastedText` — when `true`, a long text paste becomes a pasted-text chip and the prompt is capped (see [Pasted text](#pasted-text)). Requires native to forward `textPasted` from `omnibar_submitChat` (default `false`).
@@ -266,6 +267,12 @@ Files dragged onto the Duck.ai prompt (e.g. from Finder) are attached like picke
 ### `omnibar_launcherPromoShown`
 - Sent the first time per page load that the `launcherPromo` drawer is revealed on composer focus.
 
+### `omnibar_promptSuggestionsShown`
+- Sent with `{ set }` each time a row of `promptSuggestions` chips appears.
+
+### `omnibar_promptSuggestionClicked`
+- Sent with `{ set, id }` when the user clicks a `promptSuggestions` chip.
+
 ### `omnibar_selectLauncherPromoCta`
 - Sent when the user activates the `launcherPromo` button. Native runs the action and pushes the updated config.
 
@@ -307,6 +314,7 @@ Files dragged onto the Duck.ai prompt (e.g. from Finder) are attached like picke
   - `images` — array of `{ data, format }` objects for attached images. Omitted when no images are attached.
   - `launcherPromoVisible` — `true` when the `launcherPromo` drawer was on screen as the prompt went out; native treats the prompt as passing over it. Omitted otherwise.
   - `pageContext` — array of {@link "NewTab Messages".PageContext} objects echoed back from `omnibar_getTabContent`. Each entry **always** includes `tabId` so native can attribute attachments to their source tab. Omitted when no tabs are attached so existing native handlers continue to work unchanged.
+  - `promptSuggestion` — `{ set, id }` of the `promptSuggestions` chip whose text was put in the input, even if the user then edited it. Omitted for typed prompts.
   - `aiTermsAccepted` — `true` when this submission accepts Duck.ai's terms. See [Duck.ai terms](#duckai-terms). Omitted otherwise.
 - example payloads:
 
