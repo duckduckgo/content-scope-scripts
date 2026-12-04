@@ -201,6 +201,47 @@ test.describe('omnibar prompt suggestions', () => {
         expect(params.images).toHaveLength(1);
     });
 
+    test('a chip filled before a switch to Search and back is still sent, and only once', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness);
+
+        await omnibar.fileInput().setInputFiles(IMAGE);
+        await chips(omnibar).filter({ hasText: 'Image suggestion 2' }).click();
+        await omnibar.searchTab().click();
+        await expect(omnibar.searchInput()).toHaveValue('Image suggestion 2 text');
+        await omnibar.aiTab().click();
+        await omnibar.submitChat();
+
+        const sent = await omnibar.lastSubmitChatParams();
+        expect(sent.chat).toBe('Image suggestion 2 text');
+        expect(sent.promptSuggestion).toEqual({ set: 'image', id: 'image-2' });
+
+        await omnibar.chatInput().fill('my own words');
+        await omnibar.submitChat();
+
+        const next = await omnibar.lastSubmitChatParams(2);
+        expect(next.chat).toBe('my own words');
+        expect(next.promptSuggestion).toBeUndefined();
+    });
+
+    test('a chip filled before switching NTP tabs and back is still sent', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness, { tabs: 'true', 'tabs.debug': 'true' });
+
+        await omnibar.fileInput().setInputFiles(IMAGE);
+        await chips(omnibar).filter({ hasText: 'Image suggestion 3' }).click();
+        await omnibar.didSwitchToTab('02', ['01', '02']);
+        await expect(omnibar.chatInput()).toHaveValue('');
+        await omnibar.didSwitchToTab('01', ['01', '02']);
+        await expect(omnibar.chatInput()).toHaveValue('Image suggestion 3 text');
+        await omnibar.submitChat();
+
+        const sent = await omnibar.lastSubmitChatParams();
+        expect(sent.promptSuggestion).toEqual({ set: 'image', id: 'image-3' });
+    });
+
     test('a typed chat carries no chip', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);
         const { omnibar } = harness;

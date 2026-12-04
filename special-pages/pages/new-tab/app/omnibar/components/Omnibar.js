@@ -16,7 +16,7 @@ import { SuggestionsList } from './SuggestionsList';
 import { AiChatsList } from './AiChatsList';
 import { AiChatsProvider, useAiChatsContext } from './AiChatsProvider';
 import { TabSwitcher } from './TabSwitcher';
-import { useQueryWithLocalPersistence } from './PersistentOmnibarValuesProvider.js';
+import { PromptSuggestionOrigins, useQueryWithLocalPersistence } from './PersistentOmnibarValuesProvider.js';
 import { Popover } from '../../components/Popover';
 import { useDrawerControls, useDrawerEventListeners } from '../../components/Drawer';
 import { Trans } from '../../../../../shared/components/TranslationsProvider.js';
@@ -57,7 +57,6 @@ import { promptSuggestionSet } from './prompt-suggestions/promptSuggestionSet.js
  * @typedef {import('../../../types/new-tab.js').OpenTarget} OpenTarget
  * @typedef {import('../../../types/new-tab.js').SubmitChatAction} SubmitChatAction
  * @typedef {import('../../../types/new-tab.js').PromptSuggestion} PromptSuggestion
- * @typedef {import('../../../types/new-tab.js').PromptSuggestionSet} PromptSuggestionSet
  */
 
 /** Long enough to swallow a double-click on a suggested prompt. */
@@ -372,10 +371,7 @@ function AiChatContent({
     const submittingRef = useRef(false);
     const [imageWarning, setImageWarning] = useState(false);
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
-    /** The chip whose text is in the composer; it stays the origin through edits until the input is cleared. */
-    const [promptSuggestionOrigin, setPromptSuggestionOrigin] = useState(
-        /** @type {{ set: PromptSuggestionSet, id: string } | null} */ (null),
-    );
+    const [promptSuggestionOrigin, setPromptSuggestionOrigin] = PromptSuggestionOrigins.useStateWithLocalPersistence(tabId);
     const { imageState, fileState, textPastedState } = useAttachmentsContext();
 
     const hasAttachedImages = imageState.attachedImages.length > 0;
@@ -495,6 +491,7 @@ function AiChatContent({
             };
 
             onSubmit(action);
+            setPromptSuggestionOrigin(null);
             imageState.clearAttachedImages();
             screenshotCapture.clearCaptureError();
             fileState.clearAttachedFiles();
@@ -595,7 +592,7 @@ function AiChatContent({
 
     useEffect(() => {
         if (query === '') setPromptSuggestionOrigin(null);
-    }, [query]);
+    }, [query, setPromptSuggestionOrigin]);
 
     /** @param {PromptSuggestion} chip */
     const handleSelectPromptSuggestion = (chip) => {

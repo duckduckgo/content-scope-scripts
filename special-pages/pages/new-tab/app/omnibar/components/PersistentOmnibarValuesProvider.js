@@ -12,6 +12,7 @@ import { PersistentValue } from '../../tabs/PersistentValue.js';
  * @typedef {import("./chat-tools/tab-attachment/useTabAttachments.js").AttachedTabEntry} AttachedTabEntry
  * @typedef {import("./chat-tools/text-pasted/useTextPasted.js").AttachedTextPasted} AttachedTextPasted
  * @typedef {import("./modelPick.js").ModelPick} ModelPick
+ * @typedef {import("../../../types/new-tab.js").PromptSuggestionSet} PromptSuggestionSet
  */
 
 const TextInputContext = createContext(/** @type {PersistentValue<string>|null} */ (null));
@@ -156,6 +157,8 @@ export const TextPastedAttachments = /** @type {() => PersistentList<AttachedTex
 export const OpenTabsList = /** @type {() => PersistentList<TabMetadata>} */ (createPersistentList)();
 export const AttachmentPrivacyGrant = createPersistentState(false);
 export const ModelPicks = createPersistentState(/** @type {ModelPick | null} */ (null));
+/** The chip whose text is in the composer; it stays the origin through edits until the input is cleared. */
+export const PromptSuggestionOrigins = createPersistentState(/** @type {{ set: PromptSuggestionSet, id: string } | null} */ (null));
 
 /**
  * A normal set-state, but with values recorded. Must be used when the Omnibar Service is ready
