@@ -309,6 +309,17 @@ test.describe('selectionTools', () => {
         expect(menu.selectedTextKey).toBe(selectedTextKey(browserText));
     });
 
+    test('leaves out text hidden by display or visibility where the engine has no checkVisibility', async ({ page }, testInfo) => {
+        // WebKit before Safari 17.4, which older macOS versions still run, has no Element.checkVisibility.
+        await page.addInitScript(() => {
+            delete (/** @type {any} */ (Element.prototype).checkVisibility);
+        });
+        const collector = await setup(page, testInfo);
+        await selectContents(page, '#hidden-by-style');
+        const { text } = await reportedWith(collector, 'Shown');
+        expect(text.replace(/\s+/g, ' ').trim()).toBe('Shown words here.');
+    });
+
     test('keeps the line breaks between blocks, with hidden text left out or not', async ({ page, browserName }, testInfo) => {
         const collector = await setup(page, testInfo);
         // With nothing hidden the report is the browser's own text. WebKit's puts a blank line after the heading's margin.

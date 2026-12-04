@@ -265,7 +265,11 @@ function isHidden(element, seen) {
         // display: contents have no box of their own to go by.
         const hasOwnBox = element !== document.documentElement && element !== document.body && style.display !== 'contents';
         const box = element.getBoundingClientRect();
+        // Engines without checkVisibility, such as WebKit before Safari 17.4, reach here with display: none and
+        // visibility: hidden still unchecked.
         hidden =
+            style.display === 'none' ||
+            style.visibility !== 'visible' ||
             parseFloat(style.fontSize) < MIN_READABLE_FONT_PX ||
             (alphaOf(style.color) < MIN_VISIBLE_ALPHA && !clippedToText) ||
             parseFloat(style.opacity) < MIN_VISIBLE_ALPHA ||
