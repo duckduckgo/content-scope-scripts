@@ -290,6 +290,38 @@ test.describe('omnibar prompt suggestions', () => {
         await expect(omnibar.createImageSuggestionsTab()).toBeVisible();
     });
 
+    for (const [arrangement, arrange] of /** @type {const} */ ([
+        // With the suggested-prompt tabs on, the page has a second file input; the composer's comes first.
+        ['an image attached', (/** @type {OmnibarPage} */ omnibar) => omnibar.fileInput().first().setInputFiles(IMAGE)],
+        ['Create Image on', turnOnCreateImage],
+    ])) {
+        test(`with ${arrangement}, the chips push the How Duck.ai Works tab down instead of covering it`, async ({ page }, workerInfo) => {
+            const harness = setup(page, workerInfo);
+            const { omnibar } = harness;
+            await openOmnibar(harness, { 'omnibar.showSuggestedPrompts': 'true' });
+            await page.setViewportSize({ width: 1000, height: 900 });
+
+            await arrange(omnibar);
+            await expect(chips(omnibar)).toHaveCount(4);
+            await page.getByRole('tab', { name: 'Open the How Duck.ai Works panel' }).click();
+
+            await expect(page.getByRole('tabpanel')).toBeVisible();
+        });
+    }
+
+    test('without the suggested-prompt tabs, the chips take no room below the omnibar', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness);
+        const root = omnibar.context().locator('[data-mode]');
+        const before = await root.boundingBox();
+
+        await turnOnCreateImage(omnibar);
+        await expectChips(omnibar, CREATE_IMAGE_LABELS);
+
+        expect((await root.boundingBox())?.height).toBe(before?.height);
+    });
+
     test('saves screenshots of each set', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);
         const { omnibar } = harness;
