@@ -3,8 +3,9 @@ import { compileDetector } from '../../src/features/web-detection/compile/compil
 import { EvaluationContext } from '../../src/features/web-detection/evaluate/context.js';
 import { NativeReader } from '../../src/features/web-detection/evaluate/native-reader.js';
 import { createDetectorState, runDetector } from '../../src/features/web-detection/evaluate/run.js';
-import { TaskReadCache } from '../../src/features/web-detection/evaluate/task-read-cache.js';
+import { ContextReadCache, FrameReadCache } from '../../src/features/web-detection/evaluate/read-cache.js';
 import { pageSources } from '../../src/features/web-detection/sources/index.js';
+import { readsAttributes } from '../../src/features/web-detection/sources/text.js';
 import {
     REPORT,
     RENDERED,
@@ -560,29 +561,29 @@ describe('WebDetection sources', () => {
         });
     });
 
-    describe('reads in a task', () => {
+    describe('reads through one cache', () => {
         const PAGE = '<div id="a"><p>adblocker detected</p></div><div id="b"><p>adblocker detected</p></div>';
 
         /**
-         * Run detectors one after another on one page, each with its own state, all in `task`.
+         * Run detectors one after another on one page, each with its own state, sharing one cache of page reads.
          * `between` runs after each detector, as a detector's `call` could change the page.
          *
          * @param {string} body
          * @param {RawDetectorConfig[]} detectors
          * @param {object} [options]
          * @param {(document: Document) => void} [options.between]
-         * @param {(i: number) => TaskReadCache} [options.taskFor] - the task of the i-th detector
+         * @param {(i: number) => ContextReadCache} [options.readsFor] - the cache of the i-th detector
          */
-        function runInTask(body, detectors, { between = () => {}, taskFor } = {}) {
+        function runSharing(body, detectors, { between = () => {}, readsFor } = {}) {
             const window = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`).window;
             const originalDocument = globalThis.document;
             globalThis.document = window.document;
-            const shared = new TaskReadCache();
+            const shared = new ContextReadCache();
             try {
                 return detectors.map((detector, i) => {
                     const compiled = compileDetector(detector, pageSources(window));
                     const state = createDetectorState();
-                    const ctx = new EvaluationContext(readerFor(window, compiled), state.names, taskFor?.(i) ?? shared);
+                    const ctx = new EvaluationContext(readerFor(window, compiled), state.names, readsFor?.(i) ?? shared);
                     const result = runDetector(compiled, state, ctx);
                     between(window.document);
                     return { ...result, names: ctx.runNames };
@@ -592,8 +593,8 @@ describe('WebDetection sources', () => {
             }
         }
 
-        /** The `match` result of each detector `runInTask` runs. */
-        const matches = (/** @type {Parameters<typeof runInTask>} */ ...args) => runInTask(...args).map((result) => result.match);
+        /** The `match` result of each detector `runSharing` runs. */
+        const matches = (/** @type {Parameters<typeof runSharing>} */ ...args) => runSharing(...args).map((result) => result.match);
 
         /** @param {Document} document */
         const clearText = (document) => {
@@ -604,11 +605,11 @@ describe('WebDetection sources', () => {
         const matching = (text) => ({ match: { text }, actions: REPORT });
         const wall = (/** @type {Partial<TextBody>} */ extra = {}) =>
             matching({ xpath: RENDERED, pattern: 'adblocker detected', ...extra });
-        const newTask = () => new TaskReadCache();
+        const newReads = () => new ContextReadCache();
 
-        it('reads an XPath selection once for the detectors of a task, and the page again in a new task', () => {
+        it('reads an XPath selection once for the detectors sharing a cache, and the page again with a new one', () => {
             expect(matches(PAGE, [wall(), wall()], { between: clearText })).toEqual([true, true]);
-            expect(matches(PAGE, [wall(), wall()], { between: clearText, taskFor: newTask })).toEqual([true, false]);
+            expect(matches(PAGE, [wall(), wall()], { between: clearText, readsFor: newReads })).toEqual([true, false]);
         });
 
         it('shares a selection by expression and root', () => {
@@ -616,10 +617,10 @@ describe('WebDetection sources', () => {
             expect(matches(PAGE, detectors, { between: clearText })).toEqual([true, true, false, false]);
         });
 
-        it("reads an element's text once for the detectors of a task", () => {
+        it("reads an element's text once for the detectors sharing a cache", () => {
             const detector = matching({ selector: 'p', pattern: 'adblocker detected' });
             expect(matches(PAGE, [detector, detector], { between: clearText })).toEqual([true, true]);
-            expect(matches(PAGE, [detector, detector], { between: clearText, taskFor: newTask })).toEqual([true, false]);
+            expect(matches(PAGE, [detector, detector], { between: clearText, readsFor: newReads })).toEqual([true, false]);
         });
 
         it('gives each detector the text a detector that stopped early left unread', () => {
@@ -632,15 +633,447 @@ describe('WebDetection sources', () => {
 
         it('counts the same matches from a shared selection', () => {
             const counting = { actions: { define: { n: { text: { xpath: RENDERED, pattern: 'detected' }, using: 'length' } } } };
-            expect(runInTask(PAGE, [counting, counting]).map((result) => result.names.get('n'))).toEqual([2, 2]);
+            expect(runSharing(PAGE, [counting, counting]).map((result) => result.names.get('n'))).toEqual([2, 2]);
         });
 
         it('records an invalid expression as a failure in each detector that names it', () => {
             const detector = matching({ xpath: '//[', pattern: 'x' });
-            const results = runInTask(PAGE, [detector, detector]);
+            const results = runSharing(PAGE, [detector, detector]);
             expect(results.map((result) => result.match)).toEqual(['aborted', 'aborted']);
             expect(results[0].failedAt).toBeDefined();
             expect(results[1].failedAt).toBe(results[0].failedAt);
         });
+    });
+
+    describe('reads across tasks', () => {
+        const PAGE = '<p>adblocker detected</p><div id="host"></div>';
+        const wall = (/** @type {Partial<TextBody>} */ extra = {}) => ({
+            match: { text: { xpath: RENDERED, pattern: 'adblocker detected', ...extra } },
+            actions: REPORT,
+        });
+        const hiddenAware = wall({ xpath: '//p[not(@hidden)]/text()' });
+        const paragraphText = { match: { text: { selector: 'p', pattern: 'adblocker detected' } }, actions: REPORT };
+        const inShadow = wall({
+            xpath: './/text()',
+            root: { only: { element: { selector: '#host' } }, using: 'shadowRoot' },
+        });
+
+        /** A macrotask, after which the observer's callback has run. */
+        const delivered = () => new Promise((resolve) => setTimeout(resolve));
+
+        /**
+         * A page whose tasks share one `FrameReadCache`, each running its detectors with their own state.
+         * `evaluations` counts the XPath expressions evaluated against the page. The cache captures the
+         * window's `MutationObserver` and `Node`, and the timers of this realm, which `jasmine.clock()`
+         * mocks when it is installed first, from `global`.
+         *
+         * @param {object} [options]
+         * @param {number | null} [options.maxAgeMs]
+         * @param {boolean} [options.configured] - whether `configure` is called with `maxAgeMs`
+         * @param {(window: any) => void} [options.beforeCache] - runs before the cache captures the window's globals
+         */
+        function framePage({ maxAgeMs = 1000, configured = true, beforeCache = () => {} } = {}) {
+            const window = new JSDOM(`<!DOCTYPE html><html><body>${PAGE}</body></html>`).window;
+            window.document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p>adblocker detected</p>';
+            const probe = window.document.createExpression('.', null);
+            const evaluations = spyOn(Object.getPrototypeOf(probe), 'evaluate').and.callThrough();
+            beforeCache(window);
+            /** @type {Record<string, any>} */
+            const global = {
+                MutationObserver: window.MutationObserver,
+                MutationRecord: window.MutationRecord,
+                Node: window.Node,
+                setTimeout: globalThis.setTimeout,
+                clearTimeout: globalThis.clearTimeout,
+                queueMicrotask: globalThis.queueMicrotask,
+            };
+            const cache = new FrameReadCache(global);
+            if (configured) cache.configure(maxAgeMs);
+            return {
+                window,
+                global,
+                cache,
+                evaluations,
+                /** @param {RawDetectorConfig[]} detectors */
+                task(detectors) {
+                    const originalDocument = globalThis.document;
+                    globalThis.document = window.document;
+                    try {
+                        return detectors.map((detector) => {
+                            const compiled = compileDetector(detector, pageSources(window));
+                            const state = createDetectorState();
+                            return runDetector(compiled, state, new EvaluationContext(readerFor(window, compiled), state.names, cache))
+                                .match;
+                        });
+                    } finally {
+                        globalThis.document = originalDocument;
+                    }
+                },
+            };
+        }
+
+        it('reads an XPath selection once across tasks while the page is unchanged', () => {
+            const page = framePage();
+            expect(page.task([wall()])).toEqual([true]);
+            expect(page.task([wall(), wall()])).toEqual([true, true]);
+            expect(page.evaluations).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads the page again in a task after it changed', async () => {
+            const page = framePage();
+            expect(page.task([wall()])).toEqual([true]);
+            page.window.document.querySelector('p').textContent = 'nothing here';
+            await delivered();
+            expect(page.task([wall()])).toEqual([false]);
+        });
+
+        it('reads the page again after a change in the same call stack, whose record the observer has not delivered', () => {
+            const page = framePage();
+            expect(page.task([wall()])).toEqual([true]);
+            page.window.document.querySelector('p').firstChild.data = 'nothing here';
+            expect(page.task([wall()])).toEqual([false]);
+        });
+
+        it("reads an element's text again after it changed", async () => {
+            const page = framePage();
+            const detector = { match: { text: { selector: 'p', pattern: 'adblocker detected' } }, actions: REPORT };
+            expect(page.task([detector])).toEqual([true]);
+            page.window.document.querySelector('p').textContent = 'nothing here';
+            await delivered();
+            expect(page.task([detector])).toEqual([false]);
+        });
+
+        it('keeps a selection through an attribute change, unless its expression reads attributes', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            await delivered();
+            expect(page.task([hiddenAware])).toEqual([false]);
+
+            const unread = framePage();
+            expect(unread.task([wall()])).toEqual([true]);
+            unread.window.document.querySelector('p').setAttribute('hidden', '');
+            await delivered();
+            expect(unread.task([wall()])).toEqual([true]);
+            expect(unread.evaluations).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the reads that do not depend on attributes through an attribute change', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware, paragraphText])).toEqual([true, true, true]);
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            await delivered();
+            const textContent = spyOnProperty(page.window.Node.prototype, 'textContent').and.callThrough();
+            expect(page.task([wall(), hiddenAware, paragraphText])).toEqual([true, false, true]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
+            expect(textContent).not.toHaveBeenCalled();
+        });
+
+        it('keeps the reads that do not depend on attributes through an attribute change in the same call stack', () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            expect(page.task([wall(), hiddenAware])).toEqual([true, false]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
+        });
+
+        it('reads everything again after changes that include more than attributes', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            const paragraph = page.window.document.querySelector('p');
+            paragraph.setAttribute('hidden', '');
+            paragraph.firstChild.data = 'adblocker detected!';
+            await delivered();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, false]);
+            expect(page.evaluations).toHaveBeenCalledTimes(4);
+        });
+
+        it('observes a root without its attributes once no value kept depends on them, and with them again when one does', async () => {
+            /** @type {jasmine.Spy} */
+            let observe = jasmine.createSpy();
+            const page = framePage({
+                beforeCache: (window) => {
+                    observe = spyOn(window.MutationObserver.prototype, 'observe').and.callThrough();
+                },
+            });
+            const { document } = page.window;
+            page.task([hiddenAware]);
+            expect(observe.calls.mostRecent().args).toEqual([document, jasmine.objectContaining({ attributes: true })]);
+            document.querySelector('p').setAttribute('data-x', '1');
+            await delivered();
+            expect(observe.calls.mostRecent().args).toEqual([document, jasmine.objectContaining({ attributes: false })]);
+            page.task([hiddenAware]);
+            expect(observe.calls.mostRecent().args).toEqual([document, jasmine.objectContaining({ attributes: true })]);
+        });
+
+        it('tells attribute changes apart by the record type getter captured before the page runs', async () => {
+            const page = framePage();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, true]);
+            Object.defineProperty(page.window.MutationRecord.prototype, 'type', { get: () => 'childList', configurable: true });
+            page.window.document.querySelector('p').setAttribute('hidden', '');
+            await delivered();
+            expect(page.task([wall(), hiddenAware])).toEqual([true, false]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
+        });
+
+        it('reads an XPath selection in a shadow root once across tasks while it is unchanged', () => {
+            const page = framePage();
+            expect(page.task([inShadow])).toEqual([true]);
+            expect(page.task([inShadow])).toEqual([true]);
+            expect(page.evaluations).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads a shadow root again after a change inside it', async () => {
+            const page = framePage();
+            expect(page.task([inShadow])).toEqual([true]);
+            page.window.document.querySelector('#host').shadowRoot.querySelector('p').textContent = 'nothing here';
+            await delivered();
+            expect(page.task([inShadow])).toEqual([false]);
+        });
+
+        describe('with a mock clock', () => {
+            beforeEach(() => jasmine.clock().install());
+            afterEach(() => jasmine.clock().uninstall());
+
+            it('reads the page again once a max age in ms has passed', () => {
+                const page = framePage({ maxAgeMs: 500 });
+                page.task([wall()]);
+                jasmine.clock().tick(499);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(1);
+                jasmine.clock().tick(1);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(2);
+            });
+
+            it('counts the max age in ms again from the first value kept after the page changed', () => {
+                const page = framePage({ maxAgeMs: 500 });
+                page.task([wall()]);
+                jasmine.clock().tick(100);
+                page.window.document.querySelector('p').firstChild.data = 'adblocker detected again';
+                jasmine.clock().tick(100);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(2);
+                jasmine.clock().tick(350);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(2);
+                jasmine.clock().tick(150);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(3);
+            });
+
+            it('keeps a value kept after an expiry for the whole max age, however many values were kept before it', () => {
+                const page = framePage({ maxAgeMs: 500 });
+                page.task([wall()]);
+                jasmine.clock().tick(100);
+                page.task([hiddenAware]);
+                jasmine.clock().tick(100);
+                page.task([inShadow]);
+                jasmine.clock().tick(350);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(4);
+                // A timer started by the value kept at 100 ms would drop it here, before its max age
+                jasmine.clock().tick(100);
+                page.task([wall()]);
+                expect(page.evaluations).toHaveBeenCalledTimes(4);
+            });
+
+            it('keeps reads past any time with a `null` max age, until the page changes', () => {
+                const page = framePage({ maxAgeMs: null });
+                page.task([wall()]);
+                jasmine.clock().tick(24 * 60 * 60 * 1000);
+                expect(page.task([wall()])).toEqual([true]);
+                expect(page.evaluations).toHaveBeenCalledTimes(1);
+                page.window.document.querySelector('p').firstChild.data = 'nothing here';
+                expect(page.task([wall()])).toEqual([false]);
+            });
+        });
+
+        it('shares reads within a call stack with a max age of 0, and reads the page again after it', async () => {
+            const page = framePage({ maxAgeMs: 0 });
+            page.task([wall()]);
+            page.task([wall()]);
+            expect(page.evaluations).toHaveBeenCalledTimes(1);
+            await Promise.resolve();
+            page.task([wall()]);
+            expect(page.evaluations).toHaveBeenCalledTimes(2);
+        });
+
+        it('reads the page again after a change in the same call stack with a max age of 0', () => {
+            const page = framePage({ maxAgeMs: 0 });
+            expect(page.task([wall()])).toEqual([true]);
+            page.window.document.querySelector('p').firstChild.data = 'nothing here';
+            expect(page.task([wall()])).toEqual([false]);
+        });
+
+        it('stops observing at the first change', async () => {
+            /** @type {jasmine.Spy | undefined} */
+            let disconnect;
+            const page = framePage({
+                beforeCache: (window) => {
+                    disconnect = spyOn(window.MutationObserver.prototype, 'disconnect').and.callThrough();
+                },
+            });
+            page.task([wall()]);
+            const p = page.window.document.querySelector('p');
+            p.textContent = 'first';
+            await delivered();
+            p.textContent = 'second';
+            await delivered();
+            expect(disconnect).toHaveBeenCalledTimes(1);
+        });
+
+        it('creates no observer until a value is kept', () => {
+            let created = 0;
+            const page = framePage({
+                beforeCache: (window) => {
+                    window.MutationObserver = class extends window.MutationObserver {
+                        /** @param {MutationCallback} callback */
+                        constructor(callback) {
+                            super(callback);
+                            created++;
+                        }
+                    };
+                },
+            });
+            page.task([{ match: { element: { selector: 'p' } }, actions: REPORT }]);
+            expect(created).toBe(0);
+            page.task([wall(), wall()]);
+            expect(created).toBe(1);
+        });
+
+        for (const [name, options] of /** @type {const} */ ([
+            ['configured with `undefined`', { maxAgeMs: undefined, configured: true }],
+            ['before `configure`', { configured: false }],
+        ])) {
+            it(`shares reads within a call stack, with no observer, ${name}`, async () => {
+                let created = 0;
+                const page = framePage({
+                    ...options,
+                    beforeCache: (window) => {
+                        window.MutationObserver = class extends window.MutationObserver {
+                            /** @param {MutationCallback} callback */
+                            constructor(callback) {
+                                super(callback);
+                                created++;
+                            }
+                        };
+                    },
+                });
+                if (options.configured) page.cache.configure(undefined);
+                expect(page.task([wall()])).toEqual([true]);
+                page.window.document.querySelector('p').firstChild.data = 'nothing here';
+                expect(page.task([wall()])).toEqual([true]);
+                await Promise.resolve();
+                expect(page.task([wall()])).toEqual([false]);
+                expect(page.evaluations).toHaveBeenCalledTimes(2);
+                expect(created).toBe(0);
+            });
+        }
+
+        for (const maxAgeMs of [1000, 0]) {
+            it(`calls the globals it captured, not those the page replaces after (max age ${maxAgeMs})`, async () => {
+                const page = framePage({ maxAgeMs });
+                const replaced = jasmine.createSpy('replaced').and.throwError('replaced');
+                const { MutationObserver, Node } = page.window;
+                for (const name of ['observe', 'takeRecords', 'disconnect']) MutationObserver.prototype[name] = replaced;
+                Node.prototype.getRootNode = replaced;
+                for (const name of ['setTimeout', 'clearTimeout', 'queueMicrotask']) page.global[name] = replaced;
+
+                expect(page.task([wall(), wall()])).toEqual([true, true]);
+                page.window.document.querySelector('p').firstChild.data = 'nothing here';
+                expect(page.task([wall()])).toEqual([false]);
+                page.window.document.querySelector('p').firstChild.data = 'adblocker detected';
+                await delivered();
+                expect(page.task([wall()])).toEqual([true]);
+                expect(page.evaluations).toHaveBeenCalledTimes(3);
+                expect(replaced).not.toHaveBeenCalled();
+            });
+        }
+
+        it('keeps nothing once released', () => {
+            const page = framePage({ maxAgeMs: null });
+            page.task([wall()]);
+            page.cache.release();
+            page.task([wall()]);
+            page.task([wall()]);
+            expect(page.evaluations).toHaveBeenCalledTimes(3);
+        });
+
+        it('shares reads within a call stack only where the global has no MutationObserver', async () => {
+            const cache = new FrameReadCache({ queueMicrotask: globalThis.queueMicrotask });
+            cache.configure(null);
+            const compute = jasmine.createSpy('compute').and.returnValue('text');
+            const node = {};
+            cache.of(node, 'k', compute, false);
+            cache.of(node, 'k', compute, false);
+            expect(compute).toHaveBeenCalledTimes(1);
+            await Promise.resolve();
+            cache.of(node, 'k', compute, false);
+            expect(compute).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps nothing where the global has neither a MutationObserver nor queueMicrotask', () => {
+            const cache = new FrameReadCache({});
+            cache.configure(null);
+            const compute = jasmine.createSpy('compute').and.returnValue('text');
+            const node = {};
+            cache.of(node, 'k', compute, false);
+            cache.of(node, 'k', compute, false);
+            expect(compute).toHaveBeenCalledTimes(2);
+        });
+
+        it('reads a detached root again after the page inserts it', () => {
+            const page = framePage({ maxAgeMs: null });
+            const { document } = page.window;
+            const overlay = document.createElement('div');
+            overlay.setAttribute('hidden', '');
+            document.body.append(overlay);
+            const dialog = document.createElement('div');
+            dialog.textContent = 'adblocker detected';
+            page.window.adwall = { dialog };
+            const detector = wall({ xpath: './/text()[not(ancestor::*[@hidden])]', root: { api: 'adwall.dialog' } });
+            expect(page.task([detector])).toEqual([true]);
+            overlay.append(dialog);
+            expect(page.task([detector])).toEqual([false]);
+        });
+
+        it('keeps no value read in a detached subtree while it checks for changes', () => {
+            const page = framePage({ maxAgeMs: null });
+            const compute = jasmine.createSpy('compute').and.returnValue('text');
+            const node = page.window.document.createElement('div');
+            page.cache.of(node, 'k', compute, false);
+            page.cache.of(node, 'k', compute, false);
+            expect(compute).toHaveBeenCalledTimes(2);
+        });
+
+        it('shares a value read in a detached subtree within a call stack with no check for changes', () => {
+            const page = framePage({ configured: false });
+            const compute = jasmine.createSpy('compute').and.returnValue('text');
+            const node = page.window.document.createElement('div');
+            page.cache.of(node, 'k', compute, false);
+            page.cache.of(node, 'k', compute, false);
+            expect(compute).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('readsAttributes', () => {
+        /** @type {Array<[string, boolean]>} */
+        const cases = [
+            ['//p[@hidden]/text()', true],
+            ['//p/attribute::title', true],
+            ['//p/namespace::*', true],
+            ["id('main')//text()", true],
+            ['id ("main")//text()', true],
+            ["//p[lang('en')]/text()", true],
+            ['//p/text()', false],
+            ['//body//text()[not(ancestor::script)]', false],
+            ['//div[contains(@class, "a")]', true],
+        ];
+        for (const [expression, expected] of cases) {
+            it(`is ${expected} for ${expression}`, () => {
+                expect(readsAttributes(expression)).toBe(expected);
+            });
+        }
     });
 });
