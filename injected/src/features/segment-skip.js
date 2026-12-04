@@ -65,7 +65,7 @@ const DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [':not(.ytp-autohide):not(.yt
 // only while the video plays and the button is on screen, so a paused or buffering video keeps the button, and time
 // spent while YouTube's controls show doesn't count against it.
 const SKIP_BUTTON_TIMEOUT_MS = 8000;
-// How long the "Undo Skip" button stays up after an automatic skip, in wall-clock time.
+// How long the "Undo Skip" button stays up after an automatic skip, excluding time hidden by YouTube's controls.
 const UNDO_TIMEOUT_MS = 5000;
 // Exit timings, matching the transitions in SKIP_BUTTON_STYLES.
 const SLIDE_OUT_MS = 450;
@@ -276,6 +276,10 @@ export class SegmentSkip extends ContentFeature {
     #undoSegment = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     #undoTimer;
+    /** @type {HTMLVideoElement | null} */
+    #controlsDismissalVideo = null;
+    #undoMsLeft = 0;
+    #undoCountdownStart = 0;
     /** @type {string | null} uuid of the segment the skip button is showing for */
     #skipButtonFor = null;
     /** @type {string | null} uuid of the segment whose skip button timed out; stays hidden until playback leaves it */
@@ -388,8 +392,18 @@ export class SegmentSkip extends ContentFeature {
         );
         this.#doc.addEventListener(
             'seeked',
-            () => {
+            (event) => {
                 this.#undoSeekPending = false;
+                if (event.target === this.#controlsDismissalVideo) {
+                    const undo = this.#undoSegment;
+                    this.#controlsDismissalVideo = null;
+                    // YouTube can show its controls again when the seek completes. Let it finish handling the jump.
+                    requestAnimationFrame(() => {
+                        if (!undo || this.#undoSegment !== undo) return;
+                        this.dismissControls();
+                        this.updateSkip();
+                    });
+                }
                 this.updateSkip();
             },
             true,
@@ -507,6 +521,16 @@ export class SegmentSkip extends ContentFeature {
         return findFirstVisible(this.#doc, this.#controlsVisibleSelectors) !== null;
     }
 
+    dismissControls() {
+        const controls = findFirstVisible(this.#doc, this.#controlsVisibleSelectors);
+        if (controls?.id !== 'player-control-overlay') return;
+        // Use YouTube's own toggle so the next tap can reopen the controls normally.
+        const toggle = /** @type {HTMLButtonElement | null | undefined} */ (
+            controls.parentElement?.querySelector('button#player-controls-a11y-toggle')
+        );
+        toggle?.click();
+    }
+
     /**
      * Desktop youtube.com: the player's controls are on screen. The button stays up, raised above them.
      * @param {Element} player
@@ -568,18 +592,36 @@ export class SegmentSkip extends ContentFeature {
      * @param {{ start: number, end: number }} segment
      */
     offerUndo(segment) {
-        clearTimeout(this.#undoTimer);
+        this.clearUndo();
         this.#undoSegment = segment;
+        this.#undoMsLeft = UNDO_TIMEOUT_MS;
+    }
+
+    /** @param {boolean} controlsVisible */
+    updateUndoCountdown(controlsVisible) {
+        if (!this.#undoSegment) return;
+        if (controlsVisible) {
+            if (this.#undoTimer !== undefined) {
+                clearTimeout(this.#undoTimer);
+                this.#undoTimer = undefined;
+                this.#undoMsLeft -= Date.now() - this.#undoCountdownStart;
+            }
+            return;
+        }
+        if (this.#undoTimer !== undefined) return;
+        this.#undoCountdownStart = Date.now();
         this.#undoTimer = setTimeout(() => {
-            this.#undoSegment = null;
+            this.clearUndo();
             // Not just hideSkipButton: a paused video fires no timeupdate, and the busy flag must clear too.
             this.updateSkip();
-        }, UNDO_TIMEOUT_MS);
+        }, this.#undoMsLeft);
     }
 
     clearUndo() {
         clearTimeout(this.#undoTimer);
+        this.#undoTimer = undefined;
         this.#undoSegment = null;
+        this.#controlsDismissalVideo = null;
     }
 
     /**
@@ -716,11 +758,13 @@ export class SegmentSkip extends ContentFeature {
             this.#undoSeekPending = false;
         }
         if (this.#skipSegment?.uuid !== this.#seekedInto) this.#seekedInto = null;
+        let autoSkipped = false;
         if (video && this.#skipSegment && this.#skipMode === 'auto' && !this.#seekedInto && !this.#undoPlayback) {
             const end = this.skipTo(video, this.#skipSegment);
             this.offerUndo({ start: this.#skipSegment.start, end });
             // Playback is past the segment now; fall through to show the undo button.
             this.#skipSegment = null;
+            autoSkipped = true;
         }
         const uuid = this.#skipSegment?.uuid ?? null;
         // Leaving the segment forgets its timeout, so coming back to it shows the button again.
@@ -733,6 +777,7 @@ export class SegmentSkip extends ContentFeature {
         this.#doc.documentElement.toggleAttribute(BUSY_ATTR, Boolean(uuid || kind));
         const host = kind ? findFirstVisible(this.#doc, this.#skipButtonHostSelectors) : null;
         if (!host || !kind) {
+            this.updateUndoCountdown(false);
             this.hideSkipButton();
             return;
         }
@@ -743,8 +788,15 @@ export class SegmentSkip extends ContentFeature {
         // youtube.com and moves above the controls while they show.
         const desktopEmbed =
             host.id === 'player-controls' && (desktopPlatform || (this.platform.name === 'ios' && !/\bMobile\b/.test(navigator.userAgent)));
+        const staysVisibleWithControls = desktop || desktopEmbed;
+        if (autoSkipped && !staysVisibleWithControls) {
+            if (video?.seeking) this.#controlsDismissalVideo = video;
+            else this.dismissControls();
+        }
         const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
-        const skipButton = this.showSkipButton(host, kind, desktop || desktopEmbed || !controlsVisible);
+        const visible = staysVisibleWithControls || !controlsVisible;
+        this.updateUndoCountdown(!visible);
+        const skipButton = this.showSkipButton(host, kind, visible);
         skipButton.classList.toggle('controls-up', desktop && controlsVisible);
         skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopPlatform);
         if (skippable && this.#skipButtonFor !== uuid) {
