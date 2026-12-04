@@ -914,6 +914,43 @@ test.describe('onboarding v4', () => {
         });
     });
 
+    test.describe('Given native lists the theme row on the customize step', () => {
+        test('When I pick a colour and press Next, then the browser gets that colour', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'violet' });
+
+            // ▶️ The row starts on the browser's current colour
+            await onboarding.themeIsSelected('Violet');
+
+            await page.getByRole('radio', { name: 'Green' }).click();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await onboarding.didSetThemeVariant('green');
+        });
+
+        test('When I skip the theme row, then the colour stays as it was', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow();
+
+            // ▶️ Without a current colour, the row starts on the default
+            await onboarding.themeIsSelected('Default');
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.skippedCurrent();
+
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_skipped', value: 'theme' },
+            ]);
+            await onboarding.didSetThemeVariant(null);
+        });
+    });
+
     test.describe('Given I am on the customize step', () => {
         test('Then I can see additional information about the steps', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);

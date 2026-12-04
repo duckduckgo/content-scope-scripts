@@ -241,6 +241,7 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
             'address-bar-mode': 'idle',
             'dock-instructions': 'idle',
             'chrome-extension-install': 'idle',
+            theme: 'idle',
         },
     });
 
@@ -445,6 +446,12 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
         }
         case 'home-shortcut': {
             messaging.setShowHomeButton(payload);
+            return payload;
+        }
+        case 'theme': {
+            if (payload.enabled && payload.themeVariant) {
+                messaging.setThemeVariant({ themeVariant: payload.themeVariant });
+            }
             return payload;
         }
         case 'placebo-ad-blocking':

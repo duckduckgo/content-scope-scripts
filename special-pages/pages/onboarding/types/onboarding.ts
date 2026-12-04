@@ -19,6 +19,10 @@ export type StepID =
   | "topSitesPicker"
   | "addressBarMode"
   | "searchOrChat";
+/**
+ * A browser colour theme. The same values as the New Tab Page's theme variants.
+ */
+export type ThemeVariant = "default" | "coolGray" | "slateBlue" | "green" | "violet" | "rose" | "orange" | "desert";
 
 /**
  * Requests, Notifications and Subscriptions from the Onboarding feature
@@ -37,6 +41,7 @@ export interface OnboardingMessages {
     | SetOnboardingInstallOptionsNotification
     | SetSessionRestoreNotification
     | SetShowHomeButtonNotification
+    | SetThemeVariantNotification
     | StepCompletedNotification
     | SubmitQueryNotification
     | TelemetryEventNotification;
@@ -184,6 +189,19 @@ export interface SetShowHomeButtonNotification {
   params: SystemValue;
 }
 /**
+ * Generated from @see "../messages/setThemeVariant.notify.json"
+ */
+export interface SetThemeVariantNotification {
+  method: "setThemeVariant";
+  params: SetThemeVariant;
+}
+/**
+ * Sent when the user picks a colour theme on the customize step and presses Next. Native applies it as the NTP customizer does, without changing light or dark mode.
+ */
+export interface SetThemeVariant {
+  themeVariant: ThemeVariant;
+}
+/**
  * Generated from @see "../messages/stepCompleted.notify.json"
  */
 export interface StepCompletedNotification {
@@ -280,6 +298,7 @@ export interface InitResponse {
    * The OS region as an ISO 3166-1 alpha-2 code (e.g. "GB"). The Top Sites picker uses it to look up each site's urlByRegion entry. A site keeps its url when the region is missing or has no entry.
    */
   region?: string;
+  themeVariant?: ThemeVariant;
   platform?: {
     name: "macos" | "windows" | "android" | "ios";
   };

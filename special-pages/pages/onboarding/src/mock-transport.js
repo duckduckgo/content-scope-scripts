@@ -20,6 +20,7 @@ export function mockTransport() {
             const msg = /** @type {any} */ (_msg);
             switch (msg.method) {
                 case 'setOnboardingInstallOptions':
+                case 'setThemeVariant':
                 case 'submitQuery':
                 case 'addFavorites': {
                     break;
@@ -90,8 +91,19 @@ export function mockTransport() {
                         };
                     }
 
+                    if (url.searchParams.has('theme')) {
+                        stepDefinitions.customize = {
+                            id: 'customize',
+                            kind: 'settings',
+                            rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'],
+                        };
+                    }
+
+                    const themeVariant = url.searchParams.get('themeVariant');
+
                     return Promise.resolve({
                         stepDefinitions,
+                        ...(themeVariant ? { themeVariant } : {}),
                         exclude: [],
                         locale: 'en',
                         env: 'development',
