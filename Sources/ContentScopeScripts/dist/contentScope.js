@@ -937,7 +937,8 @@
       "tabSuspension",
       "chromeWebstorePatching",
       "browserUiLock",
-      "segmentSkip"
+      "segmentSkip",
+      "selectionTools"
     ],
     "apple-broker-protection": ["brokerProtection"],
     "apple-ai-clear": ["duckAiDataClearing"],
@@ -16719,7 +16720,7 @@ ${iframeContent}
     const importConfig = {
       trackerLookup: void 0,
       injectName: "apple",
-      contentScopeScriptsVersion: "23.17.0"
+      contentScopeScriptsVersion: "23.18.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

@@ -2458,7 +2458,8 @@
       "tabSuspension",
       "chromeWebstorePatching",
       "browserUiLock",
-      "segmentSkip"
+      "segmentSkip",
+      "selectionTools"
     ],
     "apple-broker-protection": ["brokerProtection"],
     "apple-ai-clear": ["duckAiDataClearing"],
@@ -32639,7 +32640,7 @@ ${iframeContent}
       const clippedToText = style.backgroundClip === "text" || style.getPropertyValue("-webkit-background-clip") === "text";
       const hasOwnBox = element !== document.documentElement && element !== document.body && style.display !== "contents";
       const box = element.getBoundingClientRect();
-      hidden = parseFloat(style.fontSize) < MIN_READABLE_FONT_PX || alphaOf(style.color) < MIN_VISIBLE_ALPHA && !clippedToText || parseFloat(style.opacity) < MIN_VISIBLE_ALPHA || hasOwnBox && (box.width <= 1 || box.height <= 1) && style.overflow !== "visible";
+      hidden = style.display === "none" || style.visibility !== "visible" || parseFloat(style.fontSize) < MIN_READABLE_FONT_PX || alphaOf(style.color) < MIN_VISIBLE_ALPHA && !clippedToText || parseFloat(style.opacity) < MIN_VISIBLE_ALPHA || hasOwnBox && (box.width <= 1 || box.height <= 1) && style.overflow !== "visible";
       const parent = element.parentElement ?? hostOf(element);
       hidden ||= parent !== null && isHidden(parent, seen);
     }
@@ -32895,6 +32896,8 @@ ${iframeContent}
       __publicField(this, "_reported", null);
       /** @type {{ ends: unknown[], selected: boolean } | null} the selection when the primary button went down, and whether it changed */
       __publicField(this, "_press", null);
+      /** Select-all went down and no key has come up since. */
+      __publicField(this, "_selectAllDown", false);
       __publicField(this, "_minChars", DEFAULT_MIN_CHARS);
       __publicField(this, "_moveFrame", 0);
     }
@@ -32917,6 +32920,7 @@ ${iframeContent}
       window.addEventListener("scroll", this, { capture: true, passive: true });
       window.addEventListener("resize", this);
       window.addEventListener("pagehide", this);
+      window.addEventListener("blur", this);
     }
     /** @param {Event} event */
     handleEvent(event) {
@@ -32951,7 +32955,8 @@ ${iframeContent}
             /** @type {KeyboardEvent} */
             event
           );
-          const selectAll = (key.ctrlKey || key.metaKey) && key.key.toLowerCase() === "a";
+          const selectAll = this._selectAllDown || isSelectAll(key);
+          this._selectAllDown = false;
           if (selectAll && !isEditingFocused()) this._clear();
           else if (key.shiftKey || key.key === "Shift" || selectAll) this._refresh();
           break;
@@ -32963,11 +32968,17 @@ ${iframeContent}
           if (this._press && !this._press.selected && !sameEnds(selectionEnds(), this._press.ends)) this._press.selected = true;
           if (this._reported && isSelectionCollapsed()) this._clear();
           break;
-        case "keydown":
-          if (
+        case "keydown": {
+          const key = (
             /** @type {KeyboardEvent} */
-            event.key === "Escape"
-          ) this._clear();
+            event
+          );
+          if (key.key === "Escape") this._clear();
+          if (isSelectAll(key)) this._selectAllDown = true;
+          break;
+        }
+        case "blur":
+          this._selectAllDown = false;
           break;
         case "scroll":
         case "resize":
@@ -33035,6 +33046,10 @@ ${iframeContent}
   };
   function hasUserActivation() {
     return navigator.userActivation?.isActive ?? true;
+  }
+  function isSelectAll(key) {
+    const modifier = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? key.metaKey : key.ctrlKey;
+    return modifier && key.key.toLowerCase() === "a";
   }
   function sameEnds(a2, b2) {
     return a2.length === b2.length && a2.every((value, i) => value === b2[i]);
@@ -34520,7 +34535,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "integration",
-      contentScopeScriptsVersion: "23.17.0"
+      contentScopeScriptsVersion: "23.18.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

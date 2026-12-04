@@ -1,1 +1,1 @@
-- fix(onboarding): update the Amazon logo and stop listing BBC as a picker site (#3282)
+- feat(selection-tools): run in the Apple isolated bundle (#3272)
