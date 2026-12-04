@@ -6,39 +6,12 @@
     padding: var(--ds-space-x03);
 }
 
-/* Same pill as the suggested-prompt chips below the omnibar. */
+/* Long labels ellipsize instead of widening the composer. */
 .chip {
-    align-items: center;
-    background: var(--ntp-control-primary-background-color);
-    border: 1px solid transparent;
-    border-radius: var(--ds-radius-full);
-    color: var(--ds-color-theme-text-primary);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: 13px;
-    font-weight: 600;
-    gap: var(--ds-space-x01);
-    height: 28px;
     max-width: 100%;
-    padding: 0 var(--ds-space-x03);
-    white-space: nowrap;
-
-    &:hover {
-        background: var(--ds-color-theme-control-fill-secondary);
-    }
-
-    &:focus-visible {
-        box-shadow: var(--focus-ring);
-        outline: none;
-    }
 
     span {
         overflow: hidden;
         text-overflow: ellipsis;
     }
-}
-
-.chipIcon {
-    color: var(--ds-color-theme-icons-primary);
-    flex-shrink: 0;
 }
