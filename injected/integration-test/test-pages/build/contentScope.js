@@ -33288,7 +33288,7 @@ img { display: block; width: 16px; height: 16px; }
       });
     });
   }
-  var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _controlsDismissalVideo, _undoMsLeft, _undoCountdownStart, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _controlsToggleSelectors, _desktopControlsVisibleSelectors, _controlsObserver, _hostResizeObserver, _controlsObserved, _doc, _locale;
+  var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _controlsDismissalVideo, _undoMsLeft, _undoCountdownStart, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _controlsToggleSelectors, _desktopControlsVisibleSelectors, _controlsObserver, _hostResizeObserver, _controlsObserved, _doc, _locale, _firedErrors, _barMisses, _pendingSkip;
   var SegmentSkip = class extends ContentFeature {
     constructor() {
       super(...arguments);
@@ -33350,6 +33350,11 @@ img { display: block; width: 16px; height: 16px; }
       // The document holding the player. On Android Duck Player it is the embed's, since the script runs only in the top frame.
       __privateAdd(this, _doc, document);
       __privateAdd(this, _locale, "en");
+      /** @type {Set<ErrorType>} error events already sent for the current video; timeupdate re-detects them many times a second */
+      __privateAdd(this, _firedErrors, /* @__PURE__ */ new Set());
+      __privateAdd(this, _barMisses, 0);
+      /** @type {{ uuid: string, end: number } | null} our last jump out of a segment, until the next check shows where it landed */
+      __privateAdd(this, _pendingSkip, null);
     }
     /**
      * Selector list from feature settings, falling back to `defaults` when the key is absent. Remote config is a
@@ -33465,6 +33470,9 @@ img { display: block; width: 16px; height: 16px; }
       const videoID = ownsPlayer ? videoIDFromURL(location2.href) : null;
       if (videoID === __privateGet(this, _videoID)) return;
       __privateSet(this, _videoID, videoID);
+      __privateGet(this, _firedErrors).clear();
+      __privateSet(this, _barMisses, 0);
+      __privateSet(this, _pendingSkip, null);
       __privateSet(this, _segments, []);
       __privateSet(this, _undoPlayback, null);
       __privateSet(this, _undoSeekPending, false);
@@ -33493,10 +33501,18 @@ img { display: block; width: 16px; height: 16px; }
         __privateGet(this, _overlay)?.remove();
         return;
       }
-      const duration = getMainVideo(__privateGet(this, _doc))?.duration ?? NaN;
+      const video = getMainVideo(__privateGet(this, _doc));
+      const duration = video?.duration ?? NaN;
       if (__privateGet(this, _overlay)?.isConnected && duration === __privateGet(this, _renderedDuration)) return;
+      if (!(duration > 0)) return;
       const bar = findFirstVisible(__privateGet(this, _doc), __privateGet(this, _progressBarSelectors));
-      if (!bar || !(duration > 0)) return;
+      if (!bar) {
+        if (video && !video.paused && video.readyState >= video.HAVE_FUTURE_DATA && ++__privateWrapper(this, _barMisses)._ >= 8) {
+          void this.fireError("segmentHighlightError");
+        }
+        return;
+      }
+      __privateSet(this, _barMisses, 0);
       if (!__privateGet(this, _overlay)) {
         __privateSet(this, _overlay, __privateGet(this, _doc).createElement("div"));
         __privateGet(this, _overlay).className = OVERLAY_CLASS;
@@ -33582,8 +33598,28 @@ img { display: block; width: 16px; height: 16px; }
       let end = segment.end;
       for (let next = segmentAt(segments, end); next; next = segmentAt(segments, end)) end = next.end;
       video.currentTime = end;
+      __privateSet(this, _pendingSkip, { uuid: segment.uuid, end });
       this.hideSkipButton();
       return end;
+    }
+    /**
+     * Reports an error to native through webEvents, at most once per type and video. Gated by
+     * `webInterferenceDetection.settings.interferenceTypes.segmentSkip`: off unless its state is enabled and the type's
+     * `fireDetectionEvents` flag is true.
+     * @param {ErrorType} type
+     */
+    async fireError(type) {
+      if (__privateGet(this, _firedErrors).has(type)) return;
+      const settings = this.getFeatureSetting("interferenceTypes", "webInterferenceDetection")?.segmentSkip;
+      if (!this._isStateEnabled(settings?.state) || settings.fireDetectionEvents?.[type] !== true) return;
+      __privateGet(this, _firedErrors).add(type);
+      try {
+        const result = await this.callFeatureMethod("webEvents", "fireEvent", { type: `segmentSkip_${type}` });
+        if (result instanceof CallFeatureMethodError && this.isDebug) {
+          this.log.warn("webEvents.fireEvent failed:", result.message);
+        }
+      } catch {
+      }
     }
     /**
      * Offers to undo an automatic skip for a few seconds.
@@ -33733,6 +33769,13 @@ img { display: block; width: 16px; height: 16px; }
     updateSkip() {
       const video = getMainVideo(__privateGet(this, _doc));
       __privateSet(this, _skipSegment, video && !video.ended && __privateGet(this, _segments).length && !this.inAd() ? segmentAt(this.validSegments(video.duration), video.currentTime) : null);
+      if (__privateGet(this, _pendingSkip)) {
+        const { uuid: uuid2, end } = __privateGet(this, _pendingSkip);
+        __privateSet(this, _pendingSkip, null);
+        if (video && __privateGet(this, _skipSegment)?.uuid === uuid2 && video.currentTime < Math.min(end, video.duration)) {
+          void this.fireError("segmentSkipError");
+        }
+      }
       if (__privateGet(this, _undoPlayback) && (!video || video.currentTime < __privateGet(this, _undoPlayback).start || video.currentTime >= __privateGet(this, _undoPlayback).end)) {
         __privateSet(this, _undoPlayback, null);
         __privateSet(this, _undoSeekPending, false);
@@ -33752,6 +33795,7 @@ img { display: block; width: 16px; height: 16px; }
       const kind = skippable ? "skip" : __privateGet(this, _undoSegment) && !this.inAd() ? "undo" : null;
       __privateGet(this, _doc).documentElement.toggleAttribute(BUSY_ATTR, Boolean(uuid || kind));
       const host = kind ? findFirstVisible(__privateGet(this, _doc), __privateGet(this, _skipButtonHostSelectors)) : null;
+      if (kind && !host) void this.fireError("buttonPlacementError");
       if (!host || !kind) {
         this.updateUndoCountdown(false);
         this.hideSkipButton();
@@ -33885,6 +33929,9 @@ img { display: block; width: 16px; height: 16px; }
   _controlsObserved = new WeakMap();
   _doc = new WeakMap();
   _locale = new WeakMap();
+  _firedErrors = new WeakMap();
+  _barMisses = new WeakMap();
+  _pendingSkip = new WeakMap();
   var segment_skip_default = SegmentSkip;
 
   // src/features/page-translation.js
@@ -34652,7 +34699,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "integration",
-      contentScopeScriptsVersion: "23.20.0"
+      contentScopeScriptsVersion: "23.21.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

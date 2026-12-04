@@ -73,6 +73,33 @@ While the button is mounted, a `MutationObserver` on its host's `class` attribut
 
 The feature loads only when the remote config names `segmentSkip` with a state that resolves to enabled for the platform; without an entry, or with `disabled`, its `init` never runs and no message is sent. To test before the entry ships, point the app at a custom privacy config that includes it.
 
+## Error events
+
+The feature reports when its UI or a skip fails, through `webEvents.fireEvent`, as a `webEvent` notification with `type` `segmentSkip_<error>` and empty `data`. Each type is sent at most once per video.
+
+| Error                   | Sent when                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buttonPlacementError`  | the skip or undo button should show, but no `skipButtonHostSelectors` entry has a visible match                                                                           |
+| `segmentHighlightError` | there are segments, no ad is playing, the duration is known, and no `progressBarSelectors` entry matches for eight consecutive checks during playback (about two seconds) |
+| `segmentSkipError`      | after our jump to a segment's end, the next check finds playback still inside that segment                                                                                |
+
+They measure the same selectors that place and draw the UI, so a selector that breaks after a YouTube change shows up here. The events are off unless the `webInterferenceDetection` config turns them on (listed in `featureConfigDependencies`, so its settings reach this bundle):
+
+```json
+"webInterferenceDetection": {
+  "settings": {
+    "interferenceTypes": {
+      "segmentSkip": {
+        "state": "enabled",
+        "fireDetectionEvents": { "buttonPlacementError": true, "segmentHighlightError": true, "segmentSkipError": true }
+      }
+    }
+  }
+}
+```
+
+A type whose flag is missing or not `true` is never sent. `webEvents` must be enabled too.
+
 ## Testing
 
 - Unit: `injected/unit-test/segment-skip.js` covers URL parsing, the frame rule, segment geometry, the duration check, selector settings and the config flow.

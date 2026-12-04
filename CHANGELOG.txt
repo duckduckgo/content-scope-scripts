@@ -1,1 +1,1 @@
-- fix(segment-skip): show Undo Skip after automatic skips (#3285)
+- SegmentSkip: send error events through webEvents (#3275)
