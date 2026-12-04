@@ -70,6 +70,7 @@ export const featureConfigDependencies = {
     trackerProtection: ['contentBlocking', 'trackerAllowlist', 'clickToLoad'],
     breakageReporting: ['webInterferenceDetection'],
     cookie: ['adClickAttribution'],
+    segmentSkip: ['webInterferenceDetection'],
 };
 
 /**

@@ -1,4 +1,4 @@
-import ContentFeature from '../content-feature.js';
+import ContentFeature, { CallFeatureMethodError } from '../content-feature.js';
 import { injectGlobalStyles } from '../utils.js';
 import {
     isNoCookieOrigin,
@@ -22,6 +22,7 @@ const STRINGS_FILE = 'segment-skip.json';
 
 /** @typedef {import('../types/segment-skip.js').Segment} Segment */
 /** @typedef {import('../types/segment-skip.js').OnConfigChangedParams} Config */
+/** @typedef {'buttonPlacementError' | 'segmentHighlightError' | 'segmentSkipError'} ErrorType */
 /**
  * @typedef {object} SkipButton
  * @property {HTMLElement} host shadow host, placed in the player
@@ -303,6 +304,11 @@ export class SegmentSkip extends ContentFeature {
     // The document holding the player. On Android Duck Player it is the embed's, since the script runs only in the top frame.
     #doc = document;
     #locale = 'en';
+    /** @type {Set<ErrorType>} error events already sent for the current video; timeupdate re-detects them many times a second */
+    #firedErrors = new Set();
+    #barMisses = 0;
+    /** @type {{ uuid: string, end: number } | null} our last jump out of a segment, until the next check shows where it landed */
+    #pendingSkip = null;
 
     /**
      * Selector list from feature settings, falling back to `defaults` when the key is absent. Remote config is a
@@ -454,6 +460,9 @@ export class SegmentSkip extends ContentFeature {
         const videoID = ownsPlayer ? videoIDFromURL(location.href) : null;
         if (videoID === this.#videoID) return;
         this.#videoID = videoID;
+        this.#firedErrors.clear();
+        this.#barMisses = 0;
+        this.#pendingSkip = null;
         this.#segments = [];
         this.#undoPlayback = null;
         this.#undoSeekPending = false;
@@ -487,11 +496,20 @@ export class SegmentSkip extends ContentFeature {
             this.#overlay?.remove();
             return;
         }
-        const duration = getMainVideo(this.#doc)?.duration ?? NaN;
+        const video = getMainVideo(this.#doc);
+        const duration = video?.duration ?? NaN;
         if (this.#overlay?.isConnected && duration === this.#renderedDuration) return;
 
+        if (!(duration > 0)) return;
         const bar = findFirstVisible(this.#doc, this.#progressBarSelectors);
-        if (!bar || !(duration > 0)) return;
+        if (!bar) {
+            // Eight misses at the usual timeupdate cadence take about two seconds of playback.
+            if (video && !video.paused && video.readyState >= video.HAVE_FUTURE_DATA && ++this.#barMisses >= 8) {
+                void this.fireError('segmentHighlightError');
+            }
+            return;
+        }
+        this.#barMisses = 0;
 
         if (!this.#overlay) {
             this.#overlay = this.#doc.createElement('div');
@@ -588,8 +606,30 @@ export class SegmentSkip extends ContentFeature {
         let end = segment.end;
         for (let next = segmentAt(segments, end); next; next = segmentAt(segments, end)) end = next.end;
         video.currentTime = end;
+        this.#pendingSkip = { uuid: segment.uuid, end };
         this.hideSkipButton();
         return end;
+    }
+
+    /**
+     * Reports an error to native through webEvents, at most once per type and video. Gated by
+     * `webInterferenceDetection.settings.interferenceTypes.segmentSkip`: off unless its state is enabled and the type's
+     * `fireDetectionEvents` flag is true.
+     * @param {ErrorType} type
+     */
+    async fireError(type) {
+        if (this.#firedErrors.has(type)) return;
+        const settings = this.getFeatureSetting('interferenceTypes', 'webInterferenceDetection')?.segmentSkip;
+        if (!this._isStateEnabled(settings?.state) || settings.fireDetectionEvents?.[type] !== true) return;
+        this.#firedErrors.add(type);
+        try {
+            const result = await this.callFeatureMethod('webEvents', 'fireEvent', { type: `segmentSkip_${type}` });
+            if (result instanceof CallFeatureMethodError && this.isDebug) {
+                this.log.warn('webEvents.fireEvent failed:', result.message);
+            }
+        } catch {
+            // webEvents may not be loaded on this platform — silently ignore
+        }
     }
 
     /**
@@ -757,6 +797,15 @@ export class SegmentSkip extends ContentFeature {
             video && !video.ended && this.#segments.length && !this.inAd()
                 ? segmentAt(this.validSegments(video.duration), video.currentTime)
                 : null;
+        // Still inside the segment we just jumped out of: the player didn't take the jump. A segment end past the
+        // player's duration lands on the clip end, which can still read as inside it, so that doesn't count.
+        if (this.#pendingSkip) {
+            const { uuid, end } = this.#pendingSkip;
+            this.#pendingSkip = null;
+            if (video && this.#skipSegment?.uuid === uuid && video.currentTime < Math.min(end, video.duration)) {
+                void this.fireError('segmentSkipError');
+            }
+        }
         if (this.#undoPlayback && (!video || video.currentTime < this.#undoPlayback.start || video.currentTime >= this.#undoPlayback.end)) {
             this.#undoPlayback = null;
             this.#undoSeekPending = false;
@@ -780,6 +829,7 @@ export class SegmentSkip extends ContentFeature {
         const kind = skippable ? 'skip' : this.#undoSegment && !this.inAd() ? 'undo' : null;
         this.#doc.documentElement.toggleAttribute(BUSY_ATTR, Boolean(uuid || kind));
         const host = kind ? findFirstVisible(this.#doc, this.#skipButtonHostSelectors) : null;
+        if (kind && !host) void this.fireError('buttonPlacementError');
         if (!host || !kind) {
             this.updateUndoCountdown(false);
             this.hideSkipButton();
