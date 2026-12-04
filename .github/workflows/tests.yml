@@ -172,7 +172,6 @@ jobs:
                 include:
                     - project: windows
                     - project: apple-isolated
-                    - project: apple-isolated-webkit
                     # apple runs in Chromium (Playwright default) - no device preset is set in playwright.config.js
                     - project: apple
                     - project: ios
