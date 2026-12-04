@@ -113,6 +113,7 @@ const CORE_FILES = new Set([
     'injected/src/features/tracker-protection/tracker-resolver.js',
     'injected/src/features/detector-perf.js',
     'injected/src/features/web-detection.js',
+    'injected/src/features/web-detection-main-world.js',
     'injected/src/features/web-detection/compile/compile.js',
     'injected/src/features/web-detection/compile/detector-config.js',
     'injected/src/features/web-detection/compile/positions.js',

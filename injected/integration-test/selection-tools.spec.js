@@ -59,6 +59,16 @@ async function selectParagraph(page, selector) {
 }
 
 /**
+ * Selects just an element's text, which a triple-click on inline text can't, and lets a real key press report it.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} selector
+ */
+async function selectContents(page, selector) {
+    await page.locator(selector).evaluate((element) => window.getSelection()?.selectAllChildren(element));
+    await page.keyboard.press('Shift');
+}
+
+/**
  * Waits until the last selectionChanged among those after the first `after` is for text containing `text`.
  * @param {ResultsCollector} collector
  * @param {string} text
@@ -190,6 +200,23 @@ test.describe('selectionTools', () => {
 
         await selectParagraph(page, '#code');
         expect((await reportedWith(collector, 'const answer')).selectionType).toBe('code');
+    });
+
+    test('takes code outside pre to be code only when its text reads as code or it shows several lines', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await selectContents(page, '#inline-prompt');
+        expect((await reportedWith(collector, 'Read the release notes')).selectionType).toBe('text');
+
+        await selectContents(page, '#inline-code');
+        expect((await reportedWith(collector, 'const total')).selectionType).toBe('code');
+
+        // A flex item is laid out as a block, but this one reads as a line of text.
+        await selectContents(page, '#flex-prompt');
+        expect((await reportedWith(collector, 'Summarize this article')).selectionType).toBe('text');
+
+        // Drawn as a block of lines, with too few signals for the text to pass as code.
+        await selectContents(page, '#multiline-code');
+        expect((await reportedWith(collector, 'echo world')).selectionType).toBe('code');
     });
 
     test('leaves text the user cannot see out of the report', async ({ page }, testInfo) => {
