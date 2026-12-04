@@ -92,6 +92,15 @@ export class OnboardingPage {
     }
 
     /**
+     * Sent when the user picks a colour theme on the customize step and presses Next
+     *
+     * @param {import('../types/onboarding.ts').SetThemeVariant} params
+     */
+    setThemeVariant(params) {
+        this.messaging.notify('setThemeVariant', params);
+    }
+
+    /**
      * Sent when the user wants to keep the application in the dock/taskbar.
      *
      * Native side should respond when the operation is 'complete'.

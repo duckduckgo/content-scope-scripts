@@ -3,13 +3,14 @@ import { useState } from 'preact/hooks';
 import cn from 'classnames';
 import { useGlobalDispatch, useGlobalState } from '../../global';
 import { useTypedTranslation } from '../../types';
-import { usePlatformName } from '../../shared/components/SettingsProvider';
+import { useInitialThemeVariant, usePlatformName } from '../../shared/components/SettingsProvider';
 import { BounceIn, FadeIn, Launch } from '../../shared/components/Icons';
 import { Switch } from '../../../../../shared/components/Switch/Switch.js';
 import { useEnv } from '../../../../../shared/components/EnvironmentProvider.js';
 import { settingsRowItems } from '../data/data';
 import { Button } from './Button';
 import { Container } from './Container';
+import { ThemePicker } from './ThemePicker';
 import { usePresence } from '../hooks/usePresence';
 import { useFlip } from '../hooks/useFlip';
 import styles from './SettingsContent.module.css';
@@ -39,6 +40,8 @@ export function SettingsContent({ advance, dismiss, updateSystemValue }) {
     // While an update is in flight every control on the step stays inert, not just the row that
     // started it: a second action has no valid transition out of the reducer's 'executing' state.
     const isBusy = status.kind === 'executing';
+    /** @type {import('../../types').ThemeRowLayout} */
+    const themeLayout = step.id === 'customize' && step.themeLayout === 'swatches' ? 'swatches' : 'dots';
 
     const [exitingIndex, setExitingIndex] = useState(/** @type {number | null} */ (null));
     const enteringIndex = exitingIndex !== null && exitingIndex + 1 < step.rows.length ? exitingIndex + 1 : null;
@@ -63,21 +66,28 @@ export function SettingsContent({ advance, dismiss, updateSystemValue }) {
             <div class={styles.rows}>
                 {rows
                     .filter((item) => item.visible)
-                    .map((item, index) => (
-                        <Fragment key={item.id}>
-                            {index > 0 && <div class={cn(styles.divider, item.isEntering && styles.fadeIn)} />}
-                            <SettingListItem
-                                dispatch={dispatch}
-                                updateSystemValue={updateSystemValue}
-                                item={item}
-                                onAction={() => {
-                                    if (isReducedMotion) return;
-                                    setExitingIndex(globalState.activeRow);
-                                }}
-                                onTransitionEnd={() => setExitingIndex(null)}
-                            />
-                        </Fragment>
-                    ))}
+                    .map((item, index) => {
+                        const rowProps = {
+                            dispatch,
+                            updateSystemValue,
+                            item,
+                            onAction: () => {
+                                if (isReducedMotion) return;
+                                setExitingIndex(globalState.activeRow);
+                            },
+                            onTransitionEnd: () => setExitingIndex(null),
+                        };
+                        return (
+                            <Fragment key={item.id}>
+                                {index > 0 && <div class={cn(styles.divider, item.isEntering && styles.fadeIn)} />}
+                                {item.data.kind === 'theme' ? (
+                                    <ThemeRow {...rowProps} themeLayout={themeLayout} />
+                                ) : (
+                                    <SettingListItem {...rowProps} />
+                                )}
+                            </Fragment>
+                        );
+                    })}
             </div>
 
             {globalState.status.kind === 'idle' && globalState.status.error && <p>{globalState.status.error}</p>}
@@ -117,8 +127,10 @@ export function SettingsContent({ advance, dismiss, updateSystemValue }) {
  * @param {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} props.updateSystemValue
  * @param {() => void} props.onAction
  * @param {() => void} props.onTransitionEnd
+ * @param {import('preact').ComponentChild} [props.picker]
+ * @param {boolean} [props.pickerBelow]
  */
-function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransitionEnd }) {
+function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransitionEnd, picker, pickerBelow = false }) {
     const { data, current, isExiting, isEntering, pending } = item;
     const { t } = useTypedTranslation();
 
@@ -159,15 +171,20 @@ function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransi
                 <div class={styles.rowMain}>
                     <img ref={iconRef} class={styles.rowIcon} src={'assets/img/steps/' + data.icon} alt="" />
                     <div class={styles.rowText}>
-                        <p class={styles.rowTitle}>{data.title}</p>
+                        <p class={styles.rowTitle} id={`row-title-${data.id}`}>
+                            {data.title}
+                        </p>
                         {showDetails && data.secondaryText && subtitleMounted && (
                             <p ref={subtitleRef} class={styles.rowSubtitle}>
                                 {data.secondaryText}
                             </p>
                         )}
                     </div>
+                    {showDetails && !pickerBelow && picker}
                     <InlineAction item={item} onAction={handleAction} />
                 </div>
+
+                {showDetails && pickerBelow && picker}
 
                 {showDetails && buttonsMounted && (
                     <div ref={buttonsRef} class={styles.rowButtons}>
@@ -181,6 +198,32 @@ function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransi
                 )}
             </div>
         </div>
+    );
+}
+
+/**
+ * @param {Parameters<typeof SettingListItem>[0] & { themeLayout: import('../../types').ThemeRowLayout }} props
+ */
+function ThemeRow({ themeLayout, updateSystemValue, ...props }) {
+    const initialThemeVariant = useInitialThemeVariant();
+    const [themeVariant, setThemeVariant] = useState(initialThemeVariant);
+    const { item } = props;
+
+    return (
+        <SettingListItem
+            {...props}
+            updateSystemValue={(id, payload, current) => updateSystemValue(id, { ...payload, themeVariant }, current)}
+            pickerBelow={themeLayout === 'swatches'}
+            picker={
+                <ThemePicker
+                    layout={themeLayout}
+                    labelledBy={`row-title-${item.data.id}`}
+                    value={themeVariant}
+                    onChange={setThemeVariant}
+                    disabled={item.pending || item.isExiting}
+                />
+            }
+        />
     );
 }
 
@@ -207,6 +250,8 @@ function InlineAction({ item, onAction }) {
             </div>
         );
     }
+
+    if (item.uiValue === 'skipped' && item.data.kind === 'theme') return null;
 
     if (item.uiValue === 'skipped') {
         return (

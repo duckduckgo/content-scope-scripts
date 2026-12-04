@@ -7,6 +7,9 @@
   "properties": {
     "topSitesPicker": {
       "$ref": "./top-sites-picker-step.json"
+    },
+    "customize": {
+      "$ref": "./customize-step.json"
     }
   }
 }

@@ -1,0 +1,134 @@
+.option {
+    &[data-variant="default"] {
+        --accent: #1e6fe5;
+        --backdrop: #e4e6ea;
+    }
+    &[data-variant="coolGray"] {
+        --accent: #2e3240;
+        --backdrop: #a7aaba;
+    }
+    &[data-variant="slateBlue"] {
+        --accent: #3a7ab0;
+        --backdrop: #9db8d3;
+    }
+    &[data-variant="green"] {
+        --accent: #2a8a55;
+        --backdrop: #b5d9bf;
+    }
+    &[data-variant="violet"] {
+        --accent: #6b21e6;
+        --backdrop: #cdc6f1;
+    }
+    &[data-variant="rose"] {
+        --accent: #d2268e;
+        --backdrop: #f2b7da;
+    }
+    &[data-variant="orange"] {
+        --accent: #f5a524;
+        --backdrop: #f9cfa3;
+    }
+    &[data-variant="desert"] {
+        --accent: #d4522b;
+        --backdrop: #dcd2bc;
+    }
+}
+
+.group {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.option {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ds-accent-primary);
+        outline-offset: 1px;
+    }
+}
+
+.dots {
+    .option {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+
+        &[aria-checked="true"]::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid var(--accent);
+            pointer-events: none;
+        }
+    }
+
+    .colour {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+}
+
+.swatches {
+    gap: 5px;
+    padding-left: var(--sp-10); /* 40px = icon 24 + gap 16, lines up with the buttons */
+
+    .option {
+        width: 40px;
+        height: 42px;
+        border-radius: 10px;
+
+        &[aria-checked="true"]::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            border: 2px solid var(--accent);
+            pointer-events: none;
+        }
+    }
+
+    .colour {
+        position: relative;
+        width: 34px;
+        height: 36px;
+        border-radius: 7px;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background: var(--backdrop);
+        overflow: hidden;
+    }
+
+    .surface {
+        position: absolute;
+        top: 11px;
+        left: -1px;
+        width: 34px;
+        height: 24px;
+        border-radius: 6px 6px 0 0;
+        background: #fff;
+    }
+
+    .accent {
+        position: absolute;
+        top: 11px;
+        left: 7px;
+        width: 18px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--accent);
+    }
+}

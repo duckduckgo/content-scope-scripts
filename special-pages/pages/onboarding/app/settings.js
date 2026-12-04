@@ -15,6 +15,7 @@ export class Settings {
      * @param {import('./types.js').Step['id']} [params.first] - choose which screen to start on
      * @param {import('./types.js').StepDefinitions} [params.stepDefinitions] - individual data for each step, eg: which rows to show
      * @param {'title'|null} [params.typingEffect] - typing effect variant for titles
+     * @param {import('./types.js').ThemeVariant} [params.themeVariant] - the browser's colour theme, where the theme row starts
      */
     constructor({
         platform = { name: 'macos' },
@@ -24,6 +25,7 @@ export class Settings {
         exclude = [],
         hasSteps = false,
         typingEffect = 'title',
+        themeVariant = 'default',
     } = {}) {
         this.platform = platform;
         this.order = order;
@@ -32,6 +34,16 @@ export class Settings {
         this.exclude = exclude;
         this.hasSteps = hasSteps;
         this.typingEffect = typingEffect;
+        this.themeVariant = themeVariant;
+    }
+
+    /**
+     * @param {import('./types.js').ThemeVariant | undefined} themeVariant
+     * @return {Settings}
+     */
+    withThemeVariant(themeVariant) {
+        if (!themeVariant) return this;
+        return new Settings({ ...this, themeVariant });
     }
 
     withPlatformName(name) {

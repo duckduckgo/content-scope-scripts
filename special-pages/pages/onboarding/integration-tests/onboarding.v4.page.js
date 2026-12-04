@@ -224,6 +224,55 @@ export class OnboardingV4Page extends OnboardingPage {
         ]);
     }
 
+    /**
+     * Opens customize with the theme row listed, then skips the three rows before it.
+     *
+     * @param {{ layout?: 'dots' | 'swatches', themeVariant?: string }} [options]
+     */
+    async goToThemeRow({ layout = 'dots', themeVariant } = {}) {
+        this.withInitData({
+            stepDefinitions: {
+                customize: { rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'], themeLayout: layout },
+            },
+            ...(themeVariant ? { themeVariant } : {}),
+        });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'customize' });
+        for (let i = 0; i < 3; i++) {
+            await this.skippedCurrent();
+        }
+        await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor();
+    }
+
+    /**
+     * @param {string} name - the colour's label, such as 'Violet'
+     */
+    async themeIsSelected(name) {
+        await expect(this.page.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+    }
+
+    /**
+     * @param {string|null} themeVariant - null when nothing should have been sent
+     */
+    async didSetThemeVariant(themeVariant) {
+        if (themeVariant === null) {
+            const calls = await this.mocks.outgoing({ names: ['setThemeVariant'] });
+            expect(calls).toHaveLength(0);
+            return;
+        }
+        const calls = await this.mocks.waitForCallCount({ method: 'setThemeVariant', count: 1 });
+        expect(calls).toMatchObject([
+            {
+                payload: {
+                    context: 'specialPages',
+                    featureName: 'onboarding',
+                    method: 'setThemeVariant',
+                    params: { themeVariant },
+                },
+            },
+        ]);
+    }
+
     async didNotAddFavorites() {
         const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
         expect(calls).toHaveLength(0);

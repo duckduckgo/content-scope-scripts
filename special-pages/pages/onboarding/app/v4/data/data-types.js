@@ -13,6 +13,7 @@
  *   | 'v4/home.svg'
  *   | 'v4/import.svg'
  *   | 'v4/session-restore.svg'
+ *   | 'v4/theme.svg'
  * } RowIcon
  */
 
