@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -47,6 +47,8 @@ import { TERMS_DISCLAIMER_ID, useTermsButtonLabel } from './useTermsDisclaimerNo
 import { useKeyboardFocusWithin } from './useKeyboardFocusWithin.js';
 import { SuggestedPrompts } from './suggested-prompts/SuggestedPrompts.js';
 import { fitToOneLine } from '../utils.js';
+import { PromptSuggestions } from './prompt-suggestions/PromptSuggestions.js';
+import { promptSuggestionSet } from './prompt-suggestions/promptSuggestionSet.js';
 
 /**
  * @typedef {typeof import('../strings.json')} Strings
@@ -54,6 +56,8 @@ import { fitToOneLine } from '../utils.js';
  * @typedef {import('../../../types/new-tab.js').Suggestion} Suggestion
  * @typedef {import('../../../types/new-tab.js').OpenTarget} OpenTarget
  * @typedef {import('../../../types/new-tab.js').SubmitChatAction} SubmitChatAction
+ * @typedef {import('../../../types/new-tab.js').PromptSuggestion} PromptSuggestion
+ * @typedef {import('../../../types/new-tab.js').PromptSuggestionSet} PromptSuggestionSet
  */
 
 /** Long enough to swallow a double-click on a suggested prompt. */
@@ -110,6 +114,7 @@ export function Omnibar({
     const lastSameTabSuggestedPromptAt = useRef(0);
     const launcherPromoVisibleRef = useRef(false);
     const [usageLimitsRevealed, setUsageLimitsRevealed] = useState(false);
+    const [promptSuggestionsShown, setPromptSuggestionsShown] = useState(false);
     const [noticeReservedHeight, setNoticeReservedHeight] = useState(0);
 
     const [query, setQuery] = useQueryWithLocalPersistence(tabId);
@@ -288,6 +293,7 @@ export function Omnibar({
                                             onChange={setQuery}
                                             onSubmit={handleSubmitChat}
                                             omnibarRef={spacerRef}
+                                            onPromptSuggestionsShownChange={setPromptSuggestionsShown}
                                         />
                                     </OpenTabsProvider>
                                 )}
@@ -311,6 +317,7 @@ export function Omnibar({
                                 enableVoiceChatAccess={enableVoiceChatAccess}
                                 containerRef={suggestedPromptsRef}
                                 onBlurCapture={hideNoticesOnFocusLeave}
+                                promptSuggestionsShown={promptSuggestionsShown}
                             />
                         )}
                     </AiChatsProvider>
@@ -332,6 +339,7 @@ export function Omnibar({
  * @param {(query: string) => void} props.onChange
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
+ * @param {(shown: boolean) => void} [props.onPromptSuggestionsShownChange]
  */
 function AiChatContent({
     query,
@@ -344,11 +352,12 @@ function AiChatContent({
     onChange,
     onSubmit,
     omnibarRef,
+    onPromptSuggestionsShownChange,
 }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
     const { showChats, hideChats, deletionInProgress } = useAiChatsContext();
-    const { state } = useContext(OmnibarContext);
+    const { state, promptSuggestionsShown, promptSuggestionClicked } = useContext(OmnibarContext);
     const setImageGenerationActive = useSetImageGenerationActive();
     const attachmentLimits = state.config?.attachmentLimits;
     const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
@@ -363,6 +372,10 @@ function AiChatContent({
     const submittingRef = useRef(false);
     const [imageWarning, setImageWarning] = useState(false);
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
+    /** The chip whose text is in the composer; it stays the origin through edits until the input is cleared. */
+    const [promptSuggestionOrigin, setPromptSuggestionOrigin] = useState(
+        /** @type {{ set: PromptSuggestionSet, id: string } | null} */ (null),
+    );
     const { imageState, fileState, textPastedState } = useAttachmentsContext();
 
     const hasAttachedImages = imageState.attachedImages.length > 0;
@@ -478,6 +491,7 @@ function AiChatContent({
                 ...(pageContext && { pageContext }),
                 ...(textPasted && { textPasted }),
                 ...(aiTermsAccepted && { aiTermsAccepted: true }),
+                ...(promptSuggestionOrigin && { promptSuggestion: promptSuggestionOrigin }),
             };
 
             onSubmit(action);
@@ -557,6 +571,45 @@ function AiChatContent({
         event.preventDefault();
         event.stopPropagation();
         handleVoiceSubmit(eventToTarget(event, platformName));
+    };
+
+    const suggestionSet = promptSuggestionSet({
+        hasText: query.length > 0,
+        imageCount: canAttachImages ? imageState.attachedImages.length : 0,
+        fileCount: canAttachFiles ? fileState.attachedFiles.length : 0,
+        otherAttachmentCount: (canAttachTabs ? tabAttachments.attachedTabs.length : 0) + attachedTextPasted.length,
+        imageGenerationActive,
+    });
+    const suggestionChips = suggestionSet ? (state.config?.promptSuggestions?.[suggestionSet] ?? []) : [];
+    const shownSet = !blocksPrompt && suggestionChips.length > 0 ? suggestionSet : null;
+
+    useEffect(() => {
+        if (shownSet) promptSuggestionsShown(shownSet);
+    }, [shownSet, promptSuggestionsShown]);
+
+    const suggestionsShown = shownSet !== null;
+    useEffect(() => {
+        onPromptSuggestionsShownChange?.(suggestionsShown);
+        return () => onPromptSuggestionsShownChange?.(false);
+    }, [suggestionsShown, onPromptSuggestionsShownChange]);
+
+    useEffect(() => {
+        if (query === '') setPromptSuggestionOrigin(null);
+    }, [query]);
+
+    /** @param {PromptSuggestion} chip */
+    const handleSelectPromptSuggestion = (chip) => {
+        if (!shownSet) return;
+        handleChange(chip.text);
+        setPromptSuggestionOrigin({ set: shownSet, id: chip.id });
+        promptSuggestionClicked({ set: shownSet, id: chip.id });
+        const start = chip.selection?.start ?? chip.text.length;
+        const end = chip.selection ? start + chip.selection.length : start;
+        // Defer until the controlled value commits, else the selection is lost.
+        queueMicrotask(() => {
+            textareaRef.current?.focus();
+            textareaRef.current?.setSelectionRange(start, end);
+        });
     };
 
     const showRecentChats = enableRecentAiChats && !imageGenerationActive && !mention.pickerActive;
@@ -746,6 +799,7 @@ function AiChatContent({
                     />
                 </AiChatForm>
             </ResizingContainer>
+            {shownSet && <PromptSuggestions chips={suggestionChips} onSelect={handleSelectPromptSuggestion} />}
             {mention.pickerProps && (
                 <div class={styles.tabPickerWrapper} style={mention.wrapperStyle}>
                     <MentionPicker {...mention.pickerProps} />
