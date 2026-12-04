@@ -12,10 +12,11 @@ import styles from './PromptSuggestions.module.css';
  * @param {object} props
  * @param {PromptSuggestion[]} props.chips
  * @param {(chip: PromptSuggestion) => void} props.onSelect
+ * @param {import('preact').Ref<HTMLDivElement>} [props.containerRef]
  */
-export function PromptSuggestions({ chips, onSelect }) {
+export function PromptSuggestions({ chips, onSelect, containerRef }) {
     return (
-        <div class={styles.root}>
+        <div ref={containerRef} class={styles.root}>
             {chips.map((chip) => (
                 <button key={chip.id} type="button" class={styles.chip} data-prompt-suggestion-id={chip.id} onClick={() => onSelect(chip)}>
                     <IdeaIcon class={styles.chipIcon} aria-hidden="true" />

@@ -49,6 +49,7 @@ import { SuggestedPrompts } from './suggested-prompts/SuggestedPrompts.js';
 import { fitToOneLine } from '../utils.js';
 import { PromptSuggestions } from './prompt-suggestions/PromptSuggestions.js';
 import { promptSuggestionSet } from './prompt-suggestions/promptSuggestionSet.js';
+import { useChipRowReservedHeight } from './useReservedHeight.js';
 
 /**
  * @typedef {typeof import('../strings.json')} Strings
@@ -115,6 +116,7 @@ export function Omnibar({
     const [usageLimitsRevealed, setUsageLimitsRevealed] = useState(false);
     const [promptSuggestionsShown, setPromptSuggestionsShown] = useState(false);
     const [noticeReservedHeight, setNoticeReservedHeight] = useState(0);
+    const [promptSuggestionsReservedHeight, setPromptSuggestionsReservedHeight] = useState(0);
 
     const [query, setQuery] = useQueryWithLocalPersistence(tabId);
     /** Text of the hovered or focused suggested prompt, previewed in the composer while it's empty. */
@@ -258,7 +260,8 @@ export function Omnibar({
                             ref={spacerRef}
                             // Ease the room open with the drawer revealed on focus; notices open at load take it instantly.
                             class={cn(styles.spacer, usageLimitsRevealed && styles.spacerReserveTransition)}
-                            style={{ marginBottom: noticeReservedHeight }}
+                            // The chips overflow the spacer; with the suggested-prompt tabs below, push those down instead of covering them.
+                            style={{ marginBottom: noticeReservedHeight + (showSuggestedPrompts ? promptSuggestionsReservedHeight : 0) }}
                             onFocusCapture={(event) => {
                                 // Toolbar/drawer focus must not reveal the drawer — only the composer itself.
                                 if (!isComposerTextarea(event.target)) return;
@@ -293,6 +296,7 @@ export function Omnibar({
                                             onSubmit={handleSubmitChat}
                                             omnibarRef={spacerRef}
                                             onPromptSuggestionsShownChange={setPromptSuggestionsShown}
+                                            onPromptSuggestionsReservedHeightChange={setPromptSuggestionsReservedHeight}
                                         />
                                     </OpenTabsProvider>
                                 )}
@@ -339,6 +343,7 @@ export function Omnibar({
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
  * @param {(shown: boolean) => void} [props.onPromptSuggestionsShownChange]
+ * @param {(height: number) => void} props.onPromptSuggestionsReservedHeightChange - Room the chip row needs below the omnibar.
  */
 function AiChatContent({
     query,
@@ -352,6 +357,7 @@ function AiChatContent({
     onSubmit,
     omnibarRef,
     onPromptSuggestionsShownChange,
+    onPromptSuggestionsReservedHeightChange,
 }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
@@ -590,6 +596,8 @@ function AiChatContent({
         return () => onPromptSuggestionsShownChange?.(false);
     }, [suggestionsShown, onPromptSuggestionsShownChange]);
 
+    const chipRowRef = useChipRowReservedHeight(suggestionsShown, omnibarRef, containerRef, onPromptSuggestionsReservedHeightChange);
+
     useEffect(() => {
         if (query === '') setPromptSuggestionOrigin(null);
     }, [query, setPromptSuggestionOrigin]);
@@ -796,7 +804,7 @@ function AiChatContent({
                     />
                 </AiChatForm>
             </ResizingContainer>
-            {shownSet && <PromptSuggestions chips={suggestionChips} onSelect={handleSelectPromptSuggestion} />}
+            {shownSet && <PromptSuggestions chips={suggestionChips} onSelect={handleSelectPromptSuggestion} containerRef={chipRowRef} />}
             {mention.pickerProps && (
                 <div class={styles.tabPickerWrapper} style={mention.wrapperStyle}>
                     <MentionPicker {...mention.pickerProps} />
