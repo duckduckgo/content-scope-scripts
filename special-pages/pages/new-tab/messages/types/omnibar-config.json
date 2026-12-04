@@ -80,6 +80,37 @@
         }
       }
     },
+    "PromptSuggestion": {
+      "title": "Prompt Suggestion",
+      "type": "object",
+      "description": "A chip that fills the Duck.ai prompt with its text when clicked. It never sends the prompt.",
+      "required": ["id", "label", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable ID, sent back in omnibar_promptSuggestionClicked and omnibar_submitChat."
+        },
+        "label": {
+          "type": "string",
+          "description": "Chip label, already localized."
+        },
+        "text": {
+          "type": "string",
+          "description": "Prompt text placed in the input, already localized."
+        },
+        "selection": {
+          "type": "object",
+          "description": "UTF-16 range in `text` selected after the click, so typing replaces it. Omitted means the caret goes to the end.",
+          "required": ["start", "length"],
+          "additionalProperties": false,
+          "properties": {
+            "start": { "type": "integer" },
+            "length": { "type": "integer" }
+          }
+        }
+      }
+    },
     "UpsellType": {
       "type": "string",
       "description": "Which subscription flow the action opens: 'subscribe' for non-subscribers or 'upgrade' for existing subscribers who need a higher tier.",
@@ -406,6 +437,18 @@
           "description": "When true or omitted, show a dismiss control. Dismiss notifies native via omnibar_dismissCreateImageModelSwitch.",
           "default": true
         }
+      }
+    },
+    "promptSuggestions": {
+      "title": "Prompt Suggestions",
+      "description": "Chips shown under the Duck.ai input while the prompt is empty, one set per composer state: only images attached, only files attached, or Create Image on with nothing attached. The page picks the set; native supplies the copy. Null/omitted shows no chips.",
+      "type": ["object", "null"],
+      "required": ["image", "file", "createImage"],
+      "additionalProperties": false,
+      "properties": {
+        "image": { "type": "array", "items": { "$ref": "#/$defs/PromptSuggestion" } },
+        "file": { "type": "array", "items": { "$ref": "#/$defs/PromptSuggestion" } },
+        "createImage": { "type": "array", "items": { "$ref": "#/$defs/PromptSuggestion" } }
       }
     },
     "launcherPromo": {
