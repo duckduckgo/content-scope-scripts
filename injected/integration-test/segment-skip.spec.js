@@ -99,7 +99,7 @@ async function routeYouTube(page) {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').TestInfo} testInfo
- * @param {{ config?: string, responses?: Record<string, any>, url?: string, framedBy?: string }} [options]
+ * @param {{ config?: string | Record<string, any>, responses?: Record<string, any>, url?: string, framedBy?: string }} [options]
  *   `framedBy` loads that URL as a page that embeds the player in an iframe instead of the player itself.
  */
 async function loadPlayer(page, testInfo, { config = CONFIG, responses = {}, url = WATCH_URL, framedBy } = {}) {
@@ -572,6 +572,43 @@ test.describe('SegmentSkip', () => {
         await page.clock.runFor(2500);
         await expect(undo).toHaveCount(0);
     });
+
+    for (const toggleSelectors of [['[', '#missing-toggle', '#custom-toggle'], []]) {
+        const dismissesControls = toggleSelectors.length > 0;
+        test(`auto mode: ${dismissesControls ? 'uses the configured controls toggle' : 'keeps controls open with an empty toggle list'}`, async ({
+            page,
+        }, testInfo) => {
+            await page.clock.install();
+            const config = JSON.parse(readFileSync(CONFIG, 'utf8'));
+            config.features.segmentSkip.settings = {
+                controlsVisibleSelectors: ['#custom-controls.fadein'],
+                controlsToggleSelectors: toggleSelectors,
+            };
+            await loadPlayer(page, testInfo, { config, url: MOBILE_WATCH_URL, responses: { getConfig: CONFIG_AUTO } });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            await setControlsVisible(page, true);
+            await page.locator('#player-control-overlay').evaluate((element) => (element.id = 'custom-controls'));
+            if (dismissesControls) {
+                await page.locator('#player-controls-a11y-toggle').evaluate((element) => (element.id = 'custom-toggle'));
+            }
+
+            await seekTo(page, 1.5);
+            await play(page);
+            await expect.poll(() => currentTime(page), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
+            await pause(page);
+            await page.clock.runFor(500);
+
+            const controls = page.locator('#custom-controls');
+            const undo = page.locator(`${SKIP_BUTTON}.undo`);
+            if (!dismissesControls) {
+                await expect(controls).toHaveClass(/\bfadein\b/);
+                await expect(undo).toBeHidden();
+                await controls.evaluate((element) => element.classList.remove('fadein'));
+            }
+            await expect(controls).not.toHaveClass(/\bfadein\b/);
+            await expect(undo).toHaveClass(/\bon\b/);
+        });
+    }
 
     for (const [surface, url, framedBy] of [
         ['desktop YouTube', WATCH_URL],

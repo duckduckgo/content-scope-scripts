@@ -57,6 +57,7 @@ const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match means "controls hidden", so a broken selector
 // leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
+const DEFAULT_CONTROLS_TOGGLE_SELECTORS = ['button#player-controls-a11y-toggle'];
 // Matched against the desktop player itself: its controls show unless it autohides them or has none. A match raises the
 // button above the controls and pauses its countdown. No match, or an empty list, means "controls hidden".
 const DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [':not(.ytp-autohide):not(.ytp-hide-controls)'];
@@ -294,6 +295,7 @@ export class SegmentSkip extends ContentFeature {
     #skipButtonHostSelectors = DEFAULT_SKIP_BUTTON_HOST_SELECTORS;
     #adShowingSelectors = DEFAULT_AD_SHOWING_SELECTORS;
     #controlsVisibleSelectors = DEFAULT_CONTROLS_VISIBLE_SELECTORS;
+    #controlsToggleSelectors = DEFAULT_CONTROLS_TOGGLE_SELECTORS;
     #desktopControlsVisibleSelectors = DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS;
     /** @type {MutationObserver | null} re-checks the skip button when YouTube shows or hides its controls */
     #controlsObserver = null;
@@ -346,6 +348,7 @@ export class SegmentSkip extends ContentFeature {
         this.#skipButtonHostSelectors = this.selectorsSetting('skipButtonHostSelectors', DEFAULT_SKIP_BUTTON_HOST_SELECTORS);
         this.#adShowingSelectors = this.selectorsSetting('adShowingSelectors', DEFAULT_AD_SHOWING_SELECTORS);
         this.#controlsVisibleSelectors = this.selectorsSetting('controlsVisibleSelectors', DEFAULT_CONTROLS_VISIBLE_SELECTORS);
+        this.#controlsToggleSelectors = this.selectorsSetting('controlsToggleSelectors', DEFAULT_CONTROLS_TOGGLE_SELECTORS);
         this.#desktopControlsVisibleSelectors = this.selectorsSetting(
             'desktopControlsVisibleSelectors',
             DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS,
@@ -523,12 +526,17 @@ export class SegmentSkip extends ContentFeature {
 
     dismissControls() {
         const controls = findFirstVisible(this.#doc, this.#controlsVisibleSelectors);
-        if (controls?.id !== 'player-control-overlay') return;
+        const container = controls?.parentElement;
+        if (!container) return;
         // Use YouTube's own toggle so the next tap can reopen the controls normally.
-        const toggle = /** @type {HTMLButtonElement | null | undefined} */ (
-            controls.parentElement?.querySelector('button#player-controls-a11y-toggle')
-        );
-        toggle?.click();
+        for (const selector of this.#controlsToggleSelectors) {
+            // The accessibility toggle can be hidden, so match the button without checking its layout.
+            const toggle = /** @type {HTMLButtonElement | null} */ (container.querySelector(`button:is(${selector})`));
+            if (toggle) {
+                toggle.click();
+                return;
+            }
+        }
     }
 
     /**

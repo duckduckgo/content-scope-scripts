@@ -55,14 +55,17 @@ Schemas live in `injected/src/messages/segment-skip/`; `npm run build-types -w i
     "skipButtonHostSelectors": ["#player-container-id", "#player-controls", "#movie_player", ".html5-video-player"],
     "adShowingSelectors": [".ad-showing"],
     "controlsVisibleSelectors": ["#player-control-overlay.fadein"],
+    "controlsToggleSelectors": ["button#player-controls-a11y-toggle"],
     "desktopControlsVisibleSelectors": [":not(.ytp-autohide):not(.ytp-hide-controls)"]
   }
 }
 ```
 
-Each selector list is ordered: the first selector with a visible match wins. The feature falls back to in-code defaults when a key is absent, drops malformed entries, and treats an empty list as "no UI for this piece".
+Selector lists are ordered. The progress bar, button host, ad, and mobile controls visibility lookups use the first visible match. The feature falls back to bundled defaults when a key is absent and drops malformed entries.
 
 `controlsVisibleSelectors` fails open: an empty list, or no visible match, counts as "controls hidden", so a selector that breaks after a YouTube change leaves the button showing as it did before the check existed. The default covers m.youtube.com and the Duck Player embed, which add `fadein` to their controls layer while it shows. Desktop youtube.com has no such layer, so there the button never hides for the controls; neither does it in Duck Player on the desktop site (macOS, Windows, iPad), where the layer only moves the button and pauses its countdown.
+
+After an automatic skip on mobile, `controlsToggleSelectors` finds YouTube's controls toggle within the visible controls layer's parent. The first selector that matches a button wins, including a hidden accessibility button. An empty list or a selector miss leaves the controls open. Undo Skip appears when they fade.
 
 `desktopControlsVisibleSelectors` is matched against the desktop player element itself (the mounted skip button host), not the document: a match means its controls show, which raises the button above the control bar and pauses its countdown. The default matches unless YouTube sets `ytp-autohide` (controls faded out) or `ytp-hide-controls` (a player with no controls). If YouTube renames those classes, the default matches all the time and the countdown never runs; push a corrected selector, or an empty list, which fails open like `controlsVisibleSelectors`: the button sits low and its countdown runs during playback.
 
