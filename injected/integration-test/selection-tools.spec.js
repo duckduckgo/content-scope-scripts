@@ -310,7 +310,8 @@ test.describe('selectionTools', () => {
     });
 
     test('leaves out text hidden by display or visibility where the engine has no checkVisibility', async ({ page }, testInfo) => {
-        // WebKit before Safari 17.4, which older macOS versions still run, has no Element.checkVisibility.
+        // WebKit before Safari 17.4, which older macOS versions still run, has no Element.checkVisibility. The fixture's
+        // tiny text makes the report walk the nodes instead of taking the browser's own text.
         await page.addInitScript(() => {
             delete (/** @type {any} */ (Element.prototype).checkVisibility);
         });
