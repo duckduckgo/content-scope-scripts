@@ -350,7 +350,7 @@ test.describe('SegmentSkip', () => {
         await expect(icon).toBeVisible();
     });
 
-    test('manual mode: the desktop skip button moves above the controls while they show', async ({ page }, testInfo) => {
+    test("manual mode: the desktop skip button stays in place when YouTube's controls show or hide", async ({ page }, testInfo) => {
         await loadPlayer(page, testInfo);
         await expect(page.locator(MARKER)).toHaveCount(1);
         await setDesktopControlsVisible(page, true);
@@ -358,20 +358,11 @@ test.describe('SegmentSkip', () => {
         const button = page.locator(SKIP_BUTTON);
         await expect(button).toBeVisible();
         await expect(button).toHaveCSS('height', buttonHeight(testInfo));
-        await expect(button).toHaveCSS('right', '16px');
-        await expect(button).toHaveCSS('bottom', '64px');
+        await expect(button).toHaveCSS('right', '20px');
+        await expect(button).toHaveCSS('bottom', '145px');
         await setDesktopControlsVisible(page, false);
         await expect(button).toBeVisible();
-        await expect(button).toHaveCSS('bottom', '16px');
-        await page.locator('.ytp-chrome-bottom').evaluate((bar) => bar.setAttribute('style', 'height: 52px'));
-        await setDesktopControlsVisible(page, true);
-        await expect(button).toBeVisible();
-        await expect(button).toHaveCSS('bottom', '76px');
-        await page.locator('.ytp-chrome-bottom').evaluate((bar) => bar.remove());
-        await setDesktopControlsVisible(page, false);
-        await expect(button).toHaveCSS('bottom', '16px');
-        await setDesktopControlsVisible(page, true);
-        await expect(button).toHaveCSS('bottom', '64px');
+        await expect(button).toHaveCSS('bottom', '145px');
         await button.click();
         expect(await currentTime(page)).toBeCloseTo(5, 1);
     });
@@ -410,12 +401,10 @@ test.describe('SegmentSkip', () => {
         await page.clock.runFor(4000);
 
         await setDesktopControlsVisible(page, true);
-        await expect(button).toHaveCSS('bottom', '64px');
         await page.clock.runFor(10000);
         await expect(button).toBeVisible();
 
         await setDesktopControlsVisible(page, false);
-        await expect(button).toHaveCSS('bottom', '16px');
         await page.clock.runFor(2000);
         await expect(button).toBeVisible();
         await page.clock.runFor(2500);
@@ -431,16 +420,20 @@ test.describe('SegmentSkip', () => {
         await expect(page.locator(SKIP_BUTTON)).toBeVisible();
     });
 
-    test('an empty desktopControlsVisibleSelectors list keeps the desktop button low whatever the controls do', async ({
+    test('an empty desktopControlsVisibleSelectors list keeps the desktop countdown running whatever the controls do', async ({
         page,
     }, testInfo) => {
+        await page.clock.install();
         await loadPlayer(page, testInfo, { config: CONFIG_NO_DESKTOP_CONTROLS_SELECTORS });
         await expect(page.locator(MARKER)).toHaveCount(1);
         await setDesktopControlsVisible(page, true);
-        await seekTo(page, 3);
+        await seekTo(page, 2);
         const button = page.locator(SKIP_BUTTON);
         await expect(button).toBeVisible();
-        await expect(button).toHaveCSS('bottom', '16px');
+        await play(page, 0.1);
+        await page.clock.runFor(8500);
+        await expect(button).toHaveCount(0);
+        await pause(page);
     });
 
     test('auto mode: skips a segment that playback enters naturally, then offers to undo', async ({ page }, testInfo) => {

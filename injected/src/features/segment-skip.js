@@ -58,8 +58,8 @@ const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
 const DEFAULT_CONTROLS_TOGGLE_SELECTORS = ['button#player-controls-a11y-toggle'];
-// Matched against the desktop player itself: its controls show unless it autohides them or has none. A match raises the
-// button above the controls and pauses its countdown. No match, or an empty list, means "controls hidden".
+// Matched against the desktop player itself: its controls show unless it autohides them or has none. A match pauses
+// the button's countdown. No match, or an empty list, means "controls hidden".
 const DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [':not(.ytp-autohide):not(.ytp-hide-controls)'];
 
 // How long the skip button stays up after it appears for a segment, unless playback leaves the segment first. Counted
@@ -105,13 +105,9 @@ const STYLES = `
     --ddg-segmentskip-gap: 6px;
     --ddg-segmentskip-font-size: 13px;
 }
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
-    right: 16px; bottom: 16px;
-    --ddg-segmentskip-bottom-duration: .2s;
-}
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
-    bottom: var(--ddg-segmentskip-controls-offset, 64px);
-}
+/* Desktop youtube.com: a fixed spot clear of the control bar, where Duck Player's "Watch in Duck Player" icon sits, so
+   the button doesn't move when the controls show or hide. */
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} { right: 20px; bottom: 145px; }
 /* Embed (Duck Player): fallback until updateSkip places the button from the video's corner, or, on the desktop site
    while the controls show, above the controls layer's bottom row, which holds the fullscreen button. */
 #player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; --ddg-segmentskip-bottom-duration: .2s; }
@@ -540,7 +536,7 @@ export class SegmentSkip extends ContentFeature {
     }
 
     /**
-     * Desktop youtube.com: the player's controls are on screen. The button stays up, raised above them.
+     * Desktop youtube.com: the player's controls are on screen. The button stays up where it is.
      * @param {Element} player
      */
     desktopControlsVisible(player) {
@@ -635,8 +631,8 @@ export class SegmentSkip extends ContentFeature {
     /**
      * Shows the skip button in `parent` as `kind`, sliding it in when it wasn't on screen. Showing it while it animates
      * out turns it back around. On mobile, while YouTube's controls show it slides away and stays mounted but hidden, so
-     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible and
-     * moves above the controls; its countdown pauses while they show.
+     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible (in
+     * place on youtube.com, above the controls in desktop-site Duck Player); its countdown pauses while they show.
      * @param {Element} parent
      * @param {'skip' | 'undo'} kind
      * @param {boolean} visible
@@ -655,7 +651,6 @@ export class SegmentSkip extends ContentFeature {
         if (moved) {
             host.style.bottom = '';
             host.style.right = '';
-            host.style.removeProperty('--ddg-segmentskip-controls-offset');
             parent.append(host);
         }
         if (!visible) {
@@ -805,7 +800,6 @@ export class SegmentSkip extends ContentFeature {
         const visible = staysVisibleWithControls || !controlsVisible;
         this.updateUndoCountdown(!visible);
         const skipButton = this.showSkipButton(host, kind, visible);
-        skipButton.classList.toggle('controls-up', desktop && controlsVisible);
         skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopPlatform);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
@@ -818,15 +812,6 @@ export class SegmentSkip extends ContentFeature {
             this.startSkipButtonCountdown();
         } else {
             this.stopSkipButtonCountdown();
-        }
-        if (desktop && controlsVisible) {
-            const bar = host.querySelector('.ytp-chrome-bottom')?.getBoundingClientRect();
-            const offset = bar?.height ? host.getBoundingClientRect().bottom - bar.top : 0;
-            if (offset > 0) {
-                skipButton.style.setProperty('--ddg-segmentskip-controls-offset', `${offset + 24}px`);
-            } else {
-                skipButton.style.removeProperty('--ddg-segmentskip-controls-offset');
-            }
         }
         const mobile = host.id === 'player-container-id';
         if (!mobile && host.id !== 'player-controls') return;
