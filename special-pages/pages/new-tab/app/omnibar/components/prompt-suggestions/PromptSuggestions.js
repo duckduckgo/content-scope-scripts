@@ -1,5 +1,7 @@
 import { h } from 'preact';
+import cn from 'classnames';
 import { IdeaIcon } from '../suggested-prompts/SuggestedPromptsIcons.js';
+import suggestedPromptsStyles from '../suggested-prompts/SuggestedPrompts.module.css';
 import styles from './PromptSuggestions.module.css';
 
 /**
@@ -18,8 +20,14 @@ export function PromptSuggestions({ chips, onSelect, containerRef }) {
     return (
         <div ref={containerRef} class={styles.root}>
             {chips.map((chip) => (
-                <button key={chip.id} type="button" class={styles.chip} data-prompt-suggestion-id={chip.id} onClick={() => onSelect(chip)}>
-                    <IdeaIcon class={styles.chipIcon} aria-hidden="true" />
+                <button
+                    key={chip.id}
+                    type="button"
+                    class={cn(suggestedPromptsStyles.chip, styles.chip)}
+                    data-prompt-suggestion-id={chip.id}
+                    onClick={() => onSelect(chip)}
+                >
+                    <IdeaIcon class={suggestedPromptsStyles.chipIcon} aria-hidden="true" />
                     <span>{chip.label}</span>
                 </button>
             ))}
