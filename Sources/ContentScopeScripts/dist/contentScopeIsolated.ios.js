@@ -16278,6 +16278,7 @@ var DESKTOP_PLAYER_SELECTOR = `:is(${DESKTOP_PLAYER_SELECTORS.join(", ")})`;
 var DEFAULT_SKIP_BUTTON_HOST_SELECTORS = ["#player-container-id", "#player-controls", ...DESKTOP_PLAYER_SELECTORS];
 var DEFAULT_AD_SHOWING_SELECTORS = [".ad-showing"];
 var DEFAULT_CONTROLS_VISIBLE_SELECTORS = ["#player-control-overlay.fadein"];
+var DEFAULT_CONTROLS_TOGGLE_SELECTORS = ["button#player-controls-a11y-toggle"];
 var DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [":not(.ytp-autohide):not(.ytp-hide-controls)"];
 var SKIP_BUTTON_TIMEOUT_MS = 8e3;
 var UNDO_TIMEOUT_MS = 5e3;
@@ -16290,6 +16291,8 @@ var DESKTOP_SIZE_CLASS = "desktop-size";
 var DESKTOP_PLATFORMS = ["macos", "windows"];
 var MOBILE_SKIP_BUTTON_BOTTOM = 16;
 var MOBILE_SKIP_BUTTON_RIGHT = 12;
+var DESKTOP_SKIP_BUTTON_BOTTOM = 145;
+var DESKTOP_SKIP_BUTTON_RIGHT = 20;
 var BUSY_ATTR = "data-ddg-segmentskip-busy";
 var STYLES = `
 /* Duck Player's in-player "Watch in Duck Player" icon sits where the skip button does; keep it out of the way. */
@@ -16312,29 +16315,22 @@ var STYLES = `
     --ddg-segmentskip-gap: 6px;
     --ddg-segmentskip-font-size: 13px;
 }
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
-    right: 16px; bottom: 16px;
-    --ddg-segmentskip-bottom-duration: .2s;
-}
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
-    bottom: var(--ddg-segmentskip-controls-offset, 64px);
-}
-/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner, or, on the desktop site
-   while the controls show, above the controls layer's bottom row, which holds the fullscreen button. */
-#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; --ddg-segmentskip-bottom-duration: .2s; }
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} { right: ${DESKTOP_SKIP_BUTTON_RIGHT}px; bottom: ${DESKTOP_SKIP_BUTTON_BOTTOM}px; }
+/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner. */
+#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
 `;
 var SKIP_BUTTON_STYLES = `
 /* Hidden until .on: off the right edge. Removing .on plays the same transition back. The host moves, not the button,
    so the hit area moves with what the user sees. */
 :host {
     transform: translateX(calc(100% + 24px)); opacity: 0;
-    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease;
 }
 :host(.on) { transform: none; opacity: 1; }
 /* Exit after a tap, phase 2 (.out): fade and shrink. Phase 1 (.collapse) is on the button below. */
 :host(.collapse.out) {
     opacity: 0; transform: scale(.85);
-    transition: opacity .2s ease, transform .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+    transition: opacity .2s ease, transform .2s ease;
 }
 button {
     all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center;
@@ -16422,7 +16418,7 @@ function duckPlayerEmbedDocument() {
     });
   });
 }
-var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _desktopControlsVisibleSelectors, _controlsObserver, _hostResizeObserver, _controlsObserved, _doc, _locale;
+var _videoID, _active2, _enabled, _skipMode, _segments, _seekedInto, _undoPlayback, _undoSeekPending, _overlay, _renderedDuration, _skipButton, _skipButtonExit, _skipButtonConcealTimer, _skipSegment, _undoSegment, _undoTimer, _controlsDismissalVideo, _undoMsLeft, _undoCountdownStart, _skipButtonFor, _skipButtonTimedOut, _skipButtonTimer, _skipButtonMsLeft, _skipButtonCountdownStart, _progressBarSelectors, _skipButtonHostSelectors, _adShowingSelectors, _controlsVisibleSelectors, _controlsToggleSelectors, _desktopControlsVisibleSelectors, _controlsObserver, _hostResizeObserver, _controlsObserved, _doc, _locale;
 var SegmentSkip = class extends ContentFeature {
   constructor() {
     super(...arguments);
@@ -16455,6 +16451,10 @@ var SegmentSkip = class extends ContentFeature {
     __privateAdd(this, _undoSegment, null);
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     __privateAdd(this, _undoTimer);
+    /** @type {HTMLVideoElement | null} */
+    __privateAdd(this, _controlsDismissalVideo, null);
+    __privateAdd(this, _undoMsLeft, 0);
+    __privateAdd(this, _undoCountdownStart, 0);
     /** @type {string | null} uuid of the segment the skip button is showing for */
     __privateAdd(this, _skipButtonFor, null);
     /** @type {string | null} uuid of the segment whose skip button timed out; stays hidden until playback leaves it */
@@ -16469,6 +16469,7 @@ var SegmentSkip = class extends ContentFeature {
     __privateAdd(this, _skipButtonHostSelectors, DEFAULT_SKIP_BUTTON_HOST_SELECTORS);
     __privateAdd(this, _adShowingSelectors, DEFAULT_AD_SHOWING_SELECTORS);
     __privateAdd(this, _controlsVisibleSelectors, DEFAULT_CONTROLS_VISIBLE_SELECTORS);
+    __privateAdd(this, _controlsToggleSelectors, DEFAULT_CONTROLS_TOGGLE_SELECTORS);
     __privateAdd(this, _desktopControlsVisibleSelectors, DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS);
     /** @type {MutationObserver | null} re-checks the skip button when YouTube shows or hides its controls */
     __privateAdd(this, _controlsObserver, null);
@@ -16512,6 +16513,7 @@ var SegmentSkip = class extends ContentFeature {
     __privateSet(this, _skipButtonHostSelectors, this.selectorsSetting("skipButtonHostSelectors", DEFAULT_SKIP_BUTTON_HOST_SELECTORS));
     __privateSet(this, _adShowingSelectors, this.selectorsSetting("adShowingSelectors", DEFAULT_AD_SHOWING_SELECTORS));
     __privateSet(this, _controlsVisibleSelectors, this.selectorsSetting("controlsVisibleSelectors", DEFAULT_CONTROLS_VISIBLE_SELECTORS));
+    __privateSet(this, _controlsToggleSelectors, this.selectorsSetting("controlsToggleSelectors", DEFAULT_CONTROLS_TOGGLE_SELECTORS));
     __privateSet(this, _desktopControlsVisibleSelectors, this.selectorsSetting(
       "desktopControlsVisibleSelectors",
       DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS
@@ -16542,8 +16544,17 @@ var SegmentSkip = class extends ContentFeature {
     );
     __privateGet(this, _doc).addEventListener(
       "seeked",
-      () => {
+      (event) => {
         __privateSet(this, _undoSeekPending, false);
+        if (event.target === __privateGet(this, _controlsDismissalVideo)) {
+          const undo = __privateGet(this, _undoSegment);
+          __privateSet(this, _controlsDismissalVideo, null);
+          requestAnimationFrame(() => {
+            if (!undo || __privateGet(this, _undoSegment) !== undo) return;
+            this.dismissControls();
+            this.updateSkip();
+          });
+        }
         this.updateSkip();
       },
       true
@@ -16641,8 +16652,23 @@ var SegmentSkip = class extends ContentFeature {
   controlsVisible() {
     return findFirstVisible(__privateGet(this, _doc), __privateGet(this, _controlsVisibleSelectors)) !== null;
   }
+  dismissControls() {
+    const controls = findFirstVisible(__privateGet(this, _doc), __privateGet(this, _controlsVisibleSelectors));
+    const container = controls?.parentElement;
+    if (!container) return;
+    for (const selector of __privateGet(this, _controlsToggleSelectors)) {
+      const toggle = (
+        /** @type {HTMLButtonElement | null} */
+        container.querySelector(`button:is(${selector})`)
+      );
+      if (toggle) {
+        toggle.click();
+        return;
+      }
+    }
+  }
   /**
-   * Desktop youtube.com: the player's controls are on screen. The button stays up, raised above them.
+   * Desktop youtube.com: the player's controls are on screen. The button stays up where it is.
    * @param {Element} player
    */
   desktopControlsVisible(player) {
@@ -16694,22 +16720,39 @@ var SegmentSkip = class extends ContentFeature {
    * @param {{ start: number, end: number }} segment
    */
   offerUndo(segment) {
-    clearTimeout(__privateGet(this, _undoTimer));
+    this.clearUndo();
     __privateSet(this, _undoSegment, segment);
+    __privateSet(this, _undoMsLeft, UNDO_TIMEOUT_MS);
+  }
+  /** @param {boolean} controlsVisible */
+  updateUndoCountdown(controlsVisible) {
+    if (!__privateGet(this, _undoSegment)) return;
+    if (controlsVisible) {
+      if (__privateGet(this, _undoTimer) !== void 0) {
+        clearTimeout(__privateGet(this, _undoTimer));
+        __privateSet(this, _undoTimer, void 0);
+        __privateSet(this, _undoMsLeft, __privateGet(this, _undoMsLeft) - (Date.now() - __privateGet(this, _undoCountdownStart)));
+      }
+      return;
+    }
+    if (__privateGet(this, _undoTimer) !== void 0) return;
+    __privateSet(this, _undoCountdownStart, Date.now());
     __privateSet(this, _undoTimer, setTimeout(() => {
-      __privateSet(this, _undoSegment, null);
+      this.clearUndo();
       this.updateSkip();
-    }, UNDO_TIMEOUT_MS));
+    }, __privateGet(this, _undoMsLeft)));
   }
   clearUndo() {
     clearTimeout(__privateGet(this, _undoTimer));
+    __privateSet(this, _undoTimer, void 0);
     __privateSet(this, _undoSegment, null);
+    __privateSet(this, _controlsDismissalVideo, null);
   }
   /**
    * Shows the skip button in `parent` as `kind`, sliding it in when it wasn't on screen. Showing it while it animates
    * out turns it back around. On mobile, while YouTube's controls show it slides away and stays mounted but hidden, so
-   * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible and
-   * moves above the controls; its countdown pauses while they show.
+   * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible in
+   * place; its countdown pauses while they show.
    * @param {Element} parent
    * @param {'skip' | 'undo'} kind
    * @param {boolean} visible
@@ -16728,7 +16771,6 @@ var SegmentSkip = class extends ContentFeature {
     if (moved) {
       host.style.bottom = "";
       host.style.right = "";
-      host.style.removeProperty("--ddg-segmentskip-controls-offset");
       parent.append(host);
     }
     if (!visible) {
@@ -16826,10 +16868,12 @@ var SegmentSkip = class extends ContentFeature {
       __privateSet(this, _undoSeekPending, false);
     }
     if (__privateGet(this, _skipSegment)?.uuid !== __privateGet(this, _seekedInto)) __privateSet(this, _seekedInto, null);
+    let autoSkipped = false;
     if (video && __privateGet(this, _skipSegment) && __privateGet(this, _skipMode) === "auto" && !__privateGet(this, _seekedInto) && !__privateGet(this, _undoPlayback)) {
       const end = this.skipTo(video, __privateGet(this, _skipSegment));
       this.offerUndo({ start: __privateGet(this, _skipSegment).start, end });
       __privateSet(this, _skipSegment, null);
+      autoSkipped = true;
     }
     const uuid = __privateGet(this, _skipSegment)?.uuid ?? null;
     if (uuid !== __privateGet(this, _skipButtonTimedOut)) __privateSet(this, _skipButtonTimedOut, null);
@@ -16839,15 +16883,22 @@ var SegmentSkip = class extends ContentFeature {
     __privateGet(this, _doc).documentElement.toggleAttribute(BUSY_ATTR, Boolean(uuid || kind));
     const host = kind ? findFirstVisible(__privateGet(this, _doc), __privateGet(this, _skipButtonHostSelectors)) : null;
     if (!host || !kind) {
+      this.updateUndoCountdown(false);
       this.hideSkipButton();
       return;
     }
     const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
     const desktopPlatform = DESKTOP_PLATFORMS.includes(this.platform.name);
     const desktopEmbed = host.id === "player-controls" && (desktopPlatform || this.platform.name === "ios" && !/\bMobile\b/.test(navigator.userAgent));
+    const staysVisibleWithControls = desktop || desktopEmbed;
+    if (autoSkipped && !staysVisibleWithControls) {
+      if (video?.seeking) __privateSet(this, _controlsDismissalVideo, video);
+      else this.dismissControls();
+    }
     const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
-    const skipButton = this.showSkipButton(host, kind, desktop || desktopEmbed || !controlsVisible);
-    skipButton.classList.toggle("controls-up", desktop && controlsVisible);
+    const visible = staysVisibleWithControls || !controlsVisible;
+    this.updateUndoCountdown(!visible);
+    const skipButton = this.showSkipButton(host, kind, visible);
     skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopPlatform);
     if (skippable && __privateGet(this, _skipButtonFor) !== uuid) {
       this.stopSkipButtonCountdown();
@@ -16860,29 +16911,19 @@ var SegmentSkip = class extends ContentFeature {
     } else {
       this.stopSkipButtonCountdown();
     }
-    if (desktop && controlsVisible) {
-      const bar = host.querySelector(".ytp-chrome-bottom")?.getBoundingClientRect();
-      const offset = bar?.height ? host.getBoundingClientRect().bottom - bar.top : 0;
-      if (offset > 0) {
-        skipButton.style.setProperty("--ddg-segmentskip-controls-offset", `${offset + 24}px`);
-      } else {
-        skipButton.style.removeProperty("--ddg-segmentskip-controls-offset");
-      }
-    }
     const mobile = host.id === "player-container-id";
     if (!mobile && host.id !== "player-controls") return;
     const hostRect = host.getBoundingClientRect();
     const videoRect = video?.getBoundingClientRect();
-    const row = desktopEmbed && controlsVisible ? host.querySelector(".player-controls-bottom") : null;
-    if (row) {
-      skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
-    } else if (videoRect?.height) {
-      skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+    const bottom = desktopEmbed ? DESKTOP_SKIP_BUTTON_BOTTOM : MOBILE_SKIP_BUTTON_BOTTOM;
+    const right = desktopEmbed ? DESKTOP_SKIP_BUTTON_RIGHT : MOBILE_SKIP_BUTTON_RIGHT;
+    if (videoRect?.height) {
+      skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + bottom}px`;
     } else if (mobile) {
       skipButton.style.bottom = "";
     }
     if (videoRect?.height) {
-      skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+      skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + right}px`;
     } else if (mobile) {
       skipButton.style.right = "";
     }
@@ -16955,6 +16996,9 @@ _skipButtonConcealTimer = new WeakMap();
 _skipSegment = new WeakMap();
 _undoSegment = new WeakMap();
 _undoTimer = new WeakMap();
+_controlsDismissalVideo = new WeakMap();
+_undoMsLeft = new WeakMap();
+_undoCountdownStart = new WeakMap();
 _skipButtonFor = new WeakMap();
 _skipButtonTimedOut = new WeakMap();
 _skipButtonTimer = new WeakMap();
@@ -16964,6 +17008,7 @@ _progressBarSelectors = new WeakMap();
 _skipButtonHostSelectors = new WeakMap();
 _adShowingSelectors = new WeakMap();
 _controlsVisibleSelectors = new WeakMap();
+_controlsToggleSelectors = new WeakMap();
 _desktopControlsVisibleSelectors = new WeakMap();
 _controlsObserver = new WeakMap();
 _hostResizeObserver = new WeakMap();
@@ -17709,7 +17754,7 @@ function load(args) {
   const importConfig = {
     trackerLookup: void 0,
     injectName: "apple-isolated",
-    contentScopeScriptsVersion: "23.19.0"
+    contentScopeScriptsVersion: "23.20.0"
   };
   const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
   const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

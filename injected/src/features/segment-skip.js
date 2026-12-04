@@ -57,15 +57,16 @@ const DEFAULT_AD_SHOWING_SELECTORS = ['.ad-showing'];
 // DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS decides instead. No match means "controls hidden", so a broken selector
 // leaves the button showing.
 const DEFAULT_CONTROLS_VISIBLE_SELECTORS = ['#player-control-overlay.fadein'];
-// Matched against the desktop player itself: its controls show unless it autohides them or has none. A match raises the
-// button above the controls and pauses its countdown. No match, or an empty list, means "controls hidden".
+const DEFAULT_CONTROLS_TOGGLE_SELECTORS = ['button#player-controls-a11y-toggle'];
+// Matched against the desktop player itself: its controls show unless it autohides them or has none. A match pauses
+// the button's countdown. No match, or an empty list, means "controls hidden".
 const DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS = [':not(.ytp-autohide):not(.ytp-hide-controls)'];
 
 // How long the skip button stays up after it appears for a segment, unless playback leaves the segment first. Counted
 // only while the video plays and the button is on screen, so a paused or buffering video keeps the button, and time
 // spent while YouTube's controls show doesn't count against it.
 const SKIP_BUTTON_TIMEOUT_MS = 8000;
-// How long the "Undo Skip" button stays up after an automatic skip, in wall-clock time.
+// How long the "Undo Skip" button stays up after an automatic skip, excluding time hidden by YouTube's controls.
 const UNDO_TIMEOUT_MS = 5000;
 // Exit timings, matching the transitions in SKIP_BUTTON_STYLES.
 const SLIDE_OUT_MS = 450;
@@ -80,6 +81,10 @@ const DESKTOP_SIZE_CLASS = 'desktop-size';
 const DESKTOP_PLATFORMS = ['macos', 'windows'];
 const MOBILE_SKIP_BUTTON_BOTTOM = 16;
 const MOBILE_SKIP_BUTTON_RIGHT = 12;
+// Desktop youtube.com and desktop-site Duck Player: a fixed spot clear of the controls, where Duck Player's "Watch in Duck
+// Player" icon sits, so the button doesn't move when the controls show or hide.
+const DESKTOP_SKIP_BUTTON_BOTTOM = 145;
+const DESKTOP_SKIP_BUTTON_RIGHT = 20;
 // On <html> while playback is inside a segment or the skip or undo button is up. Set on the root, not the player,
 // since YouTube rewrites the player's classes.
 const BUSY_ATTR = 'data-ddg-segmentskip-busy';
@@ -104,29 +109,22 @@ const STYLES = `
     --ddg-segmentskip-gap: 6px;
     --ddg-segmentskip-font-size: 13px;
 }
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} {
-    right: 16px; bottom: 16px;
-    --ddg-segmentskip-bottom-duration: .2s;
-}
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS}.controls-up {
-    bottom: var(--ddg-segmentskip-controls-offset, 64px);
-}
-/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner, or, on the desktop site
-   while the controls show, above the controls layer's bottom row, which holds the fullscreen button. */
-#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; --ddg-segmentskip-bottom-duration: .2s; }
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} { right: ${DESKTOP_SKIP_BUTTON_RIGHT}px; bottom: ${DESKTOP_SKIP_BUTTON_BOTTOM}px; }
+/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner. */
+#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
 `;
 const SKIP_BUTTON_STYLES = `
 /* Hidden until .on: off the right edge. Removing .on plays the same transition back. The host moves, not the button,
    so the hit area moves with what the user sees. */
 :host {
     transform: translateX(calc(100% + 24px)); opacity: 0;
-    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease;
 }
 :host(.on) { transform: none; opacity: 1; }
 /* Exit after a tap, phase 2 (.out): fade and shrink. Phase 1 (.collapse) is on the button below. */
 :host(.collapse.out) {
     opacity: 0; transform: scale(.85);
-    transition: opacity .2s ease, transform .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+    transition: opacity .2s ease, transform .2s ease;
 }
 button {
     all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center;
@@ -276,6 +274,10 @@ export class SegmentSkip extends ContentFeature {
     #undoSegment = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     #undoTimer;
+    /** @type {HTMLVideoElement | null} */
+    #controlsDismissalVideo = null;
+    #undoMsLeft = 0;
+    #undoCountdownStart = 0;
     /** @type {string | null} uuid of the segment the skip button is showing for */
     #skipButtonFor = null;
     /** @type {string | null} uuid of the segment whose skip button timed out; stays hidden until playback leaves it */
@@ -290,6 +292,7 @@ export class SegmentSkip extends ContentFeature {
     #skipButtonHostSelectors = DEFAULT_SKIP_BUTTON_HOST_SELECTORS;
     #adShowingSelectors = DEFAULT_AD_SHOWING_SELECTORS;
     #controlsVisibleSelectors = DEFAULT_CONTROLS_VISIBLE_SELECTORS;
+    #controlsToggleSelectors = DEFAULT_CONTROLS_TOGGLE_SELECTORS;
     #desktopControlsVisibleSelectors = DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS;
     /** @type {MutationObserver | null} re-checks the skip button when YouTube shows or hides its controls */
     #controlsObserver = null;
@@ -342,6 +345,7 @@ export class SegmentSkip extends ContentFeature {
         this.#skipButtonHostSelectors = this.selectorsSetting('skipButtonHostSelectors', DEFAULT_SKIP_BUTTON_HOST_SELECTORS);
         this.#adShowingSelectors = this.selectorsSetting('adShowingSelectors', DEFAULT_AD_SHOWING_SELECTORS);
         this.#controlsVisibleSelectors = this.selectorsSetting('controlsVisibleSelectors', DEFAULT_CONTROLS_VISIBLE_SELECTORS);
+        this.#controlsToggleSelectors = this.selectorsSetting('controlsToggleSelectors', DEFAULT_CONTROLS_TOGGLE_SELECTORS);
         this.#desktopControlsVisibleSelectors = this.selectorsSetting(
             'desktopControlsVisibleSelectors',
             DEFAULT_DESKTOP_CONTROLS_VISIBLE_SELECTORS,
@@ -388,8 +392,18 @@ export class SegmentSkip extends ContentFeature {
         );
         this.#doc.addEventListener(
             'seeked',
-            () => {
+            (event) => {
                 this.#undoSeekPending = false;
+                if (event.target === this.#controlsDismissalVideo) {
+                    const undo = this.#undoSegment;
+                    this.#controlsDismissalVideo = null;
+                    // YouTube can show its controls again when the seek completes. Let it finish handling the jump.
+                    requestAnimationFrame(() => {
+                        if (!undo || this.#undoSegment !== undo) return;
+                        this.dismissControls();
+                        this.updateSkip();
+                    });
+                }
                 this.updateSkip();
             },
             true,
@@ -507,8 +521,23 @@ export class SegmentSkip extends ContentFeature {
         return findFirstVisible(this.#doc, this.#controlsVisibleSelectors) !== null;
     }
 
+    dismissControls() {
+        const controls = findFirstVisible(this.#doc, this.#controlsVisibleSelectors);
+        const container = controls?.parentElement;
+        if (!container) return;
+        // Use YouTube's own toggle so the next tap can reopen the controls normally.
+        for (const selector of this.#controlsToggleSelectors) {
+            // The accessibility toggle can be hidden, so match the button without checking its layout.
+            const toggle = /** @type {HTMLButtonElement | null} */ (container.querySelector(`button:is(${selector})`));
+            if (toggle) {
+                toggle.click();
+                return;
+            }
+        }
+    }
+
     /**
-     * Desktop youtube.com: the player's controls are on screen. The button stays up, raised above them.
+     * Desktop youtube.com: the player's controls are on screen. The button stays up where it is.
      * @param {Element} player
      */
     desktopControlsVisible(player) {
@@ -568,25 +597,43 @@ export class SegmentSkip extends ContentFeature {
      * @param {{ start: number, end: number }} segment
      */
     offerUndo(segment) {
-        clearTimeout(this.#undoTimer);
+        this.clearUndo();
         this.#undoSegment = segment;
+        this.#undoMsLeft = UNDO_TIMEOUT_MS;
+    }
+
+    /** @param {boolean} controlsVisible */
+    updateUndoCountdown(controlsVisible) {
+        if (!this.#undoSegment) return;
+        if (controlsVisible) {
+            if (this.#undoTimer !== undefined) {
+                clearTimeout(this.#undoTimer);
+                this.#undoTimer = undefined;
+                this.#undoMsLeft -= Date.now() - this.#undoCountdownStart;
+            }
+            return;
+        }
+        if (this.#undoTimer !== undefined) return;
+        this.#undoCountdownStart = Date.now();
         this.#undoTimer = setTimeout(() => {
-            this.#undoSegment = null;
+            this.clearUndo();
             // Not just hideSkipButton: a paused video fires no timeupdate, and the busy flag must clear too.
             this.updateSkip();
-        }, UNDO_TIMEOUT_MS);
+        }, this.#undoMsLeft);
     }
 
     clearUndo() {
         clearTimeout(this.#undoTimer);
+        this.#undoTimer = undefined;
         this.#undoSegment = null;
+        this.#controlsDismissalVideo = null;
     }
 
     /**
      * Shows the skip button in `parent` as `kind`, sliding it in when it wasn't on screen. Showing it while it animates
      * out turns it back around. On mobile, while YouTube's controls show it slides away and stays mounted but hidden, so
-     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible and
-     * moves above the controls; its countdown pauses while they show.
+     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible in
+     * place; its countdown pauses while they show.
      * @param {Element} parent
      * @param {'skip' | 'undo'} kind
      * @param {boolean} visible
@@ -605,7 +652,6 @@ export class SegmentSkip extends ContentFeature {
         if (moved) {
             host.style.bottom = '';
             host.style.right = '';
-            host.style.removeProperty('--ddg-segmentskip-controls-offset');
             parent.append(host);
         }
         if (!visible) {
@@ -716,11 +762,13 @@ export class SegmentSkip extends ContentFeature {
             this.#undoSeekPending = false;
         }
         if (this.#skipSegment?.uuid !== this.#seekedInto) this.#seekedInto = null;
+        let autoSkipped = false;
         if (video && this.#skipSegment && this.#skipMode === 'auto' && !this.#seekedInto && !this.#undoPlayback) {
             const end = this.skipTo(video, this.#skipSegment);
             this.offerUndo({ start: this.#skipSegment.start, end });
             // Playback is past the segment now; fall through to show the undo button.
             this.#skipSegment = null;
+            autoSkipped = true;
         }
         const uuid = this.#skipSegment?.uuid ?? null;
         // Leaving the segment forgets its timeout, so coming back to it shows the button again.
@@ -733,19 +781,26 @@ export class SegmentSkip extends ContentFeature {
         this.#doc.documentElement.toggleAttribute(BUSY_ATTR, Boolean(uuid || kind));
         const host = kind ? findFirstVisible(this.#doc, this.#skipButtonHostSelectors) : null;
         if (!host || !kind) {
+            this.updateUndoCountdown(false);
             this.hideSkipButton();
             return;
         }
         const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
         const desktopPlatform = DESKTOP_PLATFORMS.includes(this.platform.name);
         // Duck Player's embed draws YouTube's mobile controls layer everywhere. Where YouTube serves its desktop site (a
-        // desktop platform, or iPad, whose user agent has no "Mobile" token), the button stays up as on desktop
-        // youtube.com and moves above the controls while they show.
+        // desktop platform, or iPad, whose user agent has no "Mobile" token), the button stays up in place as on
+        // desktop youtube.com.
         const desktopEmbed =
             host.id === 'player-controls' && (desktopPlatform || (this.platform.name === 'ios' && !/\bMobile\b/.test(navigator.userAgent)));
+        const staysVisibleWithControls = desktop || desktopEmbed;
+        if (autoSkipped && !staysVisibleWithControls) {
+            if (video?.seeking) this.#controlsDismissalVideo = video;
+            else this.dismissControls();
+        }
         const controlsVisible = desktop ? this.desktopControlsVisible(host) : this.controlsVisible();
-        const skipButton = this.showSkipButton(host, kind, desktop || desktopEmbed || !controlsVisible);
-        skipButton.classList.toggle('controls-up', desktop && controlsVisible);
+        const visible = staysVisibleWithControls || !controlsVisible;
+        this.updateUndoCountdown(!visible);
+        const skipButton = this.showSkipButton(host, kind, visible);
         skipButton.classList.toggle(DESKTOP_SIZE_CLASS, desktopPlatform);
         if (skippable && this.#skipButtonFor !== uuid) {
             this.stopSkipButtonCountdown();
@@ -759,32 +814,21 @@ export class SegmentSkip extends ContentFeature {
         } else {
             this.stopSkipButtonCountdown();
         }
-        if (desktop && controlsVisible) {
-            const bar = host.querySelector('.ytp-chrome-bottom')?.getBoundingClientRect();
-            const offset = bar?.height ? host.getBoundingClientRect().bottom - bar.top : 0;
-            if (offset > 0) {
-                skipButton.style.setProperty('--ddg-segmentskip-controls-offset', `${offset + 24}px`);
-            } else {
-                skipButton.style.removeProperty('--ddg-segmentskip-controls-offset');
-            }
-        }
         const mobile = host.id === 'player-container-id';
         if (!mobile && host.id !== 'player-controls') return;
         const hostRect = host.getBoundingClientRect();
         // The host can extend past the video's edges (the embed letterboxes it), so the button is placed from the video.
         const videoRect = video?.getBoundingClientRect();
-        // Desktop-site Duck Player with its controls up: clear the layer's bottom row, which holds the fullscreen button.
-        const row = desktopEmbed && controlsVisible ? host.querySelector('.player-controls-bottom') : null;
-        if (row) {
-            skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
-        } else if (videoRect?.height) {
+        const bottom = desktopEmbed ? DESKTOP_SKIP_BUTTON_BOTTOM : MOBILE_SKIP_BUTTON_BOTTOM;
+        const right = desktopEmbed ? DESKTOP_SKIP_BUTTON_RIGHT : MOBILE_SKIP_BUTTON_RIGHT;
+        if (videoRect?.height) {
             // Clamped: a video scaled past the host (zoom to fill) would otherwise push the button out of it.
-            skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+            skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + bottom}px`;
         } else if (mobile) {
             skipButton.style.bottom = '';
         }
         if (videoRect?.height) {
-            skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+            skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + right}px`;
         } else if (mobile) {
             skipButton.style.right = '';
         }
