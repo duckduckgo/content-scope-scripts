@@ -865,15 +865,17 @@ test.describe('SegmentSkip', () => {
             await seekTo(page, 3);
             await expect(page.locator(`#player-controls > ${SKIP_BUTTON}`)).toBeVisible();
             await expect(page.locator(SKIP_BUTTON)).toHaveCSS('height', buttonHeight(testInfo));
-            // Controls hidden: pinned to the video's bottom-right corner; the layer here matches the video.
-            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '16px');
-            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('right', '12px');
+            // Placed from the video's bottom-right corner; the layer here matches the video. Only Android runs the mobile
+            // embed; the other projects load it as desktop-site Duck Player, which uses the fixed desktop spot.
+            const mobile = testInfo.project.name === 'android';
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', mobile ? '16px' : '145px');
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('right', mobile ? '12px' : '20px');
             // Fails with "intercepts pointer events" if the layer sits over the button.
             await page.locator(SKIP_BUTTON).click();
             expect(await currentTime(page)).toBeCloseTo(5, 1);
         });
 
-        test('desktop Duck Player: the button stays up and moves above the embed controls while they show', async ({ page }, testInfo) => {
+        test("desktop Duck Player: the button stays up in place when the embed's controls show or hide", async ({ page }, testInfo) => {
             test.skip(testInfo.project.name === 'android', 'Desktop-only: on mobile the embed button hides for the controls');
             await loadPlayer(page, testInfo, { url: EMBED_URL });
             await expect(page.locator(MARKER)).toHaveCount(1);
@@ -886,14 +888,12 @@ test.describe('SegmentSkip', () => {
             await seekTo(page, 3);
             const button = page.locator(SKIP_BUTTON);
             await expect(button).toBeVisible();
-            await expect(button).toHaveCSS('bottom', '16px');
+            await expect(button).toHaveCSS('bottom', '145px');
+            await expect(button).toHaveCSS('right', '20px');
             await page.evaluate(() => document.querySelector('#player-control-overlay')?.classList.add('fadein'));
             await expect(button).toBeVisible();
-            // Anchored above the layer's bottom row: 180px layer, row top at 100px, plus a 12px gap.
-            await expect(button).toHaveCSS('bottom', '92px');
-            await expect(button).toHaveCSS('right', '12px');
-            await page.evaluate(() => document.querySelector('#player-control-overlay')?.classList.remove('fadein'));
-            await expect(button).toHaveCSS('bottom', '16px');
+            await expect(button).toHaveCSS('bottom', '145px');
+            await expect(button).toHaveCSS('right', '20px');
         });
 
         test('activates in a nocookie embed framed by a nocookie page (macOS Duck Player)', async ({ page }, testInfo) => {

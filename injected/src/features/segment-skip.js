@@ -81,6 +81,10 @@ const DESKTOP_SIZE_CLASS = 'desktop-size';
 const DESKTOP_PLATFORMS = ['macos', 'windows'];
 const MOBILE_SKIP_BUTTON_BOTTOM = 16;
 const MOBILE_SKIP_BUTTON_RIGHT = 12;
+// Desktop youtube.com and desktop-site Duck Player: a fixed spot clear of the controls, where Duck Player's "Watch in Duck
+// Player" icon sits, so the button doesn't move when the controls show or hide.
+const DESKTOP_SKIP_BUTTON_BOTTOM = 145;
+const DESKTOP_SKIP_BUTTON_RIGHT = 20;
 // On <html> while playback is inside a segment or the skip or undo button is up. Set on the root, not the player,
 // since YouTube rewrites the player's classes.
 const BUSY_ATTR = 'data-ddg-segmentskip-busy';
@@ -105,25 +109,22 @@ const STYLES = `
     --ddg-segmentskip-gap: 6px;
     --ddg-segmentskip-font-size: 13px;
 }
-/* Desktop youtube.com: a fixed spot clear of the control bar, where Duck Player's "Watch in Duck Player" icon sits, so
-   the button doesn't move when the controls show or hide. */
-${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} { right: 20px; bottom: 145px; }
-/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner, or, on the desktop site
-   while the controls show, above the controls layer's bottom row, which holds the fullscreen button. */
-#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; --ddg-segmentskip-bottom-duration: .2s; }
+${DESKTOP_PLAYER_SELECTOR} > .${SKIP_BUTTON_CLASS} { right: ${DESKTOP_SKIP_BUTTON_RIGHT}px; bottom: ${DESKTOP_SKIP_BUTTON_BOTTOM}px; }
+/* Embed (Duck Player): fallback until updateSkip places the button from the video's corner. */
+#player-controls > .${SKIP_BUTTON_CLASS} { right: 24px; bottom: 140px; }
 `;
 const SKIP_BUTTON_STYLES = `
 /* Hidden until .on: off the right edge. Removing .on plays the same transition back. The host moves, not the button,
    so the hit area moves with what the user sees. */
 :host {
     transform: translateX(calc(100% + 24px)); opacity: 0;
-    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+    transition: transform .45s cubic-bezier(.2, 1.1, .3, 1), opacity .2s ease;
 }
 :host(.on) { transform: none; opacity: 1; }
 /* Exit after a tap, phase 2 (.out): fade and shrink. Phase 1 (.collapse) is on the button below. */
 :host(.collapse.out) {
     opacity: 0; transform: scale(.85);
-    transition: opacity .2s ease, transform .2s ease, bottom var(--ddg-segmentskip-bottom-duration, 0s) ease;
+    transition: opacity .2s ease, transform .2s ease;
 }
 button {
     all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center;
@@ -631,8 +632,8 @@ export class SegmentSkip extends ContentFeature {
     /**
      * Shows the skip button in `parent` as `kind`, sliding it in when it wasn't on screen. Showing it while it animates
      * out turns it back around. On mobile, while YouTube's controls show it slides away and stays mounted but hidden, so
-     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible (in
-     * place on youtube.com, above the controls in desktop-site Duck Player); its countdown pauses while they show.
+     * its countdown keeps the time already used, and slides in again once they fade. On desktop it stays visible in
+     * place; its countdown pauses while they show.
      * @param {Element} parent
      * @param {'skip' | 'undo'} kind
      * @param {boolean} visible
@@ -787,8 +788,8 @@ export class SegmentSkip extends ContentFeature {
         const desktop = host.matches(DESKTOP_PLAYER_SELECTOR);
         const desktopPlatform = DESKTOP_PLATFORMS.includes(this.platform.name);
         // Duck Player's embed draws YouTube's mobile controls layer everywhere. Where YouTube serves its desktop site (a
-        // desktop platform, or iPad, whose user agent has no "Mobile" token), the button stays up as on desktop
-        // youtube.com and moves above the controls while they show.
+        // desktop platform, or iPad, whose user agent has no "Mobile" token), the button stays up in place as on
+        // desktop youtube.com.
         const desktopEmbed =
             host.id === 'player-controls' && (desktopPlatform || (this.platform.name === 'ios' && !/\bMobile\b/.test(navigator.userAgent)));
         const staysVisibleWithControls = desktop || desktopEmbed;
@@ -818,18 +819,16 @@ export class SegmentSkip extends ContentFeature {
         const hostRect = host.getBoundingClientRect();
         // The host can extend past the video's edges (the embed letterboxes it), so the button is placed from the video.
         const videoRect = video?.getBoundingClientRect();
-        // Desktop-site Duck Player with its controls up: clear the layer's bottom row, which holds the fullscreen button.
-        const row = desktopEmbed && controlsVisible ? host.querySelector('.player-controls-bottom') : null;
-        if (row) {
-            skipButton.style.bottom = `${Math.round(hostRect.bottom - row.getBoundingClientRect().top) + 12}px`;
-        } else if (videoRect?.height) {
+        const bottom = desktopEmbed ? DESKTOP_SKIP_BUTTON_BOTTOM : MOBILE_SKIP_BUTTON_BOTTOM;
+        const right = desktopEmbed ? DESKTOP_SKIP_BUTTON_RIGHT : MOBILE_SKIP_BUTTON_RIGHT;
+        if (videoRect?.height) {
             // Clamped: a video scaled past the host (zoom to fill) would otherwise push the button out of it.
-            skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + MOBILE_SKIP_BUTTON_BOTTOM}px`;
+            skipButton.style.bottom = `${Math.max(0, Math.round(hostRect.bottom - videoRect.bottom)) + bottom}px`;
         } else if (mobile) {
             skipButton.style.bottom = '';
         }
         if (videoRect?.height) {
-            skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + MOBILE_SKIP_BUTTON_RIGHT}px`;
+            skipButton.style.right = `${Math.max(0, Math.round(hostRect.right - videoRect.right)) + right}px`;
         } else if (mobile) {
             skipButton.style.right = '';
         }
