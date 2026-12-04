@@ -225,6 +225,42 @@ test.describe('omnibar prompt suggestions', () => {
         expect(next.promptSuggestion).toBeUndefined();
     });
 
+    test('a chip-filled draft sent from Search through Ask Duck.ai carries the chip', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness);
+
+        await omnibar.fileInput().setInputFiles(IMAGE);
+        await chips(omnibar).filter({ hasText: 'Image suggestion 2' }).click();
+        await omnibar.searchTab().click();
+        await omnibar.searchInput().press('End');
+        await omnibar.searchInput().pressSequentially(' please');
+        await omnibar.waitForSuggestions();
+        await omnibar.suggestions().getByText('Image suggestion 2 text please – Ask Duck.ai').click();
+
+        const sent = await omnibar.lastSubmitChatParams();
+        expect(sent.chat).toBe('Image suggestion 2 text please');
+        expect(sent.promptSuggestion).toEqual({ set: 'image', id: 'image-2' });
+    });
+
+    test('a draft cleared in Search and retyped no longer carries the chip', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness);
+
+        await omnibar.fileInput().setInputFiles(IMAGE);
+        await chips(omnibar).filter({ hasText: 'Image suggestion 2' }).click();
+        await omnibar.searchTab().click();
+        await omnibar.searchInput().fill('');
+        await omnibar.searchInput().fill('my own words');
+        await omnibar.aiTab().click();
+        await omnibar.submitChat();
+
+        const sent = await omnibar.lastSubmitChatParams();
+        expect(sent.chat).toBe('my own words');
+        expect(sent.promptSuggestion).toBeUndefined();
+    });
+
     test('a chip filled before switching NTP tabs and back is still sent', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);
         const { omnibar } = harness;
