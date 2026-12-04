@@ -14,6 +14,7 @@ import { OmnibarService } from '../omnibar.service.js';
  * @typedef {import('../../../types/new-tab.js').SubmitChatAction} SubmitChatAction
  * @typedef {import('../../../types/new-tab.js').GetOpenTabsResponse} GetOpenTabsResponse
  * @typedef {import('../../../types/new-tab.js').PageContext} PageContext
+ * @typedef {import('../../../types/new-tab.js').PromptSuggestionSet} PromptSuggestionSet
  * @typedef {import('../../service.hooks.js').State<null, OmnibarConfig>} State
  */
 
@@ -143,6 +144,14 @@ export const OmnibarContext = createContext({
     },
     /** @type {() => void} */
     dismissLauncherPromo: () => {
+        throw new Error('must implement');
+    },
+    /** @type {(set: PromptSuggestionSet) => void} */
+    promptSuggestionsShown: () => {
+        throw new Error('must implement');
+    },
+    /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
+    promptSuggestionClicked: () => {
         throw new Error('must implement');
     },
     /** @type {(active: boolean) => void} */
@@ -404,6 +413,22 @@ export function OmnibarProvider(props) {
         service.current?.dismissLauncherPromo();
     }, [service]);
 
+    /** @type {(set: PromptSuggestionSet) => void} */
+    const promptSuggestionsShown = useCallback(
+        (set) => {
+            service.current?.promptSuggestionsShown(set);
+        },
+        [service],
+    );
+
+    /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
+    const promptSuggestionClicked = useCallback(
+        (params) => {
+            service.current?.promptSuggestionClicked(params);
+        },
+        [service],
+    );
+
     /** @type {(active: boolean) => void} */
     const setCustomizeResponsesActive = useCallback(
         (active) => {
@@ -505,6 +530,8 @@ export function OmnibarProvider(props) {
                 launcherPromoShown,
                 selectLauncherPromoCta,
                 dismissLauncherPromo,
+                promptSuggestionsShown,
+                promptSuggestionClicked,
                 setCustomizeResponsesActive,
                 showUpsell,
                 getOpenTabs,
