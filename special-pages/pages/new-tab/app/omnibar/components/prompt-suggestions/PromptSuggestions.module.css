@@ -1,0 +1,17 @@
+.root {
+    border-top: 1px solid var(--ds-color-theme-container-border-primary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-x02);
+    padding: var(--ds-space-x03);
+}
+
+/* Long labels ellipsize instead of widening the composer. */
+.chip {
+    max-width: 100%;
+
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
