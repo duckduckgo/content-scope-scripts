@@ -119,6 +119,8 @@ export function Omnibar({
     const [promptSuggestionsReservedHeight, setPromptSuggestionsReservedHeight] = useState(0);
 
     const [query, setQuery] = useQueryWithLocalPersistence(tabId);
+    /** The chip whose text is in the draft; it stays the origin through edits until the draft is cleared. */
+    const [promptSuggestionOrigin, setPromptSuggestionOrigin] = PromptSuggestionOrigins.useStateWithLocalPersistence(tabId);
     /** Text of the hovered or focused suggested prompt, previewed in the composer while it's empty. */
     const [promptPlaceholder, setPromptPlaceholder] = useState(/** @type {string|null} */ (null));
     const [resetKey, setResetKey] = useState(0);
@@ -198,9 +200,16 @@ export function Omnibar({
 
     /** @type {(params: SubmitChatAction) => void} */
     const handleSubmitChat = (params) => {
-        submitChatOnTab(params);
+        // Both modes send the shared draft, so either route carries the chip it came from.
+        const fromDraft = promptSuggestionOrigin && params.chat === query;
+        submitChatOnTab(fromDraft ? { ...params, promptSuggestion: promptSuggestionOrigin } : params);
+        setPromptSuggestionOrigin(null);
         resetForm();
     };
+
+    useEffect(() => {
+        if (query === '') setPromptSuggestionOrigin(null);
+    }, [query, setPromptSuggestionOrigin]);
 
     /**
      * A suggested prompt sends its own text, not the composer's, so the draft, attachments and tool stay as they were.
@@ -296,6 +305,7 @@ export function Omnibar({
                                             onSubmit={handleSubmitChat}
                                             omnibarRef={spacerRef}
                                             onPromptSuggestionsShownChange={setPromptSuggestionsShown}
+                                            onPromptSuggestionSelect={setPromptSuggestionOrigin}
                                             onPromptSuggestionsReservedHeightChange={setPromptSuggestionsReservedHeight}
                                         />
                                     </OpenTabsProvider>
@@ -344,6 +354,7 @@ export function Omnibar({
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
  * @param {(shown: boolean) => void} [props.onPromptSuggestionsShownChange]
  * @param {(height: number) => void} props.onPromptSuggestionsReservedHeightChange - Room the chip row needs below the omnibar.
+ * @param {(origin: { set: import('../../../types/new-tab.js').PromptSuggestionSet, id: string }) => void} props.onPromptSuggestionSelect
  */
 function AiChatContent({
     query,
@@ -358,6 +369,7 @@ function AiChatContent({
     omnibarRef,
     onPromptSuggestionsShownChange,
     onPromptSuggestionsReservedHeightChange,
+    onPromptSuggestionSelect,
 }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
@@ -377,7 +389,6 @@ function AiChatContent({
     const submittingRef = useRef(false);
     const [imageWarning, setImageWarning] = useState(false);
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
-    const [promptSuggestionOrigin, setPromptSuggestionOrigin] = PromptSuggestionOrigins.useStateWithLocalPersistence(tabId);
     const { imageState, fileState, textPastedState } = useAttachmentsContext();
 
     const hasAttachedImages = imageState.attachedImages.length > 0;
@@ -493,11 +504,9 @@ function AiChatContent({
                 ...(pageContext && { pageContext }),
                 ...(textPasted && { textPasted }),
                 ...(aiTermsAccepted && { aiTermsAccepted: true }),
-                ...(promptSuggestionOrigin && { promptSuggestion: promptSuggestionOrigin }),
             };
 
             onSubmit(action);
-            setPromptSuggestionOrigin(null);
             imageState.clearAttachedImages();
             screenshotCapture.clearCaptureError();
             fileState.clearAttachedFiles();
@@ -598,15 +607,11 @@ function AiChatContent({
 
     const chipRowRef = useChipRowReservedHeight(suggestionsShown, omnibarRef, containerRef, onPromptSuggestionsReservedHeightChange);
 
-    useEffect(() => {
-        if (query === '') setPromptSuggestionOrigin(null);
-    }, [query, setPromptSuggestionOrigin]);
-
     /** @param {PromptSuggestion} chip */
     const handleSelectPromptSuggestion = (chip) => {
         if (!shownSet) return;
         handleChange(chip.text);
-        setPromptSuggestionOrigin({ set: shownSet, id: chip.id });
+        onPromptSuggestionSelect({ set: shownSet, id: chip.id });
         promptSuggestionClicked({ set: shownSet, id: chip.id });
         const start = chip.selection?.start ?? chip.text.length;
         const end = chip.selection ? start + chip.selection.length : start;
