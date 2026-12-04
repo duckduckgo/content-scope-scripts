@@ -41,13 +41,14 @@ JavaScript features injected into web pages for privacy protections. Features ex
 - `print` - Overrides `window.print()` so native handles printing (iOS)
 - `referrer` - Referrer protection
 - `segment-skip` - Skips sponsored YouTube segments using SponsorBlock data fetched by native
-- `selection-tools` - Reports selected text, what kind of text it is and its position for native's Duck.ai selection toolbar and context menu (Windows)
+- `selection-tools` - Reports selected text, what kind of text it is and its position for native's Duck.ai selection toolbar and context menu (Windows, macOS)
 - `tab-suspension` - Reports whether the tab can be suspended
 - `text-selection` - Reports text selection state to native
 - `tracker-protection` - In-page tracker blocking and surrogate injection
 - `ua-ch-brands` - Aligns `navigator.userAgentData.brands` with the Sec-CH-UA header
 - `web-compat` - Site compatibility fixes
 - `web-detection` - Config-driven detector framework (adwalls, video unavailability)
+- `web-detection-main-world` - The same detector framework in the Apple page world, for fixes that act on page globals
 - `web-events` - Forwards events from other features to native
 - `web-interference-detection` / `web-telemetry` - Monitoring
 - `windows-permission-usage` - Reports geolocation, camera and microphone usage (Windows)

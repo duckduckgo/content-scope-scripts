@@ -9,8 +9,16 @@ const CONFIG_NO_CONTROLS_SELECTORS = `${PAGES}/config/segment-skip-no-controls-s
 const CONFIG_ERROR_EVENTS = `${PAGES}/config/segment-skip-error-events.json`;
 const CONFIG_ERROR_EVENTS_SELECTOR_MISS = `${PAGES}/config/segment-skip-error-events-selector-miss.json`;
 const CONFIG_ERROR_EVENTS_OFF = `${PAGES}/config/segment-skip-error-events-off.json`;
+const CONFIG_NO_DESKTOP_CONTROLS_SELECTORS = `${PAGES}/config/segment-skip-no-desktop-controls-selectors.json`;
 const WATCH_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+const MOBILE_WATCH_URL = 'https://m.youtube.com/watch?v=dQw4w9WgXcQ';
 const EMBED_URL = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ';
+
+/**
+ * The skip button is sized by input: 48px on touch platforms (Android here, iOS and iPad in the app), 36px with a mouse.
+ * @param {import('@playwright/test').TestInfo} testInfo
+ */
+const buttonHeight = (testInfo) => (testInfo.project.name === 'android' ? '48px' : '36px');
 
 const OVERLAY = '.ddg-segmentskip-overlay';
 const MARKER = `${OVERLAY} > div`;
@@ -77,7 +85,7 @@ function fulfillVideo(route) {
  * @param {import('@playwright/test').Page} page
  */
 async function routeYouTube(page) {
-    await page.route(/^https:\/\/www\.youtube(-nocookie)?\.com\//, (route) => {
+    await page.route(/^https:\/\/(?:www|m)\.youtube(-nocookie)?\.com\//, (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname.endsWith('/video.webm')) return fulfillVideo(route);
         // YouTube enforces Trusted Types, so assigning a plain string to innerHTML throws there.
@@ -126,7 +134,7 @@ async function loadPlayer(page, testInfo, { config = CONFIG, responses = {}, url
 }
 
 /**
- * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Page | import('@playwright/test').Frame} page
  * @param {number} seconds
  */
 async function seekTo(page, seconds) {
@@ -138,7 +146,7 @@ async function seekTo(page, seconds) {
 
 /**
  * Plays the video and resolves once it is actually playing.
- * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Page | import('@playwright/test').Frame} page
  * @param {number} [playbackRate]
  */
 async function play(page, playbackRate = 1) {
@@ -171,7 +179,14 @@ async function setControlsVisible(page, visible) {
             overlay = document.createElement('div');
             overlay.id = 'player-control-overlay';
             /** @type {HTMLElement} */ (overlay).style.cssText = 'position: absolute; inset: 0; pointer-events: none';
-            player.append(overlay);
+            const toggle = document.createElement('button');
+            toggle.id = 'player-controls-a11y-toggle';
+            toggle.hidden = true;
+            const controls = overlay;
+            const toggleControls = () => controls.classList.toggle('fadein');
+            toggle.addEventListener('click', toggleControls);
+            player.querySelector('video')?.addEventListener('click', toggleControls);
+            document.querySelector('#player-container-id')?.append(toggle, overlay);
         }
         overlay.classList.toggle('fadein', v);
     }, visible);
@@ -186,7 +201,7 @@ async function setDesktopControlsVisible(page, visible) {
     await page.evaluate((v) => document.querySelector('#movie_player')?.classList.toggle('ytp-autohide', !v), visible);
 }
 
-/** @param {import('@playwright/test').Page} page */
+/** @param {import('@playwright/test').Page | import('@playwright/test').Frame} page */
 function currentTime(page) {
     return page.evaluate(() => /** @type {HTMLVideoElement} */ (document.querySelector('video')).currentTime);
 }
@@ -300,7 +315,7 @@ test.describe('SegmentSkip', () => {
     });
 
     test("manual mode: shows the skip button only while YouTube's controls are hidden", async ({ page }, testInfo) => {
-        await loadPlayer(page, testInfo);
+        await loadPlayer(page, testInfo, { url: MOBILE_WATCH_URL });
         await expect(page.locator(MARKER)).toHaveCount(1);
         await setControlsVisible(page, true);
 
@@ -310,7 +325,18 @@ test.describe('SegmentSkip', () => {
         await expect(page.locator(SKIP_BUTTON)).toBeHidden();
 
         await setControlsVisible(page, false);
-        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+        const button = page.locator(`#player-container-id > ${SKIP_BUTTON}`);
+        await expect(button).toBeVisible();
+        await expect(button).toHaveCSS('height', buttonHeight(testInfo));
+        await expect
+            .poll(() =>
+                button.evaluate((element) => {
+                    const buttonRect = element.getBoundingClientRect();
+                    const videoRect = /** @type {HTMLVideoElement} */ (document.querySelector('video')).getBoundingClientRect();
+                    return { bottom: videoRect.bottom - buttonRect.bottom, right: videoRect.right - buttonRect.right };
+                }),
+            )
+            .toEqual({ bottom: 16, right: 12 });
         await setControlsVisible(page, true);
         await expect(page.locator(SKIP_BUTTON)).toBeHidden();
         await setControlsVisible(page, false);
@@ -338,22 +364,26 @@ test.describe('SegmentSkip', () => {
         await expect(icon).toBeVisible();
     });
 
-    test("manual mode: desktop YouTube's controls don't hide the skip button", async ({ page }, testInfo) => {
+    test("manual mode: the desktop skip button stays in place when YouTube's controls show or hide", async ({ page }, testInfo) => {
         await loadPlayer(page, testInfo);
         await expect(page.locator(MARKER)).toHaveCount(1);
-        // Desktop youtube.com and its embed (macOS, iPad) show their controls on hover; the button stays up then.
         await setDesktopControlsVisible(page, true);
         await seekTo(page, 3);
-        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+        const button = page.locator(SKIP_BUTTON);
+        await expect(button).toBeVisible();
+        await expect(button).toHaveCSS('height', buttonHeight(testInfo));
+        await expect(button).toHaveCSS('right', '20px');
+        await expect(button).toHaveCSS('bottom', '145px');
         await setDesktopControlsVisible(page, false);
-        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
-        await setDesktopControlsVisible(page, true);
-        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+        await expect(button).toBeVisible();
+        await expect(button).toHaveCSS('bottom', '145px');
+        await button.click();
+        expect(await currentTime(page)).toBeCloseTo(5, 1);
     });
 
     test("manual mode: the skip button countdown pauses while YouTube's controls are visible", async ({ page }, testInfo) => {
         await page.clock.install();
-        await loadPlayer(page, testInfo);
+        await loadPlayer(page, testInfo, { url: MOBILE_WATCH_URL });
         await expect(page.locator(MARKER)).toHaveCount(1);
 
         await seekTo(page, 2);
@@ -374,12 +404,50 @@ test.describe('SegmentSkip', () => {
         await pause(page);
     });
 
+    test('manual mode: desktop controls pause the countdown while the button stays visible', async ({ page }, testInfo) => {
+        await page.clock.install();
+        await loadPlayer(page, testInfo);
+        await expect(page.locator(MARKER)).toHaveCount(1);
+        await seekTo(page, 2);
+        const button = page.locator(SKIP_BUTTON);
+        await expect(button).toBeVisible();
+        await play(page, 0.1);
+        await page.clock.runFor(4000);
+
+        await setDesktopControlsVisible(page, true);
+        await page.clock.runFor(10000);
+        await expect(button).toBeVisible();
+
+        await setDesktopControlsVisible(page, false);
+        await page.clock.runFor(2000);
+        await expect(button).toBeVisible();
+        await page.clock.runFor(2500);
+        await expect(button).toHaveCount(0);
+        await pause(page);
+    });
+
     test('an empty controlsVisibleSelectors list shows the skip button whatever the controls do', async ({ page }, testInfo) => {
-        await loadPlayer(page, testInfo, { config: CONFIG_NO_CONTROLS_SELECTORS });
+        await loadPlayer(page, testInfo, { url: MOBILE_WATCH_URL, config: CONFIG_NO_CONTROLS_SELECTORS });
         await expect(page.locator(MARKER)).toHaveCount(1);
         await setControlsVisible(page, true);
         await seekTo(page, 3);
         await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+    });
+
+    test('an empty desktopControlsVisibleSelectors list keeps the desktop countdown running whatever the controls do', async ({
+        page,
+    }, testInfo) => {
+        await page.clock.install();
+        await loadPlayer(page, testInfo, { config: CONFIG_NO_DESKTOP_CONTROLS_SELECTORS });
+        await expect(page.locator(MARKER)).toHaveCount(1);
+        await setDesktopControlsVisible(page, true);
+        await seekTo(page, 2);
+        const button = page.locator(SKIP_BUTTON);
+        await expect(button).toBeVisible();
+        await play(page, 0.1);
+        await page.clock.runFor(8500);
+        await expect(button).toHaveCount(0);
+        await pause(page);
     });
 
     test('auto mode: skips a segment that playback enters naturally, then offers to undo', async ({ page }, testInfo) => {
@@ -475,19 +543,116 @@ test.describe('SegmentSkip', () => {
         await expect(page.locator(SKIP_BUTTON)).toHaveCount(0);
     });
 
-    test("auto mode: skips with YouTube's controls visible", async ({ page }, testInfo) => {
-        await loadPlayer(page, testInfo, { responses: { getConfig: CONFIG_AUTO } });
+    test("auto mode: dismisses YouTube's mobile controls once to show Undo Skip immediately", async ({ page }, testInfo) => {
+        await page.clock.install();
+        await loadPlayer(page, testInfo, { url: MOBILE_WATCH_URL, responses: { getConfig: CONFIG_AUTO } });
         await expect(page.locator(MARKER)).toHaveCount(1);
         await setControlsVisible(page, true);
+        await page.locator('video').evaluate((element) => {
+            const video = /** @type {HTMLVideoElement} */ (element);
+            video.addEventListener('seeked', () => {
+                // YouTube can reopen the controls while finishing a seek.
+                if (video.currentTime >= 5) document.querySelector('#player-control-overlay')?.classList.add('fadein');
+            });
+        });
 
         await seekTo(page, 1.5);
         await play(page);
         await expect.poll(() => currentTime(page), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
-        // The undo offer waits for the controls to fade, like the skip button.
-        await expect(page.locator(SKIP_BUTTON)).toBeHidden();
+        await pause(page);
+
+        const controls = page.locator('#player-control-overlay');
+        await expect(controls).not.toHaveClass(/\bfadein\b/);
+        const undo = page.locator(`${SKIP_BUTTON}.undo`);
+        await expect(undo).toHaveClass(/\bon\b/);
+        await page.clock.runFor(3000);
+        await expect(undo).toHaveClass(/\bon\b/);
+
+        // The first user tap reopens the controls. They stay open and pause the undo countdown.
+        await page.locator('video').click({ position: { x: 10, y: 10 } });
+        await expect(controls).toHaveClass(/\bfadein\b/);
+        await page.clock.runFor(6000);
+        await expect(controls).toHaveClass(/\bfadein\b/);
+        await expect(undo).toBeHidden();
         await setControlsVisible(page, false);
-        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+        await expect(undo).toHaveClass(/\bon\b/);
+        await page.clock.runFor(2500);
+        await expect(undo).toHaveCount(0);
     });
+
+    for (const toggleSelectors of [['[', '#missing-toggle', '#custom-toggle'], []]) {
+        const dismissesControls = toggleSelectors.length > 0;
+        test(`auto mode: ${dismissesControls ? 'uses the configured controls toggle' : 'keeps controls open with an empty toggle list'}`, async ({
+            page,
+        }, testInfo) => {
+            await page.clock.install();
+            const config = JSON.parse(readFileSync(CONFIG, 'utf8'));
+            config.features.segmentSkip.settings = {
+                controlsVisibleSelectors: ['#custom-controls.fadein'],
+                controlsToggleSelectors: toggleSelectors,
+            };
+            await loadPlayer(page, testInfo, { config, url: MOBILE_WATCH_URL, responses: { getConfig: CONFIG_AUTO } });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            await setControlsVisible(page, true);
+            await page.locator('#player-control-overlay').evaluate((element) => (element.id = 'custom-controls'));
+            if (dismissesControls) {
+                await page.locator('#player-controls-a11y-toggle').evaluate((element) => (element.id = 'custom-toggle'));
+            }
+
+            await seekTo(page, 1.5);
+            await play(page);
+            await expect.poll(() => currentTime(page), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
+            await pause(page);
+            await page.clock.runFor(500);
+
+            const controls = page.locator('#custom-controls');
+            const undo = page.locator(`${SKIP_BUTTON}.undo`);
+            if (!dismissesControls) {
+                await expect(controls).toHaveClass(/\bfadein\b/);
+                await expect(undo).toBeHidden();
+                await controls.evaluate((element) => element.classList.remove('fadein'));
+            }
+            await expect(controls).not.toHaveClass(/\bfadein\b/);
+            await expect(undo).toHaveClass(/\bon\b/);
+        });
+    }
+
+    for (const [surface, url, framedBy] of [
+        ['desktop YouTube', WATCH_URL],
+        ['mobile YouTube', MOBILE_WATCH_URL],
+        ['Duck Player embed', EMBED_URL],
+        ['Android Duck Player iframe', EMBED_URL, 'https://www.youtube-nocookie.com/player'],
+    ]) {
+        test(`auto mode: Undo Skip shares the Skip button's position on ${surface}`, async ({ page }, testInfo) => {
+            test.skip(Boolean(framedBy) && testInfo.project.name !== 'android', 'Android drives its Duck Player iframe from the top frame');
+            await loadPlayer(page, testInfo, { url, framedBy, responses: { getConfig: CONFIG_AUTO } });
+            const player = framedBy ? page.frames()[1] : page;
+            await expect(player.locator(MARKER)).toHaveCount(1);
+
+            if (url === WATCH_URL) await setDesktopControlsVisible(page, true);
+            if (url === EMBED_URL) {
+                // Simulate letterboxing by extending the controls host below the video.
+                await player.locator('#player-controls').evaluate((host) => host.style.setProperty('height', '220px'));
+            }
+            // Seeking into a segment in auto mode offers the regular Skip button.
+            await seekTo(player, 3);
+            const button = player.locator(SKIP_BUTTON);
+            await expect(button).toHaveClass(/\bon\b/);
+            const placement = () =>
+                button.evaluate((element) => {
+                    const { right, bottom, height, transform } = getComputedStyle(element);
+                    return { right, bottom, height, transform };
+                });
+            await expect.poll(async () => (await placement()).transform).toBe('none');
+            const skipPlacement = await placement();
+
+            await seekTo(player, 1.5);
+            await play(player);
+            await expect.poll(() => currentTime(player), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
+            await expect(button).toHaveClass(/\bundo\b/);
+            await expect.poll(placement).toEqual(skipPlacement);
+        });
+    }
 
     test('auto mode: a seek into a segment shows the button instead of skipping', async ({ page }, testInfo) => {
         await loadPlayer(page, testInfo, { responses: { getConfig: CONFIG_AUTO } });
@@ -813,11 +978,36 @@ test.describe('SegmentSkip', () => {
 
             await seekTo(page, 3);
             await expect(page.locator(`#player-controls > ${SKIP_BUTTON}`)).toBeVisible();
-            // Anchored above the layer's bottom row: 180px layer, row top at 100px, plus a 12px gap.
-            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', '92px');
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('height', buttonHeight(testInfo));
+            // Placed from the video's bottom-right corner; the layer here matches the video. Only Android runs the mobile
+            // embed; the other projects load it as desktop-site Duck Player, which uses the fixed desktop spot.
+            const mobile = testInfo.project.name === 'android';
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('bottom', mobile ? '16px' : '145px');
+            await expect(page.locator(SKIP_BUTTON)).toHaveCSS('right', mobile ? '12px' : '20px');
             // Fails with "intercepts pointer events" if the layer sits over the button.
             await page.locator(SKIP_BUTTON).click();
             expect(await currentTime(page)).toBeCloseTo(5, 1);
+        });
+
+        test("desktop Duck Player: the button stays up in place when the embed's controls show or hide", async ({ page }, testInfo) => {
+            test.skip(testInfo.project.name === 'android', 'Desktop-only: on mobile the embed button hides for the controls');
+            await loadPlayer(page, testInfo, { url: EMBED_URL });
+            await expect(page.locator(MARKER)).toHaveCount(1);
+            // The embed's mobile controls layer, hidden for now; YouTube adds fadein while it shows (hover or pause).
+            await page.evaluate(() => {
+                const overlay = document.createElement('div');
+                overlay.id = 'player-control-overlay';
+                document.querySelector('#player-controls')?.append(overlay);
+            });
+            await seekTo(page, 3);
+            const button = page.locator(SKIP_BUTTON);
+            await expect(button).toBeVisible();
+            await expect(button).toHaveCSS('bottom', '145px');
+            await expect(button).toHaveCSS('right', '20px');
+            await page.evaluate(() => document.querySelector('#player-control-overlay')?.classList.add('fadein'));
+            await expect(button).toBeVisible();
+            await expect(button).toHaveCSS('bottom', '145px');
+            await expect(button).toHaveCSS('right', '20px');
         });
 
         test('activates in a nocookie embed framed by a nocookie page (macOS Duck Player)', async ({ page }, testInfo) => {
@@ -845,7 +1035,7 @@ test.describe('SegmentSkip', () => {
                 /** @type {HTMLVideoElement} */ (document.querySelector('video')).currentTime = 3;
             });
             await expect(frame.locator(`#player-controls > ${SKIP_BUTTON}`)).toBeVisible();
-            // Pinned to the video's bottom-right corner, 40px up and 8px in, once it has slid in.
+            await expect(frame.locator(SKIP_BUTTON)).toHaveCSS('height', '48px');
             const placement = () =>
                 page.frames()[1].evaluate((selector) => {
                     const rect = (/** @type {Element} */ el) => {
@@ -856,7 +1046,7 @@ test.describe('SegmentSkip', () => {
                     const video = rect(/** @type {Element} */ (document.querySelector('video')));
                     return { bottom: video.bottom - button.bottom, right: video.right - button.right };
                 }, SKIP_BUTTON);
-            await expect.poll(placement).toEqual({ bottom: 40, right: 8 });
+            await expect.poll(placement).toEqual({ bottom: 16, right: 12 });
             await frame.locator(SKIP_BUTTON).click();
             const time = await page
                 .frames()[1]
