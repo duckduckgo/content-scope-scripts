@@ -1,6 +1,8 @@
 import ContentFeature from '../content-feature';
 
 export default class Referrer extends ContentFeature {
+    initImmediately = true;
+
     init() {
         // If the referer is a different host to the current one, trim it.
         if (document.referrer && new URL(document.URL).hostname !== new URL(document.referrer).hostname) {
