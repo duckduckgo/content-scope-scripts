@@ -628,5 +628,41 @@
   "topSitesPicker_subtitle": {
     "title": "I’ll keep them a click away on your home screen.",
     "note": "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+  },
+  "row_theme_title": {
+    "title": "Pick a color theme that suits you",
+    "note": "Heading for a row of colour swatches that change the browser theme colour."
+  },
+  "theme_variant_default": {
+    "title": "Default",
+    "note": "Label for the default theme variant"
+  },
+  "theme_variant_coolGray": {
+    "title": "Cool Grey",
+    "note": "Label for the cool grey theme variant"
+  },
+  "theme_variant_slateBlue": {
+    "title": "Slate",
+    "note": "Label for the slate blue theme variant"
+  },
+  "theme_variant_green": {
+    "title": "Green",
+    "note": "Label for the green theme variant"
+  },
+  "theme_variant_violet": {
+    "title": "Violet",
+    "note": "Label for the violet theme variant"
+  },
+  "theme_variant_rose": {
+    "title": "Rose",
+    "note": "Label for the rose theme variant"
+  },
+  "theme_variant_orange": {
+    "title": "Orange",
+    "note": "Label for the orange theme variant"
+  },
+  "theme_variant_desert": {
+    "title": "Desert",
+    "note": "Label for the desert theme variant"
   }
 }

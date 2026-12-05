@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Set Theme Variant",
+  "description": "Sent when the user picks a colour theme on the customize step and presses Next. Native applies it as the NTP customizer does, without changing light or dark mode.",
+  "type": "object",
+  "required": ["themeVariant"],
+  "properties": {
+    "themeVariant": {
+      "$ref": "./types/theme-variant.json"
+    }
+  }
+}

@@ -16,6 +16,7 @@ import { useContext } from 'preact/hooks';
  *   | 'address-bar-mode'
  *   | 'dock-instructions'
  *   | 'chrome-extension-install'
+ *   | 'theme'
  * } SystemValueId - Each setting that can be updated should have a unique ID listed here.
  */
 
@@ -39,7 +40,8 @@ import { useContext } from 'preact/hooks';
  * @typedef {SystemValueId | 'sideload-extensions' | 'open-at-startup'} GetStartedOption
  * @typedef {{ kind: 'info'; id: 'getStarted'; options?: GetStartedOption[] }} GetStartedStep
  * @typedef {{ kind: 'settings'; id: 'systemSettings'; rows: SystemValueId[]; }} SystemSettingsStep
- * @typedef {{ kind: 'settings'; id: 'customize'; rows: SystemValueId[]; }} CustomizeStep
+ * @typedef {{ kind: 'settings'; id: 'customize'; rows: SystemValueId[]; themeLayout?: ThemeRowLayout }} CustomizeStep
+ * @typedef {NonNullable<import('../types/onboarding.ts').CustomizeStep['themeLayout']>} ThemeRowLayout
  * @typedef {{ kind: 'settings'; id: 'makeDefaultSingle'; rows: SystemValueId[]; }} MakeDefaultSingleStep
  * @typedef {{ kind: 'info'; id: 'duckPlayerSingle'; variant?: 'ad-free' }} DuckPlayerSingleStep
  * @typedef {{ kind: 'info'; id: 'addressBarMode' }} AddressBarModeStep
@@ -77,6 +79,9 @@ export const STEPS_ORDER = [
     'searchOrChat',
 ];
 
+/** @type {ThemeVariant[]} */
+export const THEME_VARIANTS = ['default', 'coolGray', 'slateBlue', 'green', 'violet', 'rose', 'orange', 'desert'];
+
 /** @type {Step['id'][]} */
 const OPT_IN_STEPS = ['topSitesPicker', 'searchOrChat'];
 
@@ -87,7 +92,8 @@ const OPT_IN_STEPS = ['topSitesPicker', 'searchOrChat'];
 export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
 
 /**
- * @typedef {BooleanSystemValue} SystemValue - values sent in messages to the host
+ * @typedef {BooleanSystemValue & { themeVariant?: ThemeVariant }} SystemValue - values sent in messages to the host. Only the theme row carries `themeVariant`.
+ * @typedef {import('../types/onboarding.ts').ThemeVariant} ThemeVariant
  * @typedef {import('../types/onboarding.ts').SystemValue} BooleanSystemValue
  * @typedef {'idle' | 'accepted' | 'skipped'} UIValue
  */
