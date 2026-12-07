@@ -27,14 +27,21 @@ const bundle = (path, config = CONFIG) =>
         .replace('$TRACKER_LOOKUP$', '{}');
 const MAIN = bundle('../build/chrome-mv3/inject.js');
 const MAIN_PRIVILEGED = bundle('../build/chrome-mv3/inject.js', PRIVILEGED_CONFIG);
-const ISOLATED = bundle('../build/chrome-mv3/isolated.js');
+/**
+ * The bridge script, with the config the extension's build writes into it.
+ * @param {{ exampleFeature: string }} featureSettings - the messageBridge settings in that config
+ */
+const isolated = (featureSettings) => {
+    const config = JSON.parse(CONFIG);
+    config.features.messageBridge.settings = featureSettings;
+    return bundle('../build/chrome-mv3/isolated.js', JSON.stringify(config));
+};
 
 /**
- * Stands in for chrome.runtime. Requests on the port are answered with `{ ghi: 'jkl' }`.
- * @param {{ exampleFeature: string }} featureSettings - the messageBridge settings the background returns
+ * Stands in for chrome.runtime. Requests on the port are answered with `{ ghi: 'jkl' }`. It has no
+ * sendMessage: the bridge starts from the config written into it, without asking the background.
  */
-function mockChromeRuntime(featureSettings) {
-    const site = { domain: location.hostname, isBroken: false, allowlisted: false };
+function mockChromeRuntime() {
     /** @type {any[]} */
     const outgoing = [];
     /** @type {((msg: any) => void)[]} */
@@ -54,14 +61,6 @@ function mockChromeRuntime(featureSettings) {
         runtime: {
             onMessage: { addListener: (/** @type {any} */ fn) => runtimeListeners.push(fn) },
             connect: () => port,
-            sendMessage: (/** @type {any} */ _msg, /** @type {(args: any) => void} */ cb) =>
-                setTimeout(() =>
-                    cb({
-                        platform: { name: 'extension' },
-                        site: { ...site, enabledFeatures: ['messageBridge'] },
-                        featureSettings: { messageBridge: featureSettings },
-                    }),
-                ),
         },
     };
     /** @type {any} */ (window).__outgoing = outgoing;
@@ -91,12 +90,14 @@ function mockExtensionContentScript() {
  * @param {import('@playwright/test').Page} page
  * @param {{ exampleFeature: string }} featureSettings
  * @param {string} [main] - the main-world bundle
+ * @param {() => void} [pageScript] - runs as the page's first script
  */
-async function setup(page, featureSettings, main = MAIN) {
-    await page.addInitScript(mockChromeRuntime, featureSettings);
-    await page.addInitScript({ content: ISOLATED });
+async function setup(page, featureSettings, main = MAIN, pageScript) {
+    await page.addInitScript(mockChromeRuntime);
+    await page.addInitScript({ content: isolated(featureSettings) });
     await page.addInitScript(mockExtensionContentScript);
     await page.addInitScript({ content: main });
+    if (pageScript) await page.addInitScript(pageScript);
     await page.goto('/blank.html');
 }
 
@@ -140,6 +141,17 @@ test.describe('Message bridge in the embedded extension', () => {
         );
 
         expect(result).toStrictEqual({ ghi: 'jkl' });
+    });
+
+    test("is there for the page's first script", async ({ page }) => {
+        // As when a page runs straight from cache: its first script uses the bridge before anything else can happen.
+        await setup(page, { exampleFeature: 'enabled' }, MAIN_PRIVILEGED, () => {
+            /** @type {any} */ (window).__firstScript = /** @type {any} */ (navigator).duckduckgo
+                .createMessageBridge('exampleFeature')
+                .request('sampleData');
+        });
+
+        expect(await page.evaluate(() => /** @type {any} */ (window).__firstScript)).toStrictEqual({ ghi: 'jkl' });
     });
 
     test('delivers a push from the background to a subscription', async ({ page }) => {

@@ -1,25 +1,36 @@
 /**
- * @module isolated world integration for the embedded Chrome MV3 extension
+ * @module message bridge integration for the embedded Chrome MV3 extension
  *
  * Runs the message bridge: page scripts reach it through `navigator.duckduckgo.createMessageBridge()` in the
  * main world, and it talks to the extension's service worker over a `chrome.runtime` port named `injected`.
  *
- * The extension must register this script to run before its other isolated-world script and before the
- * main-world script, in every top-level document it matches.
+ * The extension's build writes its bundled privacy config into this script (`$BUNDLED_CONFIG$`), so the bridge
+ * starts without asking the service worker for anything. A page whose scripts run straight from cache would
+ * otherwise race that round trip and find no bridge.
+ *
+ * The extension must register this script to run before its other scripts in every top-level document it
+ * matches: it takes the main-world script's secret from the same one-shot event as the extension's own
+ * isolated-world script, which stops the event.
  */
 import { load, init } from '../src/content-scope-features.js';
-import { computeLimitedSiteObject } from '../src/utils.js';
+import { processConfig, platformSpecificFeatures, getLoadArgs } from '../src/utils.js';
 import { ExtensionMessagingConfig } from '../../messaging/index.js';
 
-load({
-    platform: {
-        name: 'extension',
-    },
-    site: computeLimitedSiteObject(),
-    // @ts-expect-error https://app.asana.com/0/1201614831475344/1203979574128023/f
-    bundledConfig: $BUNDLED_CONFIG$,
-    messagingContextName: 'contentScopeScripts',
+// @ts-expect-error https://app.asana.com/0/1201614831475344/1203979574128023/f
+const config = $BUNDLED_CONFIG$;
+
+// No user allowlist: the bridge is a platform feature, which runs whether or not protections are on for the site.
+// No session key either: it seeds fingerprinting protections, which don't run here.
+const preferences = {
+    platform: { name: /** @type {const} */ ('extension') },
+    sessionKey: '',
+};
+const processedConfig = processConfig(config, [], preferences, platformSpecificFeatures);
+processedConfig.messagingConfig = new ExtensionMessagingConfig({
+    portName: 'injected',
 });
+
+load(getLoadArgs(processedConfig));
 
 // The main-world script announces its secret once, as it starts and before any page script runs. This
 // listener is already in place because the extension runs this script first. Propagation is left alone:
@@ -29,26 +40,7 @@ window.addEventListener(
     (event) => {
         const messageSecret = /** @type {CustomEvent<unknown>} */ (event).detail;
         if (typeof messageSecret !== 'string' || !messageSecret) return;
-        chrome.runtime.sendMessage(
-            {
-                messageType: 'registeredContentScript',
-                options: {
-                    documentUrl: window.location.href,
-                },
-            },
-            (argumentsObject) => {
-                // Potentially corrupted site object, don't init
-                if (!argumentsObject?.site?.enabledFeatures) return;
-                init({
-                    ...argumentsObject,
-                    messagingContextName: 'contentScopeScripts',
-                    messageSecret,
-                    messagingConfig: new ExtensionMessagingConfig({
-                        portName: 'injected',
-                    }),
-                });
-            },
-        );
+        init({ ...processedConfig, messageSecret });
     },
     { once: true },
 );
