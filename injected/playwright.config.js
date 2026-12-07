@@ -48,6 +48,12 @@ export default defineConfig({
             use: { injectName: 'apple-isolated', platform: 'macos' },
         },
         {
+            // macOS shows pages in WebKit, while the apple-isolated project above runs in Chromium.
+            name: 'apple-isolated-webkit',
+            testMatch: ['integration-test/selection-tools.spec.js'],
+            use: { injectName: 'apple-isolated', platform: 'macos', browserName: 'webkit' },
+        },
+        {
             name: 'apple-broker-protection',
             testMatch: ['integration-test/broker-protection-tests/**/*.spec.js'],
             use: { injectName: 'apple-broker-protection', platform: 'macos' },
