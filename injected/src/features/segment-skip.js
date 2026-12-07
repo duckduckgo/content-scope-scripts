@@ -427,6 +427,9 @@ export class SegmentSkip extends ContentFeature {
         const undoSeek = this.#undoSeekPending && video?.currentTime === this.#undoPlayback?.start;
         this.#undoSeekPending = false;
         if (undoSeek) return;
+        // Any seek but our auto skip's own (landing on the offer's end, clamped to the clip) withdraws the undo offer.
+        const undo = this.#undoSegment;
+        if (undo && video?.currentTime !== Math.min(undo.end, video?.duration ?? Infinity)) this.clearUndo();
         this.#undoPlayback = null;
         this.#seekedInto = video ? (segmentAt(this.validSegments(video.duration), video.currentTime)?.uuid ?? null) : null;
     }

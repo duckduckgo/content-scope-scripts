@@ -689,6 +689,19 @@ test.describe('SegmentSkip', () => {
         await expect.poll(() => currentTime(page)).toBeGreaterThanOrEqual(5);
     });
 
+    test('auto mode: a seek outside any segment withdraws Undo Skip', async ({ page }, testInfo) => {
+        await loadPlayer(page, testInfo, { responses: { getConfig: CONFIG_AUTO } });
+        await expect(page.locator(MARKER)).toHaveCount(1);
+        await seekTo(page, 1.5);
+        await play(page);
+        await expect.poll(() => currentTime(page), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
+        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+
+        await seekTo(page, 10);
+        await expect(page.locator(SKIP_BUTTON)).toHaveCount(0);
+        expect(await currentTime(page)).toBeGreaterThanOrEqual(10);
+    });
+
     test('auto mode: skips touching segments in one jump', async ({ page }, testInfo) => {
         // Landing at 5 would enter the second segment by a seek, which shows its button instead of skipping it.
         const segments = [
