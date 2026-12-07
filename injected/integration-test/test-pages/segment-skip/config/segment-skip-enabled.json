@@ -1,0 +1,12 @@
+{
+    "readme": "Config for segmentSkip integration tests: feature enabled, selectors left to the in-code defaults.",
+    "version": 1,
+    "features": {
+        "segmentSkip": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {}
+        }
+    },
+    "unprotectedTemporary": []
+}

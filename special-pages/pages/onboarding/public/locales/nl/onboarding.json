@@ -324,6 +324,10 @@
     "title" : "Probeer nu een privézoekopdracht!",
     "note" : "Title for the last onboarding step, where the user can try a private search or ask Duck.ai (DuckDuckGo's private AI chat) a question, shown when the user chose search only (no AI chat) on the previous step."
   },
+  "searchOrChat_toggleLabel" : {
+    "title" : "Zoeken of AI vragen",
+    "note" : "Accessibility label for the control that switches between searching and asking Duck.ai (DuckDuckGo's private AI chat)."
+  },
   "searchOrChat_searchTab" : {
     "title" : "Zoeken",
     "note" : "Label of the option that switches the input to a web search."
@@ -340,6 +344,10 @@
     "title" : "Vraag iets privé",
     "note" : "Placeholder in the input when it will ask Duck.ai (DuckDuckGo's private AI chat)."
   },
+  "searchOrChat_submitLabel" : {
+    "title" : "Verzenden",
+    "note" : "Accessibility label for the button that submits the search or the question."
+  },
   "searchOrChat_searchSuggestion1" : {
     "title" : "Hoe zeg je 'eend' in het Engels?",
     "note" : "Suggested search. Clicking it searches for this exact text, so it should read as a natural search query in the target language."
@@ -347,6 +355,10 @@
   "searchOrChat_searchSuggestion2" : {
     "title" : "Cast van Mighty Ducks",
     "note" : "Suggested search for the cast of the film The Mighty Ducks. Clicking it searches for this exact text."
+  },
+  "searchOrChat_searchOnlySuggestion2" : {
+    "title" : "Hoe zeg je \"eend\" in 10 talen",
+    "note" : "Suggested search, shown when the user chose search only. Clicking it searches for this exact text."
   },
   "searchOrChat_aiSuggestion1" : {
     "title" : "Leg de aandelenmarkt uit alsof ik 10 jaar ben",
@@ -559,5 +571,61 @@
   "getStarted_launchOnStartup_label" : {
     "title" : "DuckDuckGo openen wanneer je computer opstart",
     "note" : "Windows onboarding checkbox for opening the browser at Windows sign-in."
+  },
+  "topSitesPicker_title" : {
+    "title" : "Wil je populaire sites aan je favorieten toevoegen?",
+    "note" : "Title of the onboarding step where the user picks popular sites to add to their favorites."
+  },
+  "topSitesPicker_section_email" : {
+    "title" : "Je e-mail toevoegen",
+    "note" : "Heading above the email provider options on the Top Sites picker step. The user can pick several."
+  },
+  "topSitesPicker_section_email_description" : {
+    "title" : "DuckDuckGo blokkeert trackers op websites die je bezoekt vanuit je e-mails.",
+    "note" : "Line under the email heading on the Top Sites picker step."
+  },
+  "topSitesPicker_section_popular" : {
+    "title" : "Populaire sites toevoegen",
+    "note" : "Heading above the popular site options on the Top Sites picker step."
+  },
+  "topSitesPicker_section_popular_description" : {
+    "title" : "Zo helpt DuckDuckGo je op elke site.",
+    "note" : "Line under the popular sites heading on the Top Sites picker step. Each site's card then says what DuckDuckGo does on that site."
+  },
+  "topSitesPicker_site_youtube" : {
+    "title" : "DuckDuckGo heeft een ingebouwde functie om gratis videoadvertenties te blokkeren.",
+    "note" : "Line on the YouTube card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_reddit" : {
+    "title" : "Blokkeer trackers op sites die je opent vanuit Reddit.",
+    "note" : "Line on the Reddit card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_amazon" : {
+    "title" : "Beperk wat Amazon elders over je te weten komt.",
+    "note" : "Line on the Amazon card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_facebook" : {
+    "title" : "Zie minder gerichte advertenties in je feed.",
+    "note" : "Line on the Facebook card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_netflix" : {
+    "title" : "Netflix werkt net zoals in andere browsers.",
+    "note" : "Line on the Netflix card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_wikipedia" : {
+    "title" : "Open de bronnen van een artikel met minder tracking op die sites.",
+    "note" : "Line on the Wikipedia card of the Top Sites picker step."
+  },
+  "topSitesPicker_add" : {
+    "title" : "Toevoegen aan favorieten",
+    "note" : "Button on the Top Sites picker step that adds the picked sites to the user's favorites and moves on."
+  },
+  "topSitesPicker_skip" : {
+    "title" : "Overslaan",
+    "note" : "Button on the Top Sites picker step that moves on without adding any favorites."
+  },
+  "topSitesPicker_subtitle" : {
+    "title" : "Ik houd ze met één klik bereikbaar vanaf je startscherm.",
+    "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
   }
 }

@@ -172,6 +172,11 @@ export class OnboardingV4Page extends OnboardingPage {
     async startBrowsing() {
         const { page } = this;
         await page.getByRole('button', { name: 'Start Browsing' }).click();
+        await this.didDismissToAddressBar();
+    }
+
+    async didDismissToAddressBar() {
+        await this.mocks.waitForCallCount({ method: 'dismissToAddressBar', count: 1 });
         const calls = await this.mocks.outgoing({ names: ['dismissToAddressBar'] });
         expect(calls).toMatchObject([
             {
@@ -200,6 +205,50 @@ export class OnboardingV4Page extends OnboardingPage {
                 },
             },
         ]);
+    }
+
+    /**
+     * @param {import('../types/onboarding.ts').AddFavorites['favorites']} favorites
+     */
+    async didAddFavorites(favorites) {
+        const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
+        expect(calls).toMatchObject([
+            {
+                payload: {
+                    context: 'specialPages',
+                    featureName: 'onboarding',
+                    method: 'addFavorites',
+                    params: { favorites },
+                },
+            },
+        ]);
+    }
+
+    async didNotAddFavorites() {
+        const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
+        expect(calls).toHaveLength(0);
+    }
+
+    /**
+     * @param {{ steps?: string[], region?: string }} [options]
+     */
+    async goToTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'], region } = {}) {
+        this.withInitData({ stepDefinitions: null, steps, region });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'topSitesPicker' });
+        await this.page.getByRole('button', { name: 'Skip' }).waitFor({ timeout: 1000 });
+    }
+
+    /**
+     * @param {{ steps?: string[] }} [options]
+     */
+    async goToStepBeforeTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'] } = {}) {
+        this.withInitData({ stepDefinitions: null, steps });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'customize' });
+        await this.skippedBookmarksBar();
+        await this.skippedSessionRestore();
+        await this.skippedShowHomeButton();
     }
 
     /**

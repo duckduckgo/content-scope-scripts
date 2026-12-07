@@ -56,7 +56,7 @@ const otherFeatures = /** @type {FeatureName[]} */ ([
     'textSelection',
     'chromeWebstorePatching',
     'selectionTools',
-    'sponsorBlock',
+    'segmentSkip',
     'pageTranslation',
 ]);
 
@@ -70,17 +70,27 @@ export const featureConfigDependencies = {
     trackerProtection: ['contentBlocking', 'trackerAllowlist', 'clickToLoad'],
     breakageReporting: ['webInterferenceDetection'],
     cookie: ['adClickAttribution'],
+    segmentSkip: ['webInterferenceDetection'],
 };
 
 /**
- * Features load and init in the order listed. `webDetection` comes first, after `cookie` where a platform
- * has it, so its reader captures native getters and methods before any other feature replaces them.
- * `cookie` replaces only `Document.prototype.cookie`.
+ * Features load and init in the order listed. `webDetection` and `webDetectionMainWorld` come first, after
+ * `cookie` where a platform has it, so their readers capture native getters and methods before any other
+ * feature replaces them. `cookie` replaces only `Document.prototype.cookie`.
  *
  * @type {Record<string, FeatureName[]>}
  */
 export const platformSupport = {
-    apple: ['webCompat', 'duckPlayerNative', ...baseFeatures, 'pageContext', 'print', 'trackerProtection', 'textSelection'],
+    apple: [
+        'webDetectionMainWorld',
+        'webCompat',
+        'duckPlayerNative',
+        ...baseFeatures,
+        'pageContext',
+        'print',
+        'trackerProtection',
+        'textSelection',
+    ],
     'apple-isolated': [
         'webDetection',
         'contextMenu',
@@ -100,7 +110,8 @@ export const platformSupport = {
         'tabSuspension',
         'chromeWebstorePatching',
         'browserUiLock',
-        'sponsorBlock',
+        'segmentSkip',
+        'selectionTools',
     ],
     'apple-broker-protection': ['brokerProtection'],
     'apple-ai-clear': ['duckAiDataClearing'],
@@ -119,7 +130,7 @@ export const platformSupport = {
         'messageBridge',
         'pageContext',
         'browserUiLock',
-        'sponsorBlock',
+        'segmentSkip',
     ],
     'android-broker-protection': ['brokerProtection'],
     'android-ai-clear': ['duckAiDataClearing'],
@@ -161,6 +172,7 @@ export const platformSupport = {
         'autofillPasskeys',
         'chromeWebstorePatching',
         'selectionTools',
+        'segmentSkip',
     ],
     firefox: ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
     chrome: ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],

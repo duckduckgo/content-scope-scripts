@@ -324,6 +324,10 @@
     "title" : "Maintenant, essayez la recherche privée !",
     "note" : "Title for the last onboarding step, where the user can try a private search or ask Duck.ai (DuckDuckGo's private AI chat) a question, shown when the user chose search only (no AI chat) on the previous step."
   },
+  "searchOrChat_toggleLabel" : {
+    "title" : "Faire une recherche ou demander à l'IA",
+    "note" : "Accessibility label for the control that switches between searching and asking Duck.ai (DuckDuckGo's private AI chat)."
+  },
   "searchOrChat_searchTab" : {
     "title" : "Rechercher",
     "note" : "Label of the option that switches the input to a web search."
@@ -340,6 +344,10 @@
     "title" : "Posez toutes vos questions en privé",
     "note" : "Placeholder in the input when it will ask Duck.ai (DuckDuckGo's private AI chat)."
   },
+  "searchOrChat_submitLabel" : {
+    "title" : "Envoyer",
+    "note" : "Accessibility label for the button that submits the search or the question."
+  },
   "searchOrChat_searchSuggestion1" : {
     "title" : "Comment dire « canard » en anglais",
     "note" : "Suggested search. Clicking it searches for this exact text, so it should read as a natural search query in the target language."
@@ -347,6 +355,10 @@
   "searchOrChat_searchSuggestion2" : {
     "title" : "Casting de mighty ducks",
     "note" : "Suggested search for the cast of the film The Mighty Ducks. Clicking it searches for this exact text."
+  },
+  "searchOrChat_searchOnlySuggestion2" : {
+    "title" : "Comment dire « canard » en 10 langues",
+    "note" : "Suggested search, shown when the user chose search only. Clicking it searches for this exact text."
   },
   "searchOrChat_aiSuggestion1" : {
     "title" : "Explique-moi le marché boursier comme si j'avais 10 ans",
@@ -559,5 +571,61 @@
   "getStarted_launchOnStartup_label" : {
     "title" : "Ouvrir DuckDuckGo au démarrage de votre ordinateur",
     "note" : "Windows onboarding checkbox for opening the browser at Windows sign-in."
+  },
+  "topSitesPicker_title" : {
+    "title" : "Tu veux ajouter des sites populaires à tes favoris ?",
+    "note" : "Title of the onboarding step where the user picks popular sites to add to their favorites."
+  },
+  "topSitesPicker_section_email" : {
+    "title" : "Ajouter ton e-mail",
+    "note" : "Heading above the email provider options on the Top Sites picker step. The user can pick several."
+  },
+  "topSitesPicker_section_email_description" : {
+    "title" : "DuckDuckGo bloque les traqueurs sur les sites Web auxquels vous accédez depuis vos e-mails.",
+    "note" : "Line under the email heading on the Top Sites picker step."
+  },
+  "topSitesPicker_section_popular" : {
+    "title" : "Ajouter des sites populaires",
+    "note" : "Heading above the popular site options on the Top Sites picker step."
+  },
+  "topSitesPicker_section_popular_description" : {
+    "title" : "Voici comment DuckDuckGo t’aide sur chaque site.",
+    "note" : "Line under the popular sites heading on the Top Sites picker step. Each site's card then says what DuckDuckGo does on that site."
+  },
+  "topSitesPicker_site_youtube" : {
+    "title" : "Le blocage des publicités vidéo est intégré gratuitement à DuckDuckGo.",
+    "note" : "Line on the YouTube card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_reddit" : {
+    "title" : "Bloque les traqueurs sur les sites que tu ouvres depuis Reddit.",
+    "note" : "Line on the Reddit card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_amazon" : {
+    "title" : "Limite ce qu’Amazon apprend sur toi ailleurs.",
+    "note" : "Line on the Amazon card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_facebook" : {
+    "title" : "Vois moins de publicités ciblées dans ton fil.",
+    "note" : "Line on the Facebook card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_netflix" : {
+    "title" : "Netflix fonctionne comme dans les autres navigateurs.",
+    "note" : "Line on the Netflix card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_wikipedia" : {
+    "title" : "Consulte les sources d’un article avec moins de pistage sur ces sites.",
+    "note" : "Line on the Wikipedia card of the Top Sites picker step."
+  },
+  "topSitesPicker_add" : {
+    "title" : "Ajouter aux favoris",
+    "note" : "Button on the Top Sites picker step that adds the picked sites to the user's favorites and moves on."
+  },
+  "topSitesPicker_skip" : {
+    "title" : "Ignorer",
+    "note" : "Button on the Top Sites picker step that moves on without adding any favorites."
+  },
+  "topSitesPicker_subtitle" : {
+    "title" : "Je les garderai à portée de clic sur ton écran d’accueil.",
+    "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
   }
 }
