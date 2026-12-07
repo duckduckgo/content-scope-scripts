@@ -70,6 +70,7 @@ export const featureConfigDependencies = {
     trackerProtection: ['contentBlocking', 'trackerAllowlist', 'clickToLoad'],
     breakageReporting: ['webInterferenceDetection'],
     cookie: ['adClickAttribution'],
+    segmentSkip: ['webInterferenceDetection'],
 };
 
 /**
@@ -110,6 +111,7 @@ export const platformSupport = {
         'chromeWebstorePatching',
         'browserUiLock',
         'segmentSkip',
+        'selectionTools',
     ],
     'apple-broker-protection': ['brokerProtection'],
     'apple-ai-clear': ['duckAiDataClearing'],

@@ -28,12 +28,20 @@ async function setup(page, testInfo, config = CONFIG) {
 }
 
 /**
+ * Other features in the same bundle send their own messages, such as hover and favicon on Apple.
+ * @param {ResultsCollector} collector
+ */
+async function selectionToolsMessages(collector) {
+    return (await collector.outgoingMessages()).filter(({ payload }) => payload.featureName === 'selectionTools');
+}
+
+/**
  * @param {ResultsCollector} collector
  * @param {string} method
  * @returns {Promise<any[]>}
  */
 async function sent(collector, method) {
-    const messages = await collector.outgoingMessages();
+    const messages = await selectionToolsMessages(collector);
     return messages.flatMap(({ payload }) =>
         'method' in payload && payload.method === method && 'params' in payload ? [payload.params] : [],
     );
@@ -50,7 +58,9 @@ async function lastSent(collector, method) {
 
 /**
  * Triple-click selects the paragraph with a real, trusted mouse. Its second click can report the word under the
- * pointer on the way, so tests wait for the paragraph's report.
+ * pointer on the way, and its third click then clears that report, so tests wait for the paragraph's report and count
+ * later messages from there. Whether the pointer lands on a word depends on the engine's fonts: on macOS it lands on a
+ * space, on Linux on a word.
  * @param {import('@playwright/test').Page} page
  * @param {string} selector
  */
@@ -111,7 +121,7 @@ test.describe('selectionTools', () => {
         const collector = await setup(page, testInfo);
         await page.locator('#english').click();
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
     });
 
     test('reports a selected paragraph, what kind of text it is and where it is', async ({ page }, testInfo) => {
@@ -145,12 +155,12 @@ test.describe('selectionTools', () => {
         expect(await reportedWith(collector, 'El perro')).toMatchObject({ selectionType: 'text', language: 'es' });
     });
 
-    test('reports a text field selected with Ctrl+A as editable, measured without leaving anything in the page', async ({
+    test('reports a text field selected with select-all as editable, measured without leaving anything in the page', async ({
         page,
     }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
 
         const [params] = await sent(collector, 'selectionChanged');
@@ -188,9 +198,68 @@ test.describe('selectionTools', () => {
             document.body.append(editable);
         });
         await page.locator('#editable').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
         expect((await sent(collector, 'selectionChanged'))[0]).toMatchObject({ editable: true });
+    });
+
+    test('handles select-all when its modifier comes up before the A key, as on macOS', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        // macOS sends no keyup for a key pressed with Command, so the A key comes up, if at all, after Command.
+        const selectAllReleasingModifierFirst = async () => {
+            await page.keyboard.down('ControlOrMeta');
+            await page.keyboard.down('a');
+            await page.keyboard.up('ControlOrMeta');
+            await page.keyboard.up('a');
+        };
+
+        await page.locator('#field').focus();
+        await selectAllReleasingModifierFirst();
+        await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
+        expect((await sent(collector, 'selectionChanged'))[0]).toMatchObject({
+            text: 'This sentence have a grammar mistake in it.',
+            editable: true,
+        });
+
+        await page.locator('#field').blur();
+        await selectParagraph(page, '#english');
+        await reportedWith(collector, ENGLISH, 1);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
+        await selectAllReleasingModifierFirst();
+        await expect.poll(() => sent(collector, 'selectionCleared')).toHaveLength(clears + 1);
+        await settle(page);
+        expect(await sent(collector, 'selectionChanged')).toHaveLength(reports);
+    });
+
+    test('ends select-all when focus leaves the page before its keys come up', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await page.evaluate(() => {
+            const frame = document.createElement('iframe');
+            frame.id = 'focus-thief';
+            frame.srcdoc = '<input>';
+            const loaded = new Promise((resolve) => frame.addEventListener('load', resolve));
+            document.body.append(frame);
+            return loaded;
+        });
+
+        await page.locator('#field').focus();
+        await page.keyboard.down('ControlOrMeta');
+        await page.keyboard.down('a');
+        // Focus moves on while the keys are down, as when native UI takes it, so their keyups never reach the page.
+        await page.locator('#focus-thief').evaluate((frame) => /** @type {HTMLIFrameElement} */ (frame).contentWindow?.focus());
+        await page.keyboard.up('a');
+        await page.keyboard.up('ControlOrMeta');
+
+        await selectParagraph(page, '#english');
+        await reportedWith(collector, ENGLISH);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
+        await page.keyboard.press('Shift');
+        await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(reports + 1);
+        expect(await lastSent(collector, 'selectionChanged')).toMatchObject({ text: expect.stringContaining(ENGLISH) });
+        await settle(page);
+        expect(await sent(collector, 'selectionCleared')).toHaveLength(clears);
     });
 
     test('classifies words and code', async ({ page }, testInfo) => {
@@ -240,10 +309,24 @@ test.describe('selectionTools', () => {
         expect(menu.selectedTextKey).toBe(selectedTextKey(browserText));
     });
 
-    test('keeps the line breaks between blocks, with hidden text left out or not', async ({ page }, testInfo) => {
+    test('leaves out text hidden by display or visibility where the engine has no checkVisibility', async ({ page }, testInfo) => {
+        // WebKit before Safari 17.4, which older macOS versions still run, has no Element.checkVisibility. The fixture's
+        // tiny text makes the report walk the nodes instead of taking the browser's own text.
+        await page.addInitScript(() => {
+            delete (/** @type {any} */ (Element.prototype).checkVisibility);
+        });
         const collector = await setup(page, testInfo);
+        await selectContents(page, '#hidden-by-style');
+        const { text } = await reportedWith(collector, 'Shown');
+        expect(text.replace(/\s+/g, ' ').trim()).toBe('Shown words here.');
+    });
+
+    test('keeps the line breaks between blocks, with hidden text left out or not', async ({ page, browserName }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        // With nothing hidden the report is the browser's own text. WebKit's puts a blank line after the heading's margin.
+        const visible = browserName === 'webkit' ? 'Quick start\n\nWelcome to the guide.' : 'Quick start\nWelcome to the guide.';
         for (const [id, first, expected] of [
-            ['blocks', 'Quick start', 'Quick start\nWelcome to the guide.'],
+            ['blocks', 'Quick start', visible],
             ['hidden-blocks', 'Setup', 'Setup\nInstall the app.\nThen open it.'],
         ]) {
             const after = (await sent(collector, 'selectionChanged')).length;
@@ -320,7 +403,7 @@ test.describe('selectionTools', () => {
             paragraph.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
         });
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
     });
 
     test('reports nothing without user activation, but still clears', async ({ page }, testInfo) => {
@@ -328,6 +411,7 @@ test.describe('selectionTools', () => {
         await selectParagraph(page, '#english');
         await reportedWith(collector, ENGLISH);
         const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
 
         // As when the page has used up the gesture, or it expired before the event.
         await page.evaluate(() =>
@@ -339,13 +423,13 @@ test.describe('selectionTools', () => {
         expect(await sent(collector, 'selectionChanged')).toHaveLength(reports);
         expect(await sent(collector, 'contextMenuOpened')).toEqual([]);
         // Clearing never needs a gesture: the click that started the new selection cleared the old report.
-        expect(await sent(collector, 'selectionCleared')).toEqual([{}]);
+        expect((await sent(collector, 'selectionCleared')).slice(clears)).toEqual([{}]);
     });
 
     test('reports the same selection again, for native to drop', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
         await page.keyboard.press('Shift');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(2);
@@ -356,9 +440,9 @@ test.describe('selectionTools', () => {
     test('sends nothing for password fields or selections in a modal dialog', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#password').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
 
         await page.locator('#open-dialog').click();
         await selectParagraph(page, '#in-dialog');
@@ -376,7 +460,7 @@ test.describe('selectionTools', () => {
 
     test('clears the report for page-wide select-all and for clicking away, but only after a report', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await page.mouse.click(5, 5);
         await settle(page);
         expect(await sent(collector, 'selectionChanged')).toEqual([]);
@@ -386,7 +470,7 @@ test.describe('selectionTools', () => {
         await reportedWith(collector, ENGLISH);
         let reports = (await sent(collector, 'selectionChanged')).length;
         let clears = (await sent(collector, 'selectionCleared')).length;
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionCleared')).toHaveLength(clears + 1);
         expect(await lastSent(collector, 'selectionCleared')).toEqual({});
         await settle(page);
@@ -423,10 +507,23 @@ test.describe('selectionTools', () => {
         await reportedWith(collector, ENGLISH, reports);
     });
 
+    test('keeps the report for Control+A on Apple platforms, where it is not select-all', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await selectParagraph(page, '#english');
+        await reportedWith(collector, ENGLISH);
+        const clears = (await sent(collector, 'selectionCleared')).length;
+
+        // Control+A moves to the line start on macOS. Other hosts select all, which this check ignores.
+        await page.evaluate(() => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }));
+        await page.keyboard.press('Control+A');
+        await settle(page);
+        expect(await sent(collector, 'selectionCleared')).toHaveLength(clears);
+    });
+
     test('clears the report on Escape', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
         await page.keyboard.press('Escape');
         await expect.poll(() => sent(collector, 'selectionCleared')).toEqual([{}]);
@@ -495,7 +592,7 @@ test.describe('selectionTools', () => {
 
         await page.keyboard.press('Escape');
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await reportedWith(collector, 'grammar mistake');
         expect(await scrollTo('#field', 30)).toMatchObject({ occluded: true });
         expect(await scrollTo('#field', 300)).toMatchObject({ occluded: false });
@@ -529,7 +626,8 @@ test.describe('selectionTools', () => {
 
     test('reports a context menu with no selection as empty', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
-        await page.locator('body').click({ button: 'right', position: { x: 5, y: 5 } });
+        // Clear of any text: on macOS a right-click on a word selects it.
+        await page.mouse.click(5, 5, { button: 'right' });
         await expect.poll(() => sent(collector, 'contextMenuOpened')).toEqual([{ text: '' }]);
     });
 
@@ -551,7 +649,7 @@ test.describe('selectionTools', () => {
         await selectParagraph(page, '#english');
         await page.locator('#english').click({ button: 'right' });
         await settle(page);
-        expect(await collector.outgoingMessages()).toEqual([]);
+        expect(await selectionToolsMessages(collector)).toEqual([]);
     });
 
     test('stops reporting, context menus included, when native turns the tools off', async ({ page }, testInfo) => {
@@ -559,13 +657,14 @@ test.describe('selectionTools', () => {
         await selectParagraph(page, '#english');
         await reportedWith(collector, ENGLISH);
         const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
 
         await collector.simulateSubscriptionMessage(
             'selectionTools',
             'selectionToolsConfigChanged',
             selectionToolsConfig({ enabled: false }),
         );
-        await expect.poll(() => sent(collector, 'selectionCleared')).toEqual([{}]);
+        await expect.poll(async () => (await sent(collector, 'selectionCleared')).slice(clears)).toEqual([{}]);
         await selectParagraph(page, '#spanish');
         await page.locator('#spanish').click({ button: 'right' });
         await settle(page);
@@ -583,7 +682,7 @@ test.describe('selectionTools', () => {
     test('follows config pushed by native', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(1);
 
         // The same config again changes nothing.
@@ -597,12 +696,12 @@ test.describe('selectionTools', () => {
             selectionToolsConfig({ showToolbar: false }),
         );
         await expect.poll(() => sent(collector, 'selectionCleared')).toEqual([{}]);
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await settle(page);
         expect(await sent(collector, 'selectionChanged')).toHaveLength(1);
 
         await collector.simulateSubscriptionMessage('selectionTools', 'selectionToolsConfigChanged', selectionToolsConfig());
-        await page.keyboard.press('Control+A');
+        await page.keyboard.press('ControlOrMeta+A');
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(2);
     });
 });
