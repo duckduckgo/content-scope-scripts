@@ -4458,7 +4458,7 @@ var DetectorPerf = class extends ContentFeature {
    * @param {string} [detail] - exact detector identity for single-run severe
    *   attribution, e.g. `adwalls.generic_en` within the `adwalls` group.
    *   Never appears in periodic event-type names.
-   * @param {boolean} [failed] - whether the detector invocation threw
+   * @param {boolean} [failed] - whether the detector invocation threw or gave a failed result
    */
   record(name, durationMs, detail, failed = false) {
     if (!__privateGet(this, _active)) return;
@@ -4684,7 +4684,8 @@ async function reportDuration(feature, name, durationMs, detail, failed) {
 var _brand;
 var _Failure = class _Failure {
   /**
-   * @param {string} [error] - for a throw, the name of the thrown value's constructor, for debugging
+   * @param {string} [error] - for a throw, the name of the thrown value's constructor, and for a value
+   * that does not fit the config, what did not fit, for debugging
    * @param {string} [path] - the config path of the expression it arose at
    */
   constructor(error, path) {
@@ -4713,6 +4714,9 @@ _brand = new WeakMap();
 var Failure = _Failure;
 function isFailure(value) {
   return typeof value === "object" && value !== null && Failure.has(value);
+}
+function mismatch(message) {
+  return new Failure(message);
 }
 function thrownFailure(thrown) {
   return new Failure(errorName(thrown));
@@ -4761,7 +4765,6 @@ var ConfigParseError = class extends Error {
   }
 };
 var NAME_PATTERN2 = /^[a-zA-Z][a-zA-Z0-9_]*$/;
-var DEFINE_NAME_PATTERN = /^(this\.)?[a-zA-Z][a-zA-Z0-9_]*$/;
 var ACTION_KEYS = /* @__PURE__ */ new Set(["fireEvent", "breakageReportData", "define"]);
 var EXPRESSION_KEYS = /* @__PURE__ */ new Set([
   "element",
@@ -5295,7 +5298,7 @@ function apiSource(global) {
         const members = listMembers(result, ctx);
         if (isFailure(members)) return members;
         if (members) return new ItemBuffer(selectItems(members, body, ctx));
-        if (body.where) throw new DetectionError("`where` on a value that is not a list");
+        if (body.where) return mismatch("`where` on a value that is not a list");
       }
       return body.field ? readField(ctx, result, body.field) : result;
     }
@@ -5322,7 +5325,11 @@ function collectRootNodes(value, nodes, ctx) {
   if (value === null || value === void 0) return void 0;
   let values;
   if (typeof value === "string") {
-    values = document.querySelectorAll(value);
+    try {
+      values = document.querySelectorAll(value);
+    } catch (e) {
+      return thrownFailure(e);
+    }
   } else if (isItemBuffer(value)) {
     const failure = value.pull(Infinity);
     if (failure) return failure;
@@ -5336,7 +5343,7 @@ function collectRootNodes(value, nodes, ctx) {
     if (isFailure(node)) return node;
     const isNode = ctx.reader.isNode(node);
     if (isFailure(isNode)) return isNode;
-    if (!isNode) throw new DetectionError("a root is a selector, a node or a list of nodes");
+    if (!isNode) return mismatch("a root is a selector, a node or a list of nodes");
     nodes.push(
       /** @type {Node} */
       node
@@ -5418,7 +5425,11 @@ var elementSource = {
         for (const body of bodies) {
           const roots = resolveRoots(body.root, ctx);
           if (isFailure(roots)) return void 0;
-          if (roots.some((root) => root.querySelector(body.selector) !== null)) return true;
+          try {
+            if (roots.some((root) => root.querySelector(body.selector) !== null)) return true;
+          } catch {
+            return void 0;
+          }
         }
         return false;
       },
@@ -5428,7 +5439,11 @@ var elementSource = {
         for (const body of bodies) {
           const roots = resolveRoots(body.root, ctx);
           if (isFailure(roots)) return void 0;
-          for (const root of roots) count += root.querySelectorAll(body.selector).length;
+          for (const root of roots) {
+            const elements = selectorMatches(body.selector, root);
+            if (isFailure(elements)) return void 0;
+            count += elements.length;
+          }
         }
         return count;
       }
@@ -5454,14 +5469,26 @@ function* selectElements(bodies, ctx) {
       yield roots;
       return;
     }
-    yield* selectItems(visibleElements(body, roots), body, ctx);
+    for (const root of roots) {
+      const elements = selectorMatches(body.selector, root);
+      if (isFailure(elements)) {
+        yield elements;
+        return;
+      }
+      yield* selectItems(visibleElements(body, elements), body, ctx);
+    }
   }
 }
-function* visibleElements(body, roots) {
-  for (const root of roots) {
-    for (const element of root.querySelectorAll(body.selector)) {
-      if (passesVisibility(element, body.visibility)) yield element;
-    }
+function selectorMatches(selector, root) {
+  try {
+    return root.querySelectorAll(selector);
+  } catch (e) {
+    return thrownFailure(e);
+  }
+}
+function* visibleElements(body, elements) {
+  for (const element of elements) {
+    if (passesVisibility(element, body.visibility)) yield element;
   }
 }
 
@@ -5581,13 +5608,27 @@ function* textSegments(bodies, ctx) {
       return;
     }
     for (const root of roots) {
-      for (const element of textElements(body, root)) {
+      let elements;
+      try {
+        elements = textElements(body, root);
+      } catch (e) {
+        yield thrownFailure(e);
+        return;
+      }
+      for (const element of elements) {
         const text2 = ctx.task.of(element, "textContent", () => element.textContent || "");
         pattern.lastIndex = 0;
         yield { pattern, chunk: { text: text2, end: Infinity, next: text2.length } };
       }
       for (const expression of body.xpaths) {
-        for (const chunk of xpathChunks(selectedText(expression, root, ctx), body.chunking)) {
+        let selected;
+        try {
+          selected = selectedText(expression, root, ctx);
+        } catch (e) {
+          yield thrownFailure(e);
+          return;
+        }
+        for (const chunk of xpathChunks(selected, body.chunking)) {
           pattern.lastIndex = 0;
           yield { pattern, chunk };
         }
@@ -5773,7 +5814,6 @@ function compileDefine(raw, path, scope) {
   if (!isPlainObject(raw)) throw new ConfigParseError(path, "`define` takes an object of names");
   return objectKeys(raw).map((name) => {
     const namePath = `${path}.${name}`;
-    if (!DEFINE_NAME_PATTERN.test(name)) throw new ConfigParseError(namePath, `invalid name '${name}'`);
     const value = compileExpr(raw[name], "value", namePath, scope);
     return makeNode(scope, { kind: "define", name, value, path: namePath, position: "value" });
   });
@@ -6118,8 +6158,7 @@ function evaluate(node, position, ctx) {
         break;
     }
     if (isFailure(result)) return result.at(node.path);
-    checkType(result, position);
-    return result;
+    return checkType(result, position)?.at(node.path) ?? result;
   } catch (e) {
     throw atPath(e, node.path, ctx);
   }
@@ -6130,8 +6169,9 @@ function atPath(error, path, ctx) {
   return error;
 }
 function checkType(value, position) {
-  if (position === "number" && typeof value !== "number") throw new DetectionError(`expected a number, got ${typeName(value)}`);
-  if (position === "boolean" && typeof value !== "boolean") throw new DetectionError(`expected a boolean, got ${typeName(value)}`);
+  if (position === "number" && typeof value !== "number") return mismatch(`expected a number, got ${typeName(value)}`);
+  if (position === "boolean" && typeof value !== "boolean") return mismatch(`expected a boolean, got ${typeName(value)}`);
+  return void 0;
 }
 function positioned(value, position) {
   if (!isItemBuffer(value)) return value;
@@ -6154,7 +6194,7 @@ function single(buffer) {
   const failure = buffer.pull(2);
   if (failure) return failure;
   if (buffer.values.length !== 1) {
-    throw new DetectionError(`a list where one value is needed holds ${buffer.values.length === 0 ? "no item" : "several items"}`);
+    return mismatch(`a list where one value is needed holds ${buffer.values.length === 0 ? "no item" : "several items"}`);
   }
   return buffer.values[0];
 }
@@ -6170,9 +6210,7 @@ function presence(buffer) {
   return buffer.pull(1) ?? buffer.values.length > 0;
 }
 function listOf(value, operator, ctx) {
-  const list = asList(value, ctx);
-  if (!list) throw new DetectionError(`'${operator}' takes a list, got ${typeName(value)}`);
-  return list;
+  return asList(value, ctx) ?? mismatch(`'${operator}' takes a list, got ${typeName(value)}`);
 }
 function readList(operand, operator, ctx) {
   const value = evaluate(operand, operand.position, ctx);
@@ -6183,12 +6221,10 @@ function allItems(buffer) {
   return buffer.pull(Infinity) ?? buffer.values;
 }
 function expectNumber(value, operator) {
-  if (typeof value !== "number") throw new DetectionError(`'${operator}' takes numbers, got ${typeName(value)}`);
-  return value;
+  return typeof value === "number" ? value : mismatch(`'${operator}' takes numbers, got ${typeName(value)}`);
 }
 function expectBoolean2(value, operator) {
-  if (typeof value !== "boolean") throw new DetectionError(`'${operator}' takes booleans, got ${typeName(value)}`);
-  return value;
+  return typeof value === "boolean" ? value : mismatch(`'${operator}' takes booleans, got ${typeName(value)}`);
 }
 function computeOnly(node, ctx) {
   const buffer = readList(node.operand, node.kind, ctx);
@@ -6196,8 +6232,8 @@ function computeOnly(node, ctx) {
   const failure = buffer.pull(2);
   if (failure) return failure;
   const values = buffer.values;
-  if (values.length === 0) throw new DetectionError(`'only' over no items`);
-  if (values.length > 1) throw new DetectionError(`'only' over several items`);
+  if (values.length === 0) return mismatch(`'only' over no items`);
+  if (values.length > 1) return mismatch(`'only' over several items`);
   return values[0];
 }
 function computeIf(node, position, ctx) {
@@ -6274,12 +6310,12 @@ function computeArithmetic(node, ctx) {
   for (const operand of node.operands) {
     const spread = readSpread(operand, ctx);
     if (isFailure(spread)) return spread;
-    if ("list" in spread) {
-      const items = allItems(spread.list);
-      if (isFailure(items)) return items;
-      for (const value of items) values.push(expectNumber(value, node.kind));
-    } else {
-      values.push(expectNumber(spread.value, node.kind));
+    const items = "list" in spread ? allItems(spread.list) : [spread.value];
+    if (isFailure(items)) return items;
+    for (const value of items) {
+      const number = expectNumber(value, node.kind);
+      if (isFailure(number)) return number.at(operand.path);
+      values.push(number);
     }
   }
   switch (node.kind) {
@@ -6301,12 +6337,12 @@ function computeLogic(node, ctx) {
   for (const operand of node.operands) {
     const spread = readSpread(operand, ctx);
     if (isFailure(spread)) return spread;
-    if ("list" in spread) {
-      const items = allItems(spread.list);
-      if (isFailure(items)) return items.at(operand.path);
-      for (let i = 0; i < items.length; i++) if (expectBoolean2(items[i], node.kind) === decider) result = decided;
-    } else if (expectBoolean2(spread.value, node.kind) === decider) {
-      result = decided;
+    const items = "list" in spread ? allItems(spread.list) : [spread.value];
+    if (isFailure(items)) return items.at(operand.path);
+    for (const item of items) {
+      const value = expectBoolean2(item, node.kind);
+      if (isFailure(value)) return value.at(operand.path);
+      if (value === decider) result = decided;
     }
   }
   return result;
@@ -7000,7 +7036,7 @@ var WebDetection = class extends ContentFeature {
     };
     const ctx = new EvaluationContext(this._reader, state.names, task, sink);
     const run = () => runDetector(compiled, state, ctx);
-    const result = __privateGet(this, _detectorPerfEnabled) ? timeDetector(this, groupName, run, detectorId, (r) => r.error !== void 0) : run();
+    const result = __privateGet(this, _detectorPerfEnabled) ? timeDetector(this, groupName, run, detectorId, (r) => r.failure !== void 0) : run();
     if (result.failedAt !== void 0 && result.failure !== void 0) __privateGet(this, _breakage).fail(detectorId, result.failedAt, result.failure);
     if (state.done) this._cancelFinishedTimers();
     if (this.isDebug && triggerInfo.trigger === "auto" && result.match !== false) {
@@ -17810,7 +17846,7 @@ function load(args) {
   const importConfig = {
     trackerLookup: void 0,
     injectName: "apple-isolated",
-    contentScopeScriptsVersion: "23.21.0"
+    contentScopeScriptsVersion: "24.0.0"
   };
   const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
   const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

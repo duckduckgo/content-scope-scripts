@@ -1,1 +1,3 @@
-- SegmentSkip: send error events through webEvents (#3275)
+- Web detection: fail, rather than error, on values that do not fit the config and selectors the engine rejects (#3184)
+- build(deps-dev): bump typescript-eslint from 8.72.2 to 8.73.0 (#3270)
+- ci(selection-tools): run the selection tools spec in WebKit (#3283)
