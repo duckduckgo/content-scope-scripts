@@ -326,6 +326,26 @@ test.describe('omnibar prompt suggestions', () => {
         await expect(omnibar.createImageSuggestionsTab()).toBeVisible();
     });
 
+    test('a suggested-prompt panel hidden by the chips stays closed when they go away', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness, { 'omnibar.showSuggestedPrompts': 'true' });
+
+        const suggestionsTab = page.getByRole('tab', { name: 'Open chat suggestions' });
+        await suggestionsTab.click();
+        await expect(page.getByRole('tabpanel')).toBeVisible();
+
+        // No pointerdown, so nothing but the chips closes the panel.
+        await omnibar.fileInput().first().setInputFiles(IMAGE);
+        await expectChips(omnibar, IMAGE_LABELS);
+
+        await omnibar.chatInput().fill('describe');
+        await expect(chips(omnibar)).toHaveCount(0);
+        await expect(suggestionsTab).toBeVisible();
+        await expect(suggestionsTab).toHaveAttribute('aria-selected', 'false');
+        await expect(page.getByRole('tabpanel')).toHaveCount(0);
+    });
+
     for (const [arrangement, arrange] of /** @type {const} */ ([
         // With the suggested-prompt tabs on, the page has a second file input; the composer's comes first.
         ['an image attached', (/** @type {OmnibarPage} */ omnibar) => omnibar.fileInput().first().setInputFiles(IMAGE)],
