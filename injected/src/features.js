@@ -24,6 +24,7 @@ export const baseFeatures = /** @type {FeatureName[]} */ ([
 ]);
 
 const otherFeatures = /** @type {FeatureName[]} */ ([
+    'admiralStub',
     'clickToLoad',
     'contextMenu',
     'cookie',
@@ -90,6 +91,7 @@ export const platformSupport = {
         'print',
         'trackerProtection',
         'textSelection',
+        'admiralStub',
     ],
     'apple-isolated': [
         'webDetection',
