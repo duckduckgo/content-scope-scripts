@@ -2116,6 +2116,10 @@ export interface GetTabContentRequest {
 }
 export interface GetTabContentResponse {
   /**
+   * Why native rejected the tab. Older native versions may send a null pageContext without an error.
+   */
+  error?: "fileTooLarge";
+  /**
    * Extracted page context for the requested tab, or null if the tab has issues (closed, restricted page, extraction failure, etc).
    */
   pageContext: null | PageContext;

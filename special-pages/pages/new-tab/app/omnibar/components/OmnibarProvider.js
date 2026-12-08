@@ -157,7 +157,7 @@ export const OmnibarContext = createContext({
     getOpenTabs: () => {
         throw new Error('must implement');
     },
-    /** @type {(tabId: string) => Promise<PageContext | null>} */
+    /** @type {(tabId: string) => Promise<import('../../../types/new-tab.js').GetTabContentResponse>} */
     getTabContent: () => {
         throw new Error('must implement');
     },
@@ -426,7 +426,7 @@ export function OmnibarProvider(props) {
         return service.current.getOpenTabs();
     }, [service]);
 
-    /** @type {(tabId: string) => Promise<PageContext | null>} */
+    /** @type {(tabId: string) => Promise<import('../../../types/new-tab.js').GetTabContentResponse>} */
     const getTabContent = useCallback(
         (tabId) => {
             if (!service.current) throw new Error('Service not available');

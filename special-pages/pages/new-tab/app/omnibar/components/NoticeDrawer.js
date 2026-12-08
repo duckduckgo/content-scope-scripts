@@ -359,6 +359,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
         : visibleAttachmentError(errors, !!(termsDisclaimer || attachmentPrivacy || usageLimits?.type === 'required'), performance.now());
     const messages = {
         pageRead: t('omnibar_tabReadError'),
+        pageFileTooLarge: t('omnibar_attachmentFileTooLarge', { limit: String(fileState.maxFileSizeMB) }),
         imageRead: getImageErrorMessage(imageState.imageError, {
             imageTooLarge: t('omnibar_imageTooLargeError'),
             processingFailed: t('omnibar_imageProcessingError'),

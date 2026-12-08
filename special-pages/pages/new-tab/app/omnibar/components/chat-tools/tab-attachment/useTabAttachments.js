@@ -15,10 +15,10 @@ const { useStateWithLocalPersistence } = TabAttachments;
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const { getTabContent } = useContext(OmnibarContext);
     const [attachedTabs, setAttachedTabs] = useStateWithLocalPersistence(tabId);
-    const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<PageContext | null> }>} */ (new Map()));
+    const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<AttachedTabEntry | null> }>} */ (new Map()));
     const selection = useRef({ version: 0 }).current;
     const [pendingCount, setPendingCount] = useState(0);
-    const [tabReadError, setTabReadError] = useState(/** @type {object | null} */ (null));
+    const [tabReadError, setTabReadError] = useState(/** @type {{ id: 'pageRead' | 'pageFileTooLarge' } | null} */ (null));
 
     useEffect(() => {
         const reads = pending.current;
@@ -53,9 +53,9 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         const read = (async () => {
             // Register the read before handling a synchronous failure from the bridge.
             await Promise.resolve();
-            let content;
+            let response;
             try {
-                content = await getTabContent(id);
+                response = await getTabContent(id);
             } catch (err) {
                 console.error('omnibar_getTabContent failed', err);
             }
@@ -63,13 +63,15 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             if (pending.current.get(id)?.token !== token) return null;
             pending.current.delete(id);
             setPendingCount(pending.current.size);
-            if (!content) {
-                setTabReadError({});
+            const content = response?.pageContext;
+            const error = response?.error;
+            if (!content || error) {
+                setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
                 return null;
             }
-            const pageContext = { ...content, tabId: id };
-            setAttachedTabs((prev) => [...prev, { ...tab, addedAtRelative, pageContext }]);
-            return pageContext;
+            const entry = { ...tab, addedAtRelative, pageContext: { ...content, tabId: id } };
+            setAttachedTabs((prev) => [...prev, entry]);
+            return entry;
         })();
         pending.current.set(id, { token, promise: read });
         setPendingCount(pending.current.size);
@@ -93,7 +95,9 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         if (version !== selection.version || results.some((context) => context === null)) return null;
 
         return {
-            pageContext: [...attachedTabs.map((tab) => tab.pageContext), ...results.filter((context) => context !== null)],
+            pageContext: [...attachedTabs, ...results.filter((entry) => entry !== null)]
+                .sort((first, second) => first.addedAtRelative - second.addedAtRelative)
+                .map((tab) => tab.pageContext),
         };
     };
 
