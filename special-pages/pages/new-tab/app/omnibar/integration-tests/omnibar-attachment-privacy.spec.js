@@ -254,6 +254,49 @@ test.describe('omnibar attachment privacy disclaimer', () => {
         await expect(omnibar.noticeDrawer()).not.toContainText('Now using GPT-5.4');
     });
 
+    test('restores required notices when a persistent drawer error clears', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openAiOmnibar(harness, true, {
+            'omnibar.requiresAiTermsAcceptance': 'true',
+            'omnibar.enableAttachTabs': 'true',
+            'omnibar.tabMaxAttached': '1',
+        });
+        await omnibar.fileInput().setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        const drawer = page.getByTestId('notice-drawer');
+        const terms = page.locator('#omnibar-terms-disclaimer');
+        const privacy = page.locator('#omnibar-attachment-privacy-disclaimer');
+        const error = drawer.getByRole('alert');
+
+        await expect(terms).toBeVisible();
+        await expect(privacy).toBeVisible();
+        await omnibar.attachTab('Tab That Fails to Extract');
+        await expect(terms).toBeVisible();
+        await expect(error).toHaveCount(0);
+
+        await omnibar.chatInput().click();
+        await omnibar.chatInput().pressSequentially('@star');
+        await omnibar.mentionOption('Starbucks Coffee Company').click();
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await expect(terms).toBeVisible();
+        await expect(error).toHaveCount(0);
+        await omnibar.chatInput().click();
+        await omnibar.chatInput().pressSequentially('@macbook');
+        await omnibar.mentionOption('MacBook Neo - Apple').click();
+        await expect(omnibar.tabChip()).toHaveCount(2);
+        await expect(error).toContainText('You can only attach 1 tabs at a time.');
+        await expect(terms).toHaveCount(0);
+        await expect(privacy).toHaveCount(0);
+        await expect(omnibar.context().getByRole('button', { name: 'Ask' })).toBeDisabled();
+        await expect(drawer.getByRole('button')).toHaveCount(0);
+
+        await omnibar.removeTabButton('MacBook Neo - Apple').click();
+        await expect(error).toHaveCount(0);
+        await expect(terms).toBeVisible();
+        await expect(privacy).toBeVisible();
+        await expect(omnibar.context().getByRole('button', { name: 'Ask' })).toBeEnabled();
+    });
+
     test('stacks under the terms disclaimer on a first prompt', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);
         await openAiOmnibar(harness, true, { 'omnibar.requiresAiTermsAcceptance': 'true' });

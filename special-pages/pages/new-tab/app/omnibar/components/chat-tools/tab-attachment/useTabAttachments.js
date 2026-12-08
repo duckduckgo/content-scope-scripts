@@ -21,12 +21,6 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const [tabReadError, setTabReadError] = useState(/** @type {object | null} */ (null));
 
     useEffect(() => {
-        if (!tabReadError) return;
-        const timer = setTimeout(() => setTabReadError(null), 6000);
-        return () => clearTimeout(timer);
-    }, [tabReadError]);
-
-    useEffect(() => {
         const reads = pending.current;
         return () => {
             reads.clear();

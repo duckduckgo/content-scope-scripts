@@ -15,6 +15,9 @@ import { useUsageLimitsDrawer } from './useUsageLimitsDrawer';
 import { useAttachmentPrivacyNotice } from './useAttachmentPrivacyNotice';
 import { useLauncherPromoNotice } from './useLauncherPromoNotice';
 import { OmnibarContext } from './OmnibarProvider';
+import { useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
+import { visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
+import { getImageErrorMessage } from './chat-tools/image-attachment/useImageAttachments';
 import styles from './NoticeDrawer.module.css';
 
 /** @typedef {typeof import('../strings.json')} Strings */
@@ -40,6 +43,7 @@ const NOTICE_TYPES = /** @type {const} */ (['required', 'action', 'informational
  *   type: NoticeType,
  *   message: import('preact').ComponentChildren,
  *   messageId?: string,
+ *   isError?: boolean,
  *   secondaryText: import('preact').ComponentChildren,
  *   secondaryOnNewLine?: boolean,
  *   muted?: boolean,
@@ -306,10 +310,10 @@ function NoticeRow({ presentation }) {
         onDismiss,
     } = presentation;
 
-    const emphasize = icon === 'ring' || icon === 'alert' || icon === 'convert' || icon === 'announce';
+    const emphasize = !presentation.isError && (icon === 'ring' || icon === 'alert' || icon === 'convert' || icon === 'announce');
 
     return (
-        <div class={styles.content}>
+        <div class={styles.content} role={presentation.isError ? 'alert' : undefined}>
             <span class={styles.leading}>
                 <NoticeGlyph icon={icon} percent={percent} severity={severity} />
             </span>
@@ -341,12 +345,34 @@ function NoticeRow({ presentation }) {
  */
 export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = false, launcherPromoVisibleRef }) {
     const termsDisclaimer = useTermsDisclaimerNotice();
-    const attachmentPrivacy = useAttachmentPrivacyNotice();
+    const { errors, hasBlockingError, fileState, tabAttachments, imageState, maxPromptCharacters } = useAttachmentsContext();
+    const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
+    const { state } = useContext(OmnibarContext);
+    const attachmentPrivacy = useAttachmentPrivacyNotice(hasBlockingError);
     const usageLimits = useUsageLimitsDrawer();
     const createImageModelSwitch = useCreateImageModelSwitchNotice();
     const launcherPromo = useLauncherPromoNotice();
     const { launcherPromoShown } = useContext(OmnibarContext);
-    const notices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+    const error = state.config?.usageLimits?.blocksPrompt
+        ? undefined
+        : visibleAttachmentError(errors, !!(termsDisclaimer || attachmentPrivacy || usageLimits?.type === 'required'), performance.now());
+    const messages = {
+        pageRead: t('omnibar_tabReadError'),
+        imageRead: getImageErrorMessage(imageState.imageError, {
+            imageTooLarge: t('omnibar_imageTooLargeError'),
+            processingFailed: t('omnibar_imageProcessingError'),
+        }),
+        screenshot: t('omnibar_screenshotCaptureError'),
+        fileTooLarge: t('omnibar_fileTooLargeError', { limit: String(fileState.maxFileSizeMB ?? '') }),
+        fileLimit: t('omnibar_fileAttachmentLimitWarning', { limit: String(fileState.maxFiles) }),
+        tabLimit: t('omnibar_tabAttachmentLimitWarning', { limit: String(tabAttachments.maxTabs) }),
+        imageLimit: t('omnibar_imageAttachmentLimitWarning', { limit: String(imageState.maxImages) }),
+        promptLength: t('omnibar_promptTooLongWarning', { limit: String(maxPromptCharacters) }),
+    };
+    /** @type {NoticePresentation[]} */
+    const notices = error
+        ? [{ type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
+        : visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
     const topType = notices[0]?.type;
 
     // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.
@@ -376,7 +402,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             ref={drawerRef}
             class={cn(styles.drawer, shownAtMount && styles.noSlideIn, !isRevealed && styles.hidden)}
             data-testid="notice-drawer"
-            role="status"
+            role={error ? undefined : 'status'}
             onMouseDown={keepComposerFocus}
         >
             <div class={styles.card}>
