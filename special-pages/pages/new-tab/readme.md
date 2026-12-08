@@ -124,6 +124,7 @@
  - **Options**:
    - `enabled` - Turns on New Tab Page rebranding
    - `disabled` - Turns off New Tab Page rebranding (default)
+   - `none` - Sends no `newTabPageRebranding` setting, like a native app that no longer sends it (the page falls back to the rebrand)
 
  ### RMF (Remote Messaging Framework)
  - **Purpose**: Controls Remote Messaging Framework dialog

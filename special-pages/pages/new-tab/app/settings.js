@@ -18,7 +18,7 @@ export class Settings {
         platform = { name: detectPlatform() },
         customizerDrawer = { state: 'enabled', autoOpen: false },
         adBlocking = { state: 'disabled' },
-        newTabPageRebranding = { state: 'disabled' },
+        newTabPageRebranding = { state: 'enabled' },
     }) {
         this.platform = platform;
         this.customizerDrawer = customizerDrawer;
