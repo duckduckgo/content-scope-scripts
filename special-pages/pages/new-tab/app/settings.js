@@ -18,6 +18,7 @@ export class Settings {
         platform = { name: detectPlatform() },
         customizerDrawer = { state: 'enabled', autoOpen: false },
         adBlocking = { state: 'disabled' },
+        // native apps are dropping this setting, so only an explicit 'disabled' keeps the legacy page
         newTabPageRebranding = { state: 'enabled' },
     }) {
         this.platform = platform;

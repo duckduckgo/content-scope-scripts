@@ -106,7 +106,7 @@ test.describe('newtab widgets', () => {
     test('sets rebrand data attribute to false when native disables the rebrand', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage();
+        await ntp.openPage({ additional: { rebrand: 'disabled' } });
 
         await expect(page.locator('body')).toHaveAttribute('data-rebrand', 'false');
     });
