@@ -9515,6 +9515,14 @@
         dismissLauncherPromo() {
           this.ntp.messaging.notify("omnibar_dismissLauncherPromo", {});
         }
+        /** @param {PromptSuggestionSet} set */
+        contextualPromptsShown(set) {
+          this.ntp.messaging.notify("omnibar_promptSuggestionsShown", { set });
+        }
+        /** @param {{ set: PromptSuggestionSet, id: string }} params */
+        contextualPromptClicked(params) {
+          this.ntp.messaging.notify("omnibar_promptSuggestionClicked", params);
+        }
         /** @param {'image' | 'file'} kind */
         attachmentPrivacyDisclaimerShown(kind) {
           this.ntp.messaging.notify("omnibar_attachmentPrivacyDisclaimerShown", { kind });
@@ -9791,6 +9799,18 @@
     const dismissLauncherPromo = q2(() => {
       service.current?.dismissLauncherPromo();
     }, [service]);
+    const contextualPromptsShown = q2(
+      (set) => {
+        service.current?.contextualPromptsShown(set);
+      },
+      [service]
+    );
+    const contextualPromptClicked = q2(
+      (params) => {
+        service.current?.contextualPromptClicked(params);
+      },
+      [service]
+    );
     const setCustomizeResponsesActive = q2(
       (active2) => {
         service.current?.setCustomizeResponsesActive(active2);
@@ -9869,6 +9889,8 @@
           launcherPromoShown,
           selectLauncherPromoCta,
           dismissLauncherPromo,
+          contextualPromptsShown,
+          contextualPromptClicked,
           setCustomizeResponsesActive,
           showUpsell,
           getOpenTabs,
@@ -10031,6 +10053,14 @@
         },
         /** @type {() => void} */
         dismissLauncherPromo: () => {
+          throw new Error("must implement");
+        },
+        /** @type {(set: PromptSuggestionSet) => void} */
+        contextualPromptsShown: () => {
+          throw new Error("must implement");
+        },
+        /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
+        contextualPromptClicked: () => {
           throw new Error("must implement");
         },
         /** @type {(active: boolean) => void} */
@@ -11974,7 +12004,7 @@
     if (message) throw new Error("Invariant failed: " + message);
     throw new Error("Invariant failed");
   }
-  var TextInputContext, ModeContext, TabAttachments, FileAttachments, ImageAttachments, TextPastedAttachments, OpenTabsList, AttachmentPrivacyGrant, ModelPicks;
+  var TextInputContext, ModeContext, TabAttachments, FileAttachments, ImageAttachments, TextPastedAttachments, OpenTabsList, AttachmentPrivacyGrant, ModelPicks, ContextualPromptOrigins;
   var init_PersistentOmnibarValuesProvider = __esm({
     "pages/new-tab/app/omnibar/components/PersistentOmnibarValuesProvider.js"() {
       "use strict";
@@ -12004,6 +12034,10 @@
       AttachmentPrivacyGrant = createPersistentState(false);
       ModelPicks = createPersistentState(
         /** @type {ModelPick | null} */
+        null
+      );
+      ContextualPromptOrigins = createPersistentState(
+        /** @type {{ set: PromptSuggestionSet, id: string } | null} */
         null
       );
     }
@@ -16166,6 +16200,28 @@
     }, [enabled, onChange]);
     return ref;
   }
+  function useChipRowReservedHeight(enabled, anchorRef, containerRef, onChange) {
+    const ref = A2(
+      /** @type {HTMLDivElement|null} */
+      null
+    );
+    _2(() => {
+      const element = ref.current;
+      const anchor = anchorRef.current;
+      if (!enabled || !element || !anchor) return;
+      const popupMargin = 3;
+      const report = () => onChange(Math.max(0, element.getBoundingClientRect().bottom - anchor.getBoundingClientRect().bottom + popupMargin));
+      report();
+      const observer = new ResizeObserver(report);
+      observer.observe(element);
+      if (containerRef.current) observer.observe(containerRef.current);
+      return () => {
+        observer.disconnect();
+        onChange(0);
+      };
+    }, [enabled, anchorRef, containerRef, onChange]);
+    return ref;
+  }
   var init_useReservedHeight = __esm({
     "pages/new-tab/app/omnibar/components/useReservedHeight.js"() {
       "use strict";
@@ -17073,11 +17129,11 @@
         root: "SuggestedPrompts_root",
         chipRow: "SuggestedPrompts_chipRow",
         chipRowEnter: "SuggestedPrompts_chipRowEnter",
-        chip: "SuggestedPrompts_chip",
+        chip: "Chip_chip SuggestedPrompts_chip",
         chips: "SuggestedPrompts_chips",
         voiceChip: "SuggestedPrompts_voiceChip",
         chipSelected: "SuggestedPrompts_chipSelected",
-        chipIcon: "SuggestedPrompts_chipIcon",
+        chipIcon: "Chip_chipIcon SuggestedPrompts_chipIcon",
         panel: "SuggestedPrompts_panel",
         panelExiting: "SuggestedPrompts_panelExiting",
         contentEntering: "SuggestedPrompts_contentEntering",
@@ -17246,6 +17302,10 @@
       null
     );
     const tabRefs = A2({});
+    const openTabDropped = openTabId !== null && !tabIds.includes(openTabId);
+    h2(() => {
+      if (openTabDropped) setOpenTabId(null);
+    }, [openTabDropped]);
     const activeTabId = openTabId && tabIds.includes(openTabId) ? openTabId : null;
     const renderedTabId = activeTabId ?? (exitingTabId && tabIds.includes(exitingTabId) ? exitingTabId : null);
     const panelExiting = !activeTabId && renderedTabId !== null;
@@ -17334,7 +17394,8 @@
     animateIn = false,
     enableVoiceChatAccess = false,
     containerRef: providedRef,
-    onBlurCapture
+    onBlurCapture,
+    contextualPromptsShown = false
   }) {
     const { t: t4 } = useTypedTranslationWith(
       /** @type {Strings} */
@@ -17362,7 +17423,9 @@
       /** @type {HTMLInputElement|null} */
       null
     );
-    const tabs = canGenerateImages ? TABS : TABS.filter((tab) => tab.id !== "create-image");
+    const tabs = TABS.filter(
+      (tab) => contextualPromptsShown ? tab.id === "how-duckai-works" : canGenerateImages || tab.id !== "create-image"
+    );
     const { activeTabId, renderedTabId, panelExiting, swap, openTab, close, handleTabKeyDown, tabRef, endPanelExit, endSwap } = useSuggestedPromptTabs({ tabIds: tabs.map((tab) => tab.id), containerRef });
     const enableImageGeneration = () => {
       if (updatedCreateImageEnabled) setImageGenerationActive(true);
@@ -17544,6 +17607,81 @@
     }
   });
 
+  // pages/new-tab/app/omnibar/components/contextual-prompts/ContextualPrompts.module.css
+  var ContextualPrompts_default;
+  var init_ContextualPrompts = __esm({
+    "pages/new-tab/app/omnibar/components/contextual-prompts/ContextualPrompts.module.css"() {
+      ContextualPrompts_default = {
+        root: "ContextualPrompts_root",
+        chip: "Chip_chip ContextualPrompts_chip",
+        chipIcon: "Chip_chipIcon ContextualPrompts_chipIcon"
+      };
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/contextual-prompts/ContextualPrompts.js
+  function ContextualPrompts({ chips, onSelect, containerRef }) {
+    return /* @__PURE__ */ k("div", { ref: containerRef, class: ContextualPrompts_default.root }, chips.map((chip) => /* @__PURE__ */ k("button", { key: chip.id, type: "button", class: ContextualPrompts_default.chip, "data-contextual-prompt-id": chip.id, onClick: () => onSelect(chip) }, /* @__PURE__ */ k(IdeaIcon, { class: ContextualPrompts_default.chipIcon, "aria-hidden": "true" }), /* @__PURE__ */ k("span", null, chip.label))));
+  }
+  var init_ContextualPrompts2 = __esm({
+    "pages/new-tab/app/omnibar/components/contextual-prompts/ContextualPrompts.js"() {
+      "use strict";
+      init_preact_module();
+      init_SuggestedPromptsIcons();
+      init_ContextualPrompts();
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/contextual-prompts/contextualPromptSet.js
+  function contextualPromptSet({ hasText, imageCount, fileCount, otherAttachmentCount, imageGenerationActive }) {
+    if (hasText) return null;
+    if (imageGenerationActive) return imageCount + fileCount + otherAttachmentCount === 0 ? "createImage" : null;
+    if (otherAttachmentCount > 0) return null;
+    if (imageCount > 0 && fileCount === 0) return "image";
+    if (fileCount > 0 && imageCount === 0) return "file";
+    return null;
+  }
+  var init_contextualPromptSet = __esm({
+    "pages/new-tab/app/omnibar/components/contextual-prompts/contextualPromptSet.js"() {
+      "use strict";
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/contextual-prompts/useContextualPrompts.js
+  function useContextualPrompts({ composer, textareaRef, omnibarRef, containerRef, onChange, onSelect, onReservedHeightChange }) {
+    const { state, contextualPromptsShown, contextualPromptClicked } = x2(OmnibarContext);
+    const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
+    const set = contextualPromptSet(composer);
+    const chips = set ? state.config?.promptSuggestions?.[set] ?? [] : [];
+    const shownSet = !blocksPrompt && chips.length > 0 ? set : null;
+    h2(() => {
+      if (shownSet) contextualPromptsShown(shownSet);
+    }, [shownSet, contextualPromptsShown]);
+    const chipRowRef = useChipRowReservedHeight(shownSet !== null, omnibarRef, containerRef, onReservedHeightChange);
+    const handleSelect = (chip) => {
+      if (!shownSet) return;
+      onChange(chip.text);
+      onSelect({ set: shownSet, id: chip.id });
+      contextualPromptClicked({ set: shownSet, id: chip.id });
+      const start2 = chip.selection?.start ?? chip.text.length;
+      const end = chip.selection ? start2 + chip.selection.length : start2;
+      queueMicrotask(() => {
+        textareaRef.current?.focus();
+        textareaRef.current?.setSelectionRange(start2, end);
+      });
+    };
+    return { shown: shownSet !== null, chips, chipRowRef, handleSelect };
+  }
+  var init_useContextualPrompts = __esm({
+    "pages/new-tab/app/omnibar/components/contextual-prompts/useContextualPrompts.js"() {
+      "use strict";
+      init_hooks_module();
+      init_OmnibarProvider();
+      init_useReservedHeight();
+      init_contextualPromptSet();
+    }
+  });
+
   // pages/new-tab/app/omnibar/components/Omnibar.js
   function focusStaysWithin(ref, event) {
     const next = event.relatedTarget;
@@ -17581,10 +17719,21 @@
     const launcherPromoVisibleRef = A2(false);
     const [usageLimitsRevealed, setUsageLimitsRevealed] = d2(false);
     const [noticeReservedHeight, setNoticeReservedHeight] = d2(0);
+    const [contextualPromptsReservedHeight, setContextualPromptsReservedHeight] = d2(0);
+    const contextualPromptsShown = contextualPromptsReservedHeight > 0;
     const [query, setQuery] = useQueryWithLocalPersistence(tabId);
+    const [contextualPromptOrigin, setContextualPromptOrigin] = ContextualPromptOrigins.useStateWithLocalPersistence(tabId);
     const [promptPlaceholder, setPromptPlaceholder] = d2(
       /** @type {string|null} */
       null
+    );
+    const setDraft = q2(
+      /** @param {string} value */
+      (value2) => {
+        setQuery(value2);
+        if (value2 === "" && contextualPromptOrigin) setContextualPromptOrigin(null);
+      },
+      [setQuery, contextualPromptOrigin, setContextualPromptOrigin]
     );
     const [resetKey, setResetKey] = d2(0);
     const [autoFocus, setAutoFocus] = d2(false);
@@ -17603,7 +17752,7 @@
       [setShowCustomizePopover]
     );
     const resetForm = () => {
-      setQuery("");
+      setDraft("");
       setResetKey((prev) => prev + 1);
     };
     const handleCloseCustomizePopover = q2(() => {
@@ -17631,7 +17780,8 @@
       submitChat(launcherPromoVisibleRef.current ? { ...action, launcherPromoVisible: true } : action);
     };
     const handleSubmitChat = (params) => {
-      submitChatOnTab(params);
+      const fromDraft = contextualPromptOrigin && params.chat === query;
+      submitChatOnTab(fromDraft ? { ...params, promptSuggestion: contextualPromptOrigin } : params);
       resetForm();
     };
     const handleSubmitSuggestedPrompt = (params) => {
@@ -17665,7 +17815,7 @@
           }
         }
       )
-    )), /* @__PURE__ */ k(SearchFormProvider, { term: query, setTerm: setQuery, enableAi, enableAskAiSuggestion }, /* @__PURE__ */ k(AttachmentsProvider, { tabId }, /* @__PURE__ */ k(
+    )), /* @__PURE__ */ k(SearchFormProvider, { term: query, setTerm: setDraft, enableAi, enableAskAiSuggestion }, /* @__PURE__ */ k(AttachmentsProvider, { tabId }, /* @__PURE__ */ k(
       AiChatsProvider,
       {
         query,
@@ -17678,7 +17828,7 @@
         {
           ref: spacerRef,
           class: (0, import_classnames27.default)(Omnibar_default.spacer, usageLimitsRevealed && Omnibar_default.spacerReserveTransition),
-          style: { marginBottom: noticeReservedHeight },
+          style: { marginBottom: noticeReservedHeight + (showSuggestedPrompts ? contextualPromptsReservedHeight : 0) },
           onFocusCapture: (event) => {
             if (!isComposerTextarea(event.target)) return;
             setUsageLimitsRevealed(true);
@@ -17703,9 +17853,11 @@
             enableVoiceChatAccess,
             enableAttachTabs,
             tabId,
-            onChange: setQuery,
+            onChange: setDraft,
             onSubmit: handleSubmitChat,
-            omnibarRef: spacerRef
+            omnibarRef: spacerRef,
+            onContextualPromptSelect: setContextualPromptOrigin,
+            onContextualPromptsReservedHeightChange: setContextualPromptsReservedHeight
           }
         ))),
         mode === "ai" && /* @__PURE__ */ k(
@@ -17726,7 +17878,8 @@
           animateIn: autoFocus,
           enableVoiceChatAccess,
           containerRef: suggestedPromptsRef,
-          onBlurCapture: hideNoticesOnFocusLeave
+          onBlurCapture: hideNoticesOnFocusLeave,
+          contextualPromptsShown
         }
       )
     ))));
@@ -17741,7 +17894,9 @@
     tabId,
     onChange,
     onSubmit,
-    omnibarRef
+    omnibarRef,
+    onContextualPromptsReservedHeightChange,
+    onContextualPromptSelect
   }) {
     const { t: t4 } = useTypedTranslationWith(
       /** @type {Strings} */
@@ -17911,6 +18066,21 @@
       event.stopPropagation();
       handleVoiceSubmit(eventToTarget2(event, platformName));
     };
+    const contextualPrompts = useContextualPrompts({
+      composer: {
+        hasText: query.length > 0,
+        imageCount: canAttachImages ? imageState.attachedImages.length : 0,
+        fileCount: canAttachFiles ? fileState.attachedFiles.length : 0,
+        otherAttachmentCount: (canAttachTabs ? tabAttachments.attachedTabs.length : 0) + attachedTextPasted.length,
+        imageGenerationActive
+      },
+      textareaRef,
+      omnibarRef,
+      containerRef,
+      onChange: handleChange,
+      onSelect: onContextualPromptSelect,
+      onReservedHeightChange: onContextualPromptsReservedHeightChange
+    });
     const showRecentChats = enableRecentAiChats && !imageGenerationActive && !mention.pickerActive;
     const termsButtonLabel = useTermsButtonLabel();
     const fittedPromptPlaceholder = promptPlaceholder && textareaRef.current ? fitToOneLine(promptPlaceholder, textareaRef.current) : null;
@@ -18054,6 +18224,14 @@
           }
         )
       )),
+      contextualPrompts.shown && /* @__PURE__ */ k(
+        ContextualPrompts,
+        {
+          chips: contextualPrompts.chips,
+          onSelect: contextualPrompts.handleSelect,
+          containerRef: contextualPrompts.chipRowRef
+        }
+      ),
       mention.pickerProps && /* @__PURE__ */ k("div", { class: Omnibar_default.tabPickerWrapper, style: mention.wrapperStyle }, /* @__PURE__ */ k(MentionPicker, { ...mention.pickerProps })),
       showRecentChats && /* @__PURE__ */ k(AiChatsList, { className: Omnibar_default.aiChatsList })
     );
@@ -18111,6 +18289,8 @@
       init_useKeyboardFocusWithin();
       init_SuggestedPrompts2();
       init_utils4();
+      init_ContextualPrompts2();
+      init_useContextualPrompts();
       SUGGESTED_PROMPT_REPEAT_GUARD_MS = 1e3;
     }
   });
@@ -18211,9 +18391,9 @@
     const sectionTitle = t4("omnibar_menuTitle");
     const { visibility, id, toggle, index: index2 } = useVisibility();
     useCustomizer({ title: sectionTitle, id, icon: /* @__PURE__ */ k(SearchIcon, null), toggle, visibility: visibility.value, index: index2, enabled: true });
-    return /* @__PURE__ */ k(PersistentTextInputProvider, null, /* @__PURE__ */ k(PersistentModeProvider, null, /* @__PURE__ */ k(TabAttachmentsProvider, null, /* @__PURE__ */ k(OpenTabsListProvider, null, /* @__PURE__ */ k(FileAttachmentsProvider, null, /* @__PURE__ */ k(ImageAttachmentsProvider, null, /* @__PURE__ */ k(TextPastedAttachmentsProvider, null, /* @__PURE__ */ k(AttachmentPrivacyGrantProvider, null, /* @__PURE__ */ k(OmnibarProvider, null, /* @__PURE__ */ k(ModelPicksProvider, null, /* @__PURE__ */ k(OmnibarConsumer, null)))))))))));
+    return /* @__PURE__ */ k(PersistentTextInputProvider, null, /* @__PURE__ */ k(PersistentModeProvider, null, /* @__PURE__ */ k(TabAttachmentsProvider, null, /* @__PURE__ */ k(OpenTabsListProvider, null, /* @__PURE__ */ k(FileAttachmentsProvider, null, /* @__PURE__ */ k(ImageAttachmentsProvider, null, /* @__PURE__ */ k(TextPastedAttachmentsProvider, null, /* @__PURE__ */ k(AttachmentPrivacyGrantProvider, null, /* @__PURE__ */ k(ContextualPromptOriginsProvider, null, /* @__PURE__ */ k(OmnibarProvider, null, /* @__PURE__ */ k(ModelPicksProvider, null, /* @__PURE__ */ k(OmnibarConsumer, null))))))))))));
   }
-  var TabAttachmentsProvider, FileAttachmentsProvider, ImageAttachmentsProvider, TextPastedAttachmentsProvider, OpenTabsListProvider, AttachmentPrivacyGrantProvider;
+  var TabAttachmentsProvider, FileAttachmentsProvider, ImageAttachmentsProvider, TextPastedAttachmentsProvider, OpenTabsListProvider, AttachmentPrivacyGrantProvider, ContextualPromptOriginsProvider;
   var init_OmnibarCustomized = __esm({
     "pages/new-tab/app/omnibar/components/OmnibarCustomized.js"() {
       "use strict";
@@ -18232,6 +18412,7 @@
       ({ Provider: TextPastedAttachmentsProvider } = TextPastedAttachments);
       ({ Provider: OpenTabsListProvider } = OpenTabsList);
       ({ Provider: AttachmentPrivacyGrantProvider } = AttachmentPrivacyGrant);
+      ({ Provider: ContextualPromptOriginsProvider } = ContextualPromptOrigins);
     }
   });
 
@@ -44408,6 +44589,22 @@
 
   // pages/new-tab/app/omnibar/mocks/omnibar.mock-transport.js
   var url5 = typeof window !== "undefined" ? new URL(window.location.href) : new URL("https://example.com");
+  function placeholderContextualPrompts(prefix, extra) {
+    return [1, 2, 3, 4].map((n3) => ({
+      id: `${prefix.toLowerCase().replace(/ /g, "-")}-${n3}`,
+      label: `${prefix} suggestion ${n3}`,
+      text: `${prefix} suggestion ${n3} text`,
+      ...extra?.(n3)
+    }));
+  }
+  var CONTEXTUAL_PROMPTS = {
+    image: placeholderContextualPrompts("Image"),
+    file: placeholderContextualPrompts("File"),
+    createImage: placeholderContextualPrompts("Create image", (n3) => {
+      const text2 = `Create image suggestion ${n3} with a placeholder`;
+      return { text: text2, selection: { start: text2.indexOf("a placeholder"), length: "a placeholder".length } };
+    })
+  };
   var EXTENDED_EFFORT_UNAVAILABLE = {
     id: "medium",
     name: "Extended Reasoning",

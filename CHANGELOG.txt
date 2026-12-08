@@ -1,2 +1,1 @@
-- fix(segment-skip): handle user seeks in auto mode (#3296)
-- build(deps-dev): bump fast-check from 4.10.3 to 4.11.0 (#3292)
+- feat(new-tab): show prompt suggestion chips in the Duck.ai omnibar (#3286)
