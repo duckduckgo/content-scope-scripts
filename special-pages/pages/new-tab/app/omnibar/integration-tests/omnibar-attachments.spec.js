@@ -317,6 +317,35 @@ test.describe('omnibar tab attachment', () => {
         await expect(omnibar.chatSubmitButton()).toBeEnabled();
     });
 
+    test('only counts readable tabs and blocks Send when a pending tab takes the selection over the limit', async ({
+        page,
+    }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                'omnibar.tabReadDelay': '2000',
+                'omnibar.tabMaxAttached': '1',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await omnibar.chatInput().click();
+        await omnibar.chatInput().pressSequentially('@macbook');
+        await omnibar.mentionOption('MacBook Neo - Apple').click();
+
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await expect(omnibar.tabLimitWarning()).toHaveCount(0);
+        await omnibar.submitChat();
+        await expect(omnibar.tabChip()).toHaveCount(2);
+        await expect(omnibar.tabLimitWarning()).toBeVisible();
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
+    });
+
     test('removing a chip drops its context from the next submit', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
