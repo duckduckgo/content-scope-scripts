@@ -754,6 +754,46 @@ test.describe('omnibar file attachment', () => {
         });
     }
 
+    test('reports each error when it appears and restores the persistent error when the new one expires', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxPerConversation': '1',
+            },
+        });
+        await omnibar.ready();
+
+        const alert = page.getByTestId('notice-drawer').getByRole('alert');
+        await omnibar
+            .fileInput()
+            .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
+        await expect(alert).toHaveText('You can only attach 1 files per conversation.');
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+
+        await omnibar.attachTab('Tab That Fails to Extract');
+        await expect(alert).toHaveText("This page can't be read. Try attaching it again.");
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 2 });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+
+        await page.clock.fastForward(6100);
+        await expect(alert).toHaveText('You can only attach 1 files per conversation.');
+        const events = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 3 });
+        expect(events.map((event) => event.payload.params)).toEqual([
+            { error: 'fileLimit', reason: 'count_exceeded' },
+            { error: 'pageRead', reason: 'unreadable' },
+            { error: 'fileLimit', reason: 'count_exceeded' },
+        ]);
+
+        await omnibar.removeFileButton('b.pdf').click();
+        await expect(alert).toHaveCount(0);
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+    });
+
     test('reports when the server cannot accept file attachments', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.openPage({
