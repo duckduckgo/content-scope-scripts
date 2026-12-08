@@ -720,7 +720,8 @@ export function omnibarMockTransport() {
                     const delay = Number(url.searchParams.get('omnibar.tabReadDelay') ?? 150);
                     await new Promise((resolve) => setTimeout(resolve, delay));
                     if (url.searchParams.get('omnibar.oversizedTab') === msg.params.tabId) {
-                        return { pageContext: null, error: 'fileTooLarge' };
+                        const limit = url.searchParams.get('omnibar.oversizedTabLimitMB');
+                        return { pageContext: null, error: 'fileTooLarge', ...(limit !== null && { maxFileSizeMB: Number(limit) }) };
                     }
                     const unreadable = url.searchParams.get('omnibar.unreadableTab') === msg.params.tabId;
                     return { pageContext: unreadable ? null : getMockTabContent(msg.params.tabId) };
