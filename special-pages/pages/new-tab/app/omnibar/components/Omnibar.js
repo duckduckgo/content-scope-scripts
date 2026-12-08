@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -375,7 +375,7 @@ function AiChatContent({
     const selectedModelSupportsImages = selectedModel?.supportsImageUpload ?? false;
     const canAttachImages = selectedModelSupportsImages || imageGenerationActive;
 
-    const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
+    const canAttachFiles = !imageGenerationActive && (!fileState.fileUploadDisabled || fileState.attachedFiles.length > 0);
 
     const canAttachTabs = enableAttachTabs && !imageGenerationActive;
     const pastedTextEnabled = state.config?.enablePastedText === true;
@@ -385,12 +385,12 @@ function AiChatContent({
     const pastedAttachments = usePastedAttachments({
         imageState,
         canAttachImages,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: state.config?.enablePastedAttachments === true && !blocksPrompt,
     });
     const droppedAttachments = useDroppedAttachments({
         processImages: canAttachImages ? imageState.processFiles : null,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: !blocksPrompt,
     });
     // Screenshots land in the image list; without an image-capable model the row shows greyed out.
@@ -418,6 +418,43 @@ function AiChatContent({
             showChats();
         }
     }, [hasVisibleImages, hideChats, mention.pickerActive, showChats]);
+
+    // A tab read can finish after the composer changed. Send only the draft that
+    // was visible when the user pressed Send.
+    const draft = useMemo(
+        () => ({
+            query,
+            selectedModel,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachTabs,
+            images: imageState.attachedImages,
+            files: fileState.attachedFiles,
+            pendingFiles: fileState.pendingCount,
+            pastes: textPastedState.attachedTextPasted,
+        }),
+        [
+            query,
+            selectedModel,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachTabs,
+            imageState.attachedImages,
+            fileState.attachedFiles,
+            fileState.pendingCount,
+            textPastedState.attachedTextPasted,
+        ],
+    );
+    const currentDraft = useRef(/** @type {typeof draft | null} */ (draft));
+    currentDraft.current = draft;
+    useLayoutEffect(
+        () => () => {
+            currentDraft.current = null;
+        },
+        [],
+    );
 
     const clearTool = () => {
         if (updatedCreateImageEnabled && activeTool === 'image-generation') {
@@ -467,7 +504,7 @@ function AiChatContent({
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
             const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
-            if (!tabs) return;
+            if (!tabs || currentDraft.current !== draft) return;
             const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
             // The updated flow submits the native-resolved image model through the GenerateImage tool,
@@ -526,7 +563,7 @@ function AiChatContent({
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
         (canAttachTabs && (tabAttachments.attachedTabs.length > 0 || tabAttachments.pendingCount > 0)) ||
         attachedTextPasted.length > 0;
-    const disabled = blocksPrompt || (!query && !hasSendableAttachments) || hasBlockingError;
+    const disabled = blocksPrompt || (!query && !hasSendableAttachments) || hasBlockingError || fileState.pendingCount > 0;
 
     const isVoiceChatMode =
         enableVoiceChatAccess &&

@@ -39,7 +39,7 @@
               "type": "integer"
             },
             "maxPagesPerFile": {
-              "description": "Maximum number of pages allowed in a single file (e.g. PDF). Not enforced web-side.",
+              "description": "Maximum number of pages allowed in a single file (e.g. PDF).",
               "type": "integer"
             }
           }
@@ -58,7 +58,7 @@
               "type": "integer"
             },
             "maxInputCharsWithAttachments": {
-              "description": "Maximum prompt length (characters) when attachments are present. Not enforced web-side.",
+              "description": "Maximum prompt length (characters) when attachments are present.",
               "type": "integer"
             }
           }
@@ -201,6 +201,10 @@
     }
   },
   "properties": {
+    "fileAttachmentsUnavailable": {
+      "description": "Whether the server is temporarily unable to accept file attachments.",
+      "type": "boolean"
+    },
     "mode": {
       "title": "Omnibar Mode",
       "type": "string",

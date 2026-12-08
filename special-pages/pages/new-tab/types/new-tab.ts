@@ -1002,6 +1002,10 @@ export interface OmnibarSetConfigNotification {
   params: OmnibarConfig;
 }
 export interface OmnibarConfig {
+  /**
+   * Whether the server is temporarily unable to accept file attachments.
+   */
+  fileAttachmentsUnavailable?: boolean;
   mode: OmnibarMode;
   isEligibleForFreeTrial?: IsEligibleForFreeTrial;
   enableAi?: EnableDuckAi;
@@ -1170,7 +1174,7 @@ export interface AttachmentLimits {
      */
     maxTotalFileSizeBytes: number;
     /**
-     * Maximum number of pages allowed in a single file (e.g. PDF). Not enforced web-side.
+     * Maximum number of pages allowed in a single file (e.g. PDF).
      */
     maxPagesPerFile: number;
   };
@@ -1187,7 +1191,7 @@ export interface AttachmentLimits {
      */
     maxPerConversation: number;
     /**
-     * Maximum prompt length (characters) when attachments are present. Not enforced web-side.
+     * Maximum prompt length (characters) when attachments are present.
      */
     maxInputCharsWithAttachments: number;
   };

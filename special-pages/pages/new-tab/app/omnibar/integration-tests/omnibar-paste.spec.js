@@ -162,11 +162,12 @@ test.describe('omnibar paste', () => {
         expect(result.defaultPrevented).toBe(false);
     });
 
-    test('ignores images when the model cannot take them', async ({ page }, workerInfo) => {
+    test('explains why a pasted image cannot be attached to the selected model', async ({ page }, workerInfo) => {
         const { omnibar } = await setup(page, workerInfo, { ...PASTE_ON, 'omnibar.selectedModelId': TEXT_ONLY_MODEL });
 
         const result = await omnibar.pasteIntoChatInput({ files: [{ name: 'image.png', type: 'image/png', base64: TINY_PNG_BASE64 }] });
-        expect(result.defaultPrevented).toBe(false);
+        expect(result.defaultPrevented).toBe(true);
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
         await expect(omnibar.imagePreviews()).toHaveCount(0);
     });
 
@@ -205,12 +206,14 @@ test.describe('omnibar drag and drop', () => {
         await expect(omnibar.imagePreviews()).toHaveCount(0);
     });
 
-    test('does not accept files when the model cannot take attachments', async ({ page }, workerInfo) => {
+    test('explains why a dropped file cannot be attached to the selected model', async ({ page }, workerInfo) => {
         const { omnibar } = await setup(page, workerInfo, { 'omnibar.selectedModelId': TEXT_ONLY_MODEL });
 
         const result = await omnibar.dropOnChatInput({ files: [{ name: 'photo.png', type: 'image/png', base64: TINY_PNG_BASE64 }] });
-        expect(result.accepted).toBe(false);
+        expect(result.accepted).toBe(true);
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
         await expect(omnibar.imagePreviews()).toHaveCount(0);
+        await expect(omnibar.fileChip()).toHaveCount(0);
     });
 
     test('leaves a text drag to the browser', async ({ page }, workerInfo) => {
@@ -287,6 +290,15 @@ test.describe('omnibar pasted text', () => {
         await expect(omnibar.textPastedChips()).toHaveCount(0);
     });
 
+    test('reports how many typed characters exceed the message limit', async ({ page }, workerInfo) => {
+        const { omnibar } = await setup(page, workerInfo, TEXT_ON);
+        await omnibar.chatInput().fill('x'.repeat(31));
+        await expect(omnibar.promptTooLongWarning()).toHaveText('Please try a shorter message. 31/30');
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.chatInput().fill('x'.repeat(30));
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+    });
+
     test('blocks sending and marks the chips while typed text plus pastes is over the limit', async ({ page }, workerInfo) => {
         const { omnibar } = await setup(page, workerInfo, TEXT_ON);
 
@@ -295,7 +307,7 @@ test.describe('omnibar pasted text', () => {
         await expect(omnibar.textPastedChipMetadata()).not.toHaveAttribute('data-invalid');
 
         await omnibar.chatInput().fill('x'.repeat(14));
-        await expect(omnibar.promptTooLongWarning()).toBeVisible();
+        await expect(omnibar.promptTooLongWarning()).toHaveText('1 characters over the limit, including pasted text and files.');
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
         await expect(omnibar.textPastedChipMetadata()).toHaveAttribute('data-invalid', 'true');
 
@@ -314,7 +326,7 @@ test.describe('omnibar pasted text', () => {
 
         await omnibar.fileInput().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: TINY_PNG });
         await expect(omnibar.imagePreviews()).toHaveCount(1);
-        await expect(omnibar.promptTooLongWarning()).toBeVisible();
+        await expect(omnibar.promptTooLongWarning()).toHaveText('That message is too long to send with attachments.');
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
         await expect(omnibar.textPastedChipMetadata()).toHaveAttribute('data-invalid', 'true');
 

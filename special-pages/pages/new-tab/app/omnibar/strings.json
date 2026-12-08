@@ -103,9 +103,41 @@
     "title": "You can only attach {limit} images at a time.",
     "description": "Warning shown when user attaches more images than the allowed maximum."
   },
-  "omnibar_fileAttachmentLimitWarning": {
-    "title": "You can only attach {limit} files at a time.",
-    "description": "Warning shown when user attaches more files than the allowed maximum."
+  "omnibar_attachmentFileLimit": {
+    "title": "You can only attach {limit} files per conversation.",
+    "description": "Shown when the conversation file limit is exceeded."
+  },
+  "omnibar_attachmentFileTooLarge": {
+    "title": "This file is too large. The maximum file size is {limit}MB.",
+    "description": "Shown when a file exceeds the size limit in megabytes."
+  },
+  "omnibar_attachmentFileTooManyPages": {
+    "title": "One of the files attached has more pages than we support. Please upload files with {limit} pages or fewer.",
+    "description": "Shown when a PDF exceeds the file page limit."
+  },
+  "omnibar_attachmentFileUnreadable": {
+    "title": "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+    "description": "Shown when an attached file cannot be read."
+  },
+  "omnibar_attachmentFileUnsupported": {
+    "title": "This file type is not supported.",
+    "description": "Shown when the selected model cannot use an attached file type."
+  },
+  "omnibar_attachmentsUnavailable": {
+    "title": "Attachments are temporarily unavailable. Please try again later.",
+    "description": "Shown when file attachments are temporarily unavailable."
+  },
+  "omnibar_attachmentMessageTooLong": {
+    "title": "That message is too long to send with attachments.",
+    "description": "Shown when a message exceeds the shorter limit for prompts with attachments."
+  },
+  "omnibar_attachmentCharacterLimit": {
+    "title": "{over} characters over the limit, including pasted text and files.",
+    "description": "Shown when the combined prompt and attachments exceed the character limit."
+  },
+  "omnibar_attachmentShorterMessage": {
+    "title": "Please try a shorter message. {used}/{limit}",
+    "description": "Shown when the message exceeds the character limit, with characters used and total allowed."
   },
   "omnibar_tabReadError": {
     "title": "This page can't be read. Try attaching it again.",
@@ -118,10 +150,6 @@
   "omnibar_imageTooLargeError": {
     "title": "Image is too large. Please use an image smaller than 10000×10000 pixels.",
     "description": "Error shown when a user tries to attach an image that exceeds the maximum pixel dimensions."
-  },
-  "omnibar_fileTooLargeError": {
-    "title": "File is too large. Please use a file smaller than {limit} MB.",
-    "description": "Error shown when a user tries to attach a file that exceeds the maximum allowed size. {limit} is the size limit in megabytes."
   },
   "omnibar_imageProcessingError": {
     "title": "Failed to process image. Please try a different file.",
@@ -266,10 +294,6 @@
   "omnibar_removePastedTextFallbackLabel": {
     "title": "Remove pasted text",
     "description": "Accessible label for the button that removes a pasted-text chip whose text is only whitespace."
-  },
-  "omnibar_promptTooLongWarning": {
-    "title": "Your message is too long. Shorten it to {limit} characters or fewer, including pasted text.",
-    "description": "Shown under the AI chat input when the typed text plus pasted text is over the limit; sending is blocked until it fits. {limit} is the character limit."
   },
   "omnibar_pastedTextModalTitle": {
     "title": "Pasted Text",

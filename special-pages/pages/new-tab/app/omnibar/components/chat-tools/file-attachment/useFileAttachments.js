@@ -1,85 +1,101 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { FileAttachments } from '../../PersistentOmnibarValuesProvider';
 import { resolveFileMimeType } from '../tab-attachment/fileChannels';
 import { FILE_READ_TIMEOUT, readFileAsDataUrl } from '../attachments/readFileAsDataUrl';
+import { inspectPdfAttachment } from './inspectPdfAttachment.js';
 
 const { useStateWithLocalPersistence } = FileAttachments;
 
 /**
  * `addedAtRelative` is a `performance.now()` value used to sort attachments by attach order.
  * @typedef {{ data: string, fileName: string, mimeType: string, addedAtRelative: number }} AttachedFile
- * @typedef {'fileTooLarge'} FileErrorType
- * @typedef {{ type: FileErrorType, fileNames: string[] }} FileError
+ * @typedef {'fileTooLarge' | 'fileTooManyPages' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable'} FileError
  */
 
 export const MAX_FILES = 3;
+export const MAX_FILE_SIZE_MB = 25;
+export const MAX_PDF_PAGES = 50;
 
 const BYTES_PER_MB = 1024 * 1024;
 
 /**
  * @param {object} params
- * @param {string[]} [params.supportedFileTypes] - MIME types the active model accepts.
- * @param {string|null|undefined} [params.tabId] - NTP tab the attachments are persisted under.
- * @param {number} [params.maxFiles] - Max file attachments, from backend `attachmentLimits`. Defaults to {@link MAX_FILES}.
- * @param {number} [params.maxFileSizeMB] - Max size of a single file in MB, from backend `attachmentLimits`. Omitted means no size cap.
+ * @param {string[]} [params.supportedFileTypes]
+ * @param {string|null|undefined} [params.tabId]
+ * @param {number} [params.maxFiles]
+ * @param {number} [params.maxFileSizeMB]
+ * @param {number} [params.maxPagesPerFile]
+ * @param {boolean} [params.attachmentsUnavailable]
  */
-export function useFileAttachments({ supportedFileTypes, tabId, maxFiles = MAX_FILES, maxFileSizeMB } = {}) {
+export function useFileAttachments({
+    supportedFileTypes,
+    tabId,
+    maxFiles = MAX_FILES,
+    maxFileSizeMB = MAX_FILE_SIZE_MB,
+    maxPagesPerFile = MAX_PDF_PAGES,
+    attachmentsUnavailable = false,
+} = {}) {
     const [attachedFiles, setAttachedFiles] = useStateWithLocalPersistence(tabId);
-    const [fileError, setFileError] = useState(/** @type {FileError|null} */ (null));
-
+    const [fileErrors, setFileErrors] = useState(/** @type {Partial<Record<FileError, object>>} */ ({}));
+    const [pendingCount, setPendingCount] = useState(0);
+    const lifecycle = useRef({ active: true }).current;
     const allowList = supportedFileTypes ?? [];
-    const allowListKey = allowList.join('|');
 
-    const [prevAllowListKey, setPrevAllowListKey] = useState(allowListKey);
-    if (prevAllowListKey !== allowListKey) {
-        setPrevAllowListKey(allowListKey);
-        setAttachedFiles((prev) => prev.filter((f) => allowList.includes(f.mimeType)));
-    }
+    useEffect(() => {
+        return () => {
+            lifecycle.active = false;
+        };
+    }, [lifecycle]);
 
-    // No hard cap on adding files; exceeding maxFiles warns and blocks submit until removed.
-    const fileUploadDisabled = allowList.length === 0;
+    // Keep the chips when the selected model or the server's availability changes.
+    // The composer blocks Send until the files can be sent or are removed.
+    const hasUnsupportedFiles = attachedFiles.some((file) => !allowList.includes(file.mimeType));
     const fileLimitExceeded = attachedFiles.length > maxFiles;
-
-    const clearAttachedFiles = () => setAttachedFiles([]);
-    const clearFileError = () => setFileError(null);
 
     /** @type {(files: File[]) => Promise<void>} */
     const processFiles = async (files) => {
         if (files.length === 0) return;
-        setFileError(null);
-
-        const existingNames = new Set(attachedFiles.map((file) => file.fileName));
-        const candidates = files
-            .map((file) => ({ file, mimeType: resolveFileMimeType(file, allowList) }))
-            .filter(({ file, mimeType }) => mimeType !== null && !existingNames.has(file.name));
-        if (candidates.length === 0) return;
-
-        // Reject files larger than the backend-configured per-file size cap (when present).
-        const maxBytes = maxFileSizeMB != null ? maxFileSizeMB * BYTES_PER_MB : null;
-        /** @type {string[]} */
-        const tooLargeNames = [];
-        const validFiles = candidates.filter(({ file }) => {
-            if (maxBytes != null && file.size > maxBytes) {
-                tooLargeNames.push(file.name);
-                return false;
-            }
-            return true;
-        });
-        if (tooLargeNames.length > 0) {
-            setFileError({ type: 'fileTooLarge', fileNames: tooLargeNames });
+        if (attachmentsUnavailable) {
+            setFileErrors({ attachmentsUnavailable: {} });
+            return;
         }
-        if (validFiles.length === 0) return;
 
-        const results = await Promise.allSettled(
-            validFiles.map(({ file, mimeType }) => readFileAsBase64(file, /** @type {string} */ (mimeType))),
-        );
-        const ok = /** @type {PromiseFulfilledResult<Omit<AttachedFile, 'addedAtRelative'>>[]} */ (
-            results.filter((r) => r.status === 'fulfilled')
-        ).map((r) => r.value);
+        const addedAtRelative = performance.now();
+        setFileErrors({});
+        setPendingCount((count) => count + 1);
+        try {
+            const results = await Promise.all(
+                files.map(async (file) => {
+                    const mimeType = resolveFileMimeType(file, allowList);
+                    if (!mimeType) return /** @type {const} */ ('fileUnsupported');
+                    if (file.size > maxFileSizeMB * BYTES_PER_MB) return /** @type {const} */ ('fileTooLarge');
 
-        if (ok.length > 0) {
-            const addedAtRelative = performance.now();
-            setAttachedFiles((prev) => [...prev, ...ok.map((file) => ({ ...file, addedAtRelative }))]);
+                    try {
+                        const attachment = await readFileAsBase64(file, mimeType);
+                        if (mimeType === 'application/pdf') {
+                            const error = await inspectPdfAttachment(attachment.data, maxPagesPerFile);
+                            if (error) return error;
+                        }
+                        return { ...attachment, addedAtRelative };
+                    } catch {
+                        return /** @type {const} */ ('fileUnreadable');
+                    }
+                }),
+            );
+
+            if (!lifecycle.active) return;
+            /** @type {AttachedFile[]} */
+            const accepted = [];
+            /** @type {Partial<Record<FileError, object>>} */
+            const errors = {};
+            for (const result of results) {
+                if (typeof result === 'string') errors[result] = {};
+                else accepted.push(result);
+            }
+            if (accepted.length > 0) setAttachedFiles((prev) => [...prev, ...accepted]);
+            setFileErrors((prev) => ({ ...prev, ...errors }));
+        } finally {
+            if (lifecycle.active) setPendingCount((count) => count - 1);
         }
     };
 
@@ -98,27 +114,29 @@ export function useFileAttachments({ supportedFileTypes, tabId, maxFiles = MAX_F
         attachedFiles,
         processFiles,
         handleRemoveFile,
-        clearAttachedFiles,
-        fileUploadDisabled,
+        clearAttachedFiles: () => setAttachedFiles([]),
+        fileUploadDisabled: allowList.length === 0,
         fileLimitExceeded,
+        hasUnsupportedFiles,
+        pendingCount,
         getFilesForSubmission,
-        fileError,
-        clearFileError,
+        fileErrors,
         maxFiles,
         maxFileSizeMB,
+        maxPagesPerFile,
     };
 }
 
 /**
  * @param {File} file
- * @param {string} mimeType — normalized so an empty WebKit `File.type` doesn't leak through.
+ * @param {string} mimeType
  * @returns {Promise<Omit<AttachedFile, 'addedAtRelative'>>}
  */
 async function readFileAsBase64(file, mimeType) {
     const result = await readFileAsDataUrl(file, FILE_READ_TIMEOUT);
     const commaIndex = result.indexOf(',');
-    if (commaIndex < 0) {
-        throw new Error('FileReader returned unexpected output');
+    if (commaIndex < 0 || commaIndex === result.length - 1) {
+        throw new Error('FileReader returned no attachment data');
     }
     return { data: result.slice(commaIndex + 1), fileName: file.name, mimeType };
 }

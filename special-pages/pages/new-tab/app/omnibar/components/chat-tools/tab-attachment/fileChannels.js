@@ -80,7 +80,7 @@ export function resolveFileInput({ t, image, file }) {
 }
 
 /**
- * Sends `image/*` files to `processImages` and the rest to `processOtherFiles`. Files whose channel is null are ignored.
+ * Routes images to the image channel when it is available. The file channel validates the remaining files.
  *
  * @param {File[]} files
  * @param {((files: File[]) => Promise<unknown>) | null} processImages
@@ -88,7 +88,7 @@ export function resolveFileInput({ t, image, file }) {
  */
 export async function routeFiles(files, processImages, processOtherFiles) {
     const images = files.filter((file) => file.type.startsWith('image/'));
-    const others = files.filter((file) => !file.type.startsWith('image/'));
+    const others = processImages ? files.filter((file) => !file.type.startsWith('image/')) : files;
     /** @type {Promise<unknown>[]} */
     const tasks = [];
     if (processImages && images.length > 0) tasks.push(processImages(images));

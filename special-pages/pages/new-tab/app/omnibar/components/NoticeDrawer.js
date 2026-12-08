@@ -345,7 +345,8 @@ function NoticeRow({ presentation }) {
  */
 export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = false, launcherPromoVisibleRef }) {
     const termsDisclaimer = useTermsDisclaimerNotice();
-    const { errors, hasBlockingError, fileState, tabAttachments, imageState, maxPromptCharacters } = useAttachmentsContext();
+    const { errors, hasBlockingError, fileState, tabAttachments, imageState, maxPromptCharacters, currentPromptLength } =
+        useAttachmentsContext();
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const { state } = useContext(OmnibarContext);
     const attachmentPrivacy = useAttachmentPrivacyNotice(hasBlockingError);
@@ -363,11 +364,17 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             processingFailed: t('omnibar_imageProcessingError'),
         }),
         screenshot: t('omnibar_screenshotCaptureError'),
-        fileTooLarge: t('omnibar_fileTooLargeError', { limit: String(fileState.maxFileSizeMB ?? '') }),
-        fileLimit: t('omnibar_fileAttachmentLimitWarning', { limit: String(fileState.maxFiles) }),
+        fileTooLarge: t('omnibar_attachmentFileTooLarge', { limit: String(fileState.maxFileSizeMB) }),
+        fileLimit: t('omnibar_attachmentFileLimit', { limit: String(fileState.maxFiles) }),
         tabLimit: t('omnibar_tabAttachmentLimitWarning', { limit: String(tabAttachments.maxTabs) }),
         imageLimit: t('omnibar_imageAttachmentLimitWarning', { limit: String(imageState.maxImages) }),
-        promptLength: t('omnibar_promptTooLongWarning', { limit: String(maxPromptCharacters) }),
+        promptLength: t('omnibar_attachmentShorterMessage', { used: String(currentPromptLength), limit: String(maxPromptCharacters) }),
+        characterLimit: t('omnibar_attachmentCharacterLimit', { over: String(currentPromptLength - maxPromptCharacters) }),
+        messageTooLong: t('omnibar_attachmentMessageTooLong'),
+        fileTooManyPages: t('omnibar_attachmentFileTooManyPages', { limit: String(fileState.maxPagesPerFile) }),
+        fileUnreadable: t('omnibar_attachmentFileUnreadable'),
+        fileUnsupported: t('omnibar_attachmentFileUnsupported'),
+        attachmentsUnavailable: t('omnibar_attachmentsUnavailable'),
     };
     /** @type {NoticePresentation[]} */
     const notices = error
