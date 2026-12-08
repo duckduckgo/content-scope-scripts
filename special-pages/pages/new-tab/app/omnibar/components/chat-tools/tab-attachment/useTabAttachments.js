@@ -1,109 +1,118 @@
-import { useCallback, useContext, useMemo } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
-import { OpenTabsContext } from './OpenTabsProvider';
 
 const { useStateWithLocalPersistence } = TabAttachments;
 
 /**
  * @typedef {import('../../../../../types/new-tab.js').TabMetadata} TabMetadata
  * @typedef {import('../../../../../types/new-tab.js').PageContext} PageContext
- *
- * `addedAtRelative` is a `performance.now()` value used to sort attachments by attach order.
- * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
  * @typedef {TabMetadata & { addedAtRelative: number }} AttachedTab
+ * @typedef {AttachedTab & { pageContext: PageContext }} AttachedTabEntry
  */
 
-/**
- * @param {string|null|undefined} tabId — NTP tab the attachments are persisted under.
- * @param {number} [maxTabs] - Max attached tabs, from native `attachmentLimits.tabs.maxAttached`. Absent means no limit (kill switch off).
- */
+/** @param {string|null|undefined} tabId @param {number} [maxTabs] */
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const { getTabContent } = useContext(OmnibarContext);
-    const { openTabs } = useContext(OpenTabsContext);
-    const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence(tabId);
+    const [attachedTabs, setAttachedTabs] = useStateWithLocalPersistence(tabId);
+    const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<PageContext | null> }>} */ (new Map()));
+    const selection = useRef({ version: 0 }).current;
+    const [pendingCount, setPendingCount] = useState(0);
+    const [tabReadError, setTabReadError] = useState(/** @type {object | null} */ (null));
 
-    // Attached subset of the live open-tab list; a tab that has since closed just stops rendering.
-    const attachedTabs = useMemo(() => {
-        return attachedEntries.flatMap((entry) => {
-            const tab = openTabs.find((t) => t.tabId === entry.tabId);
-            return tab ? [/** @type {AttachedTab} */ ({ ...tab, addedAtRelative: entry.addedAtRelative })] : [];
-        });
-    }, [attachedEntries, openTabs]);
+    useEffect(() => {
+        if (!tabReadError) return;
+        const timer = setTimeout(() => setTabReadError(null), 6000);
+        return () => clearTimeout(timer);
+    }, [tabReadError]);
 
-    const isAttached = useCallback(
-        /** @param {string} tabId */
-        (tabId) => attachedEntries.some((entry) => entry.tabId === tabId),
-        [attachedEntries],
-    );
+    useEffect(() => {
+        const reads = pending.current;
+        return () => {
+            reads.clear();
+            selection.version++;
+        };
+    }, [selection]);
 
-    const removeTab = useCallback(
-        /** @param {string} tabId */
-        (tabId) => {
-            setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== tabId));
-        },
-        [setAttachedEntries],
-    );
+    /** @param {string} id */
+    const isAttached = (id) => pending.current.has(id) || attachedTabs.some((tab) => tab.tabId === id);
 
-    const toggleTab = useCallback(
-        /** @param {TabMetadata} tab */
-        (tab) => {
-            setAttachedEntries((prev) =>
-                prev.some((entry) => entry.tabId === tab.tabId)
-                    ? prev.filter((entry) => entry.tabId !== tab.tabId)
-                    : [...prev, { tabId: tab.tabId, addedAtRelative: performance.now() }],
-            );
-        },
-        [setAttachedEntries],
-    );
+    /** @param {string} id */
+    const removeTab = (id) => {
+        selection.version++;
+        pending.current.delete(id);
+        setPendingCount(pending.current.size);
+        setAttachedTabs((prev) => prev.filter((tab) => tab.tabId !== id));
+    };
 
-    // No hard cap on attaching tabs; exceeding maxTabs warns and blocks submit until removed —
-    // mirroring the file-attachment soft cap (`useFileAttachments`).
-    const tabLimitExceeded = attachedTabs.length > maxTabs;
+    /** @param {TabMetadata} tab */
+    const toggleTab = (tab) => {
+        const id = tab.tabId;
+        if (isAttached(id)) {
+            removeTab(id);
+            return;
+        }
 
-    const clearAttachedTabs = useCallback(() => {
-        setAttachedEntries([]);
-    }, [setAttachedEntries]);
+        selection.version++;
+        const addedAtRelative = performance.now();
+        const token = {};
+        const read = (async () => {
+            // Register the read before handling a synchronous failure from the bridge.
+            await Promise.resolve();
+            let content;
+            try {
+                content = await getTabContent(id);
+            } catch (err) {
+                console.error('omnibar_getTabContent failed', err);
+            }
+
+            if (pending.current.get(id)?.token !== token) return null;
+            pending.current.delete(id);
+            setPendingCount(pending.current.size);
+            if (!content) {
+                setTabReadError({});
+                return null;
+            }
+            const pageContext = { ...content, tabId: id };
+            setAttachedTabs((prev) => [...prev, { ...tab, addedAtRelative, pageContext }]);
+            return pageContext;
+        })();
+        pending.current.set(id, { token, promise: read });
+        setPendingCount(pending.current.size);
+    };
+
+    const clearAttachedTabs = () => {
+        selection.version++;
+        pending.current.clear();
+        setPendingCount(0);
+        setAttachedTabs([]);
+    };
 
     /**
-     * Extracts page content for each attached tab in parallel; drops failures.
-     * Iterates `attachedTabs` (open tabs only), NOT `attachedEntries`, so submission uses the exact
-     * same set the limit and the chips are computed from. Otherwise a closed-but-still-persisted
-     * entry could ship a context that isn't counted against the cap.
-     * @returns {Promise<PageContext[] | null>}
+     * Snapshot the selection when Send is pressed, and wait for its outstanding reads.
+     * @returns {Promise<{pageContext: PageContext[]} | null>} Null aborts submission.
      */
-    const getTabsForSubmission = useCallback(async () => {
-        if (attachedTabs.length === 0) return null;
+    const getTabsForSubmission = async () => {
+        const version = selection.version;
+        const reads = [...pending.current.values()].map((entry) => entry.promise);
+        const results = reads.length > 0 ? await Promise.all(reads) : [];
+        if (version !== selection.version || results.some((context) => context === null)) return null;
 
-        const results = await Promise.all(
-            attachedTabs.map(async ({ tabId: id }) => {
-                try {
-                    const pageContext = await getTabContent(id);
-                    return pageContext === null ? null : /** @type {PageContext} */ ({ ...pageContext, tabId: id });
-                } catch (err) {
-                    console.error('omnibar_getTabContent failed', err);
-                    return null;
-                }
-            }),
-        );
+        return {
+            pageContext: [...attachedTabs.map((tab) => tab.pageContext), ...results.filter((context) => context !== null)],
+        };
+    };
 
-        const ready = /** @type {PageContext[]} */ (results.filter((ctx) => ctx !== null));
-        return ready.length > 0 ? ready : null;
-    }, [attachedTabs, getTabContent]);
-
-    const state = useMemo(
-        () => ({
-            attachedTabs,
-            isAttached,
-            removeTab,
-            toggleTab,
-            clearAttachedTabs,
-            getTabsForSubmission,
-            tabLimitExceeded,
-            maxTabs,
-        }),
-        [attachedTabs, isAttached, removeTab, toggleTab, clearAttachedTabs, getTabsForSubmission, tabLimitExceeded, maxTabs],
-    );
-
-    return state;
+    return {
+        attachedTabs,
+        isAttached,
+        removeTab,
+        toggleTab,
+        clearAttachedTabs,
+        getTabsForSubmission,
+        tabReadError,
+        pendingCount,
+        tabLimitExceeded: attachedTabs.length + pendingCount > maxTabs,
+        maxTabs,
+    };
 }

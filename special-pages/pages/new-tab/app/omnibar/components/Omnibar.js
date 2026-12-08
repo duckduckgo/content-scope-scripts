@@ -454,7 +454,9 @@ function AiChatContent({
         try {
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
-            const pageContext = canAttachTabs ? await tabAttachments.getTabsForSubmission() : null;
+            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
+            if (!tabs) return;
+            const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
             // The updated flow submits the native-resolved image model through the GenerateImage tool,
             // because native treats mode "image-generation" as the legacy path and drops the model.
@@ -475,7 +477,7 @@ function AiChatContent({
                 ...(toolChoice && { toolChoice }),
                 ...(images && { images }),
                 ...(files && { files }),
-                ...(pageContext && { pageContext }),
+                ...(pageContext.length > 0 && { pageContext }),
                 ...(textPasted && { textPasted }),
                 ...(aiTermsAccepted && { aiTermsAccepted: true }),
             };
@@ -530,7 +532,7 @@ function AiChatContent({
     const hasSendableAttachments =
         (canAttachImages && hasAttachedImages) ||
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
-        (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
+        (canAttachTabs && (tabAttachments.attachedTabs.length > 0 || tabAttachments.pendingCount > 0)) ||
         attachedTextPasted.length > 0;
     const disabled = blocksPrompt || (!query && !hasSendableAttachments) || imageWarning || fileWarning || tabWarning || promptTooLong;
 
@@ -541,6 +543,7 @@ function AiChatContent({
         !hasAttachedImages &&
         fileState.attachedFiles.length === 0 &&
         tabAttachments.attachedTabs.length === 0 &&
+        tabAttachments.pendingCount === 0 &&
         attachedTextPasted.length === 0 &&
         !query;
 
@@ -706,6 +709,11 @@ function AiChatContent({
                         onEditTextPasted={textPastedState.updateTextPasted}
                         textPastedLimit={{ promptLength: currentPromptLength, maxCharacters: maxPromptCharacters }}
                     />
+                    {canAttachTabs && tabAttachments.tabReadError && (
+                        <p class={styles.attachmentWarning} role="alert">
+                            {t('omnibar_tabReadError')}
+                        </p>
+                    )}
                     {showCaptureError && (
                         <p class={styles.attachmentWarning} role="alert">
                             {t('omnibar_screenshotCaptureError')}

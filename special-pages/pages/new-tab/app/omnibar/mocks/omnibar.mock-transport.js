@@ -714,8 +714,10 @@ export function omnibarMockTransport() {
                     }
                 }
                 case 'omnibar_getTabContent': {
-                    await new Promise((resolve) => setTimeout(resolve, 150));
-                    return { pageContext: getMockTabContent(msg.params.tabId) };
+                    const delay = Number(url.searchParams.get('omnibar.tabReadDelay') ?? 150);
+                    await new Promise((resolve) => setTimeout(resolve, delay));
+                    const unreadable = url.searchParams.get('omnibar.unreadableTab') === msg.params.tabId;
+                    return { pageContext: unreadable ? null : getMockTabContent(msg.params.tabId) };
                 }
                 default: {
                     throw new Error('unhandled request' + msg);

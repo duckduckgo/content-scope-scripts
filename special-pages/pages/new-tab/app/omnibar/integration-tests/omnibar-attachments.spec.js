@@ -26,6 +26,36 @@ function setup(page, workerInfo) {
 }
 
 test.describe('omnibar tab attachment', () => {
+    for (const unreadable of [false, true]) {
+        test(`waits for a page read at Send when the page is ${unreadable ? 'unreadable' : 'readable'}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.openPage({
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    'omnibar.tabReadDelay': '2000',
+                    ...(unreadable && { 'omnibar.unreadableTab': 'tab-2' }),
+                },
+            });
+            await omnibar.ready();
+            await omnibar.types({ mode: 'ai', value: 'summarize this page' });
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            await omnibar.submitChat();
+
+            if (unreadable) {
+                await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+                await expect(omnibar.tabChip()).toHaveCount(0);
+                await expect(omnibar.chatInput()).toHaveValue('summarize this page');
+                expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
+            } else {
+                const params = await omnibar.lastSubmitChatParams();
+                expect(params.chat).toBe('summarize this page');
+                expect(params.pageContext?.map((context) => context.tabId)).toEqual(['tab-2']);
+            }
+        });
+    }
     test('attaches a tab, renders a chip, and includes its pageContext on submit', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
@@ -288,7 +318,7 @@ test.describe('omnibar tab attachment', () => {
         expect(params.pageContext).toBeUndefined();
     });
 
-    test('a tab whose content fails to extract is dropped from the submit payload', async ({ page }, workerInfo) => {
+    test('rejects an unreadable tab and keeps the readable tab in a mixed selection', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
         await ntp.openPage({
@@ -296,17 +326,16 @@ test.describe('omnibar tab attachment', () => {
         });
         await omnibar.ready();
 
-        // The chip is added on attach (content is extracted lazily on submit), but
-        // tab-broken resolves to a null pageContext in the mock transport, so it's
-        // dropped when the payload is built.
+        await omnibar.attachTab('Starbucks Coffee Company');
         await omnibar.attachTab('Tab That Fails to Extract');
+        await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
         await expect(omnibar.tabChip()).toHaveCount(1);
 
         await omnibar.types({ mode: 'ai', value: 'summarize' });
         await omnibar.submitChat();
 
         const params = await omnibar.lastSubmitChatParams();
-        expect(params.pageContext).toBeUndefined();
+        expect(params.pageContext?.map((context) => context.tabId)).toEqual(['tab-2']);
     });
 
     test('the @-mention picker filters tabs and attaches the selected one', async ({ page }, workerInfo) => {
