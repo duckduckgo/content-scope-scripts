@@ -5017,7 +5017,7 @@
     const importConfig = {
       trackerLookup: void 0,
       injectName: "apple-page-translation",
-      contentScopeScriptsVersion: "24.0.0"
+      contentScopeScriptsVersion: "24.1.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
