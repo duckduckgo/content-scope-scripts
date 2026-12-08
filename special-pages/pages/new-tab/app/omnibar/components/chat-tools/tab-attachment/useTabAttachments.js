@@ -91,6 +91,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         const reads = [...pending.current.values()].map((entry) => entry.promise);
         const results = reads.length > 0 ? await Promise.all(reads) : [];
         if (version !== selection.version || results.some((context) => context === null)) return null;
+        if (attachedTabs.length + results.length > maxTabs) return null;
 
         return {
             pageContext: [...attachedTabs.map((tab) => tab.pageContext), ...results.filter((context) => context !== null)],
@@ -106,7 +107,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         getTabsForSubmission,
         tabReadError,
         pendingCount,
-        tabLimitExceeded: attachedTabs.length + pendingCount > maxTabs,
+        tabLimitExceeded: attachedTabs.length > maxTabs,
         maxTabs,
     };
 }
