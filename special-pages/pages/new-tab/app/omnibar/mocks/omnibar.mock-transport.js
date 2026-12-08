@@ -16,7 +16,7 @@ const LAUNCHER_PROMO = {
  * @param {(n: number) => Partial<import('../../../types/new-tab.js').PromptSuggestion>} [extra]
  * @return {import('../../../types/new-tab.js').PromptSuggestion[]}
  */
-function placeholderPromptSuggestions(prefix, extra) {
+function placeholderContextualPrompts(prefix, extra) {
     return [1, 2, 3, 4].map((n) => ({
         id: `${prefix.toLowerCase().replace(/ /g, '-')}-${n}`,
         label: `${prefix} suggestion ${n}`,
@@ -26,10 +26,10 @@ function placeholderPromptSuggestions(prefix, extra) {
 }
 
 /** @type {import('../../../types/new-tab.js').PromptSuggestions} */
-const PROMPT_SUGGESTIONS = {
-    image: placeholderPromptSuggestions('Image'),
-    file: placeholderPromptSuggestions('File'),
-    createImage: placeholderPromptSuggestions('Create image', (n) => {
+const CONTEXTUAL_PROMPTS = {
+    image: placeholderContextualPrompts('Image'),
+    file: placeholderContextualPrompts('File'),
+    createImage: placeholderContextualPrompts('Create image', (n) => {
         const text = `Create image suggestion ${n} with a placeholder`;
         return { text, selection: { start: text.indexOf('a placeholder'), length: 'a placeholder'.length } };
     }),
@@ -618,7 +618,7 @@ export function omnibarMockTransport() {
                     config.requiresAiTermsAcceptance =
                         parseBooleanQueryParam('omnibar.requiresAiTermsAcceptance') ?? config.requiresAiTermsAcceptance;
                     if (parseBooleanQueryParam('omnibar.promptSuggestions') === true) {
-                        config.promptSuggestions = PROMPT_SUGGESTIONS;
+                        config.promptSuggestions = CONTEXTUAL_PROMPTS;
                     }
                     if (parseBooleanQueryParam('omnibar.launcherPromo') === true) {
                         config.launcherPromo = LAUNCHER_PROMO;

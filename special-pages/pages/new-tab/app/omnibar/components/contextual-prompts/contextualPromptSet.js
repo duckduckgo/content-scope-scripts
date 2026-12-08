@@ -3,7 +3,7 @@
  */
 
 /**
- * Which prompt suggestion set fits the composer's state, or `null` when none does. Tabs and pasted text don't pick a set,
+ * Which contextual prompt set fits the composer's state, or `null` when none does. Tabs and pasted text don't pick a set,
  * but alongside images or files they make the attachments mixed, which shows no chips.
  *
  * @param {object} params
@@ -14,7 +14,7 @@
  * @param {boolean} params.imageGenerationActive
  * @returns {PromptSuggestionSet | null}
  */
-export function promptSuggestionSet({ hasText, imageCount, fileCount, otherAttachmentCount, imageGenerationActive }) {
+export function contextualPromptSet({ hasText, imageCount, fileCount, otherAttachmentCount, imageGenerationActive }) {
     if (hasText) return null;
     if (imageGenerationActive) return imageCount + fileCount + otherAttachmentCount === 0 ? 'createImage' : null;
     if (otherAttachmentCount > 0) return null;

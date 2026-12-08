@@ -42,7 +42,7 @@ async function openOmnibar({ ntp, omnibar }, extra = {}) {
 }
 
 /** @param {OmnibarPage} omnibar */
-const chips = (omnibar) => omnibar.context().locator('[data-prompt-suggestion-id]');
+const chips = (omnibar) => omnibar.context().locator('[data-contextual-prompt-id]');
 
 /** @param {OmnibarPage} omnibar */
 async function turnOnCreateImage(omnibar) {
@@ -67,7 +67,7 @@ const CREATE_IMAGE_LABELS = [
     'Create image suggestion 4',
 ];
 
-test.describe('omnibar prompt suggestions', () => {
+test.describe('omnibar contextual prompts', () => {
     test('shows no chips with nothing attached', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);
         await openOmnibar(harness);
@@ -294,6 +294,17 @@ test.describe('omnibar prompt suggestions', () => {
         expect(params.promptSuggestion).toBeUndefined();
     });
 
+    test('a contextual prompt is a pill like the suggested prompts', async ({ page }, workerInfo) => {
+        const harness = setup(page, workerInfo);
+        const { omnibar } = harness;
+        await openOmnibar(harness);
+
+        await omnibar.fileInput().setInputFiles(IMAGE);
+
+        await expect(chips(omnibar).first()).toHaveCSS('height', '28px');
+        await expect(chips(omnibar).first()).toHaveCSS('border-top-left-radius', /^[1-9]\d{2,}/);
+    });
+
     test('shows no chips without promptSuggestions in the config', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);
         const { omnibar } = harness;
@@ -392,7 +403,7 @@ test.describe('omnibar prompt suggestions', () => {
             const row = await chips(omnibar).last().boundingBox();
             if (!top || !row) throw new Error('omnibar not laid out');
             const clip = { x: top.x, y: top.y + scrollY, width: top.width, height: row.y + row.height + 24 - top.y };
-            await page.screenshot({ path: `test-results/prompt-suggestions/${name}.png`, clip, fullPage: true });
+            await page.screenshot({ path: `test-results/contextual-prompts/${name}.png`, clip, fullPage: true });
         };
 
         await omnibar.fileInput().setInputFiles(IMAGE);

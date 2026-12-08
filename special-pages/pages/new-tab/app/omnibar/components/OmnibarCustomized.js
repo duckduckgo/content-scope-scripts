@@ -15,7 +15,7 @@ import {
     OpenTabsList,
     PersistentModeProvider,
     PersistentTextInputProvider,
-    PromptSuggestionOrigins,
+    ContextualPromptOrigins,
     TabAttachments,
 } from './PersistentOmnibarValuesProvider.js';
 
@@ -25,7 +25,7 @@ const { Provider: ImageAttachmentsProvider } = ImageAttachments;
 const { Provider: TextPastedAttachmentsProvider } = TextPastedAttachments;
 const { Provider: OpenTabsListProvider } = OpenTabsList;
 const { Provider: AttachmentPrivacyGrantProvider } = AttachmentPrivacyGrant;
-const { Provider: PromptSuggestionOriginsProvider } = PromptSuggestionOrigins;
+const { Provider: ContextualPromptOriginsProvider } = ContextualPromptOrigins;
 
 /**
  * @import enStrings from "../strings.json"
@@ -59,13 +59,13 @@ export function OmnibarCustomized() {
                             <ImageAttachmentsProvider>
                                 <TextPastedAttachmentsProvider>
                                     <AttachmentPrivacyGrantProvider>
-                                        <PromptSuggestionOriginsProvider>
+                                        <ContextualPromptOriginsProvider>
                                             <OmnibarProvider>
                                                 <ModelPicksProvider>
                                                     <OmnibarConsumer />
                                                 </ModelPicksProvider>
                                             </OmnibarProvider>
-                                        </PromptSuggestionOriginsProvider>
+                                        </ContextualPromptOriginsProvider>
                                     </AttachmentPrivacyGrantProvider>
                                 </TextPastedAttachmentsProvider>
                             </ImageAttachmentsProvider>

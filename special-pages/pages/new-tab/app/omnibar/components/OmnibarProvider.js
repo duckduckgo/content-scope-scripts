@@ -147,11 +147,11 @@ export const OmnibarContext = createContext({
         throw new Error('must implement');
     },
     /** @type {(set: PromptSuggestionSet) => void} */
-    promptSuggestionsShown: () => {
+    contextualPromptsShown: () => {
         throw new Error('must implement');
     },
     /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
-    promptSuggestionClicked: () => {
+    contextualPromptClicked: () => {
         throw new Error('must implement');
     },
     /** @type {(active: boolean) => void} */
@@ -414,17 +414,17 @@ export function OmnibarProvider(props) {
     }, [service]);
 
     /** @type {(set: PromptSuggestionSet) => void} */
-    const promptSuggestionsShown = useCallback(
+    const contextualPromptsShown = useCallback(
         (set) => {
-            service.current?.promptSuggestionsShown(set);
+            service.current?.contextualPromptsShown(set);
         },
         [service],
     );
 
     /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
-    const promptSuggestionClicked = useCallback(
+    const contextualPromptClicked = useCallback(
         (params) => {
-            service.current?.promptSuggestionClicked(params);
+            service.current?.contextualPromptClicked(params);
         },
         [service],
     );
@@ -530,8 +530,8 @@ export function OmnibarProvider(props) {
                 launcherPromoShown,
                 selectLauncherPromoCta,
                 dismissLauncherPromo,
-                promptSuggestionsShown,
-                promptSuggestionClicked,
+                contextualPromptsShown,
+                contextualPromptClicked,
                 setCustomizeResponsesActive,
                 showUpsell,
                 getOpenTabs,

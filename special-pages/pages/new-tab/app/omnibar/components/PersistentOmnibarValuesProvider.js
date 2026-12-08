@@ -158,7 +158,7 @@ export const OpenTabsList = /** @type {() => PersistentList<TabMetadata>} */ (cr
 export const AttachmentPrivacyGrant = createPersistentState(false);
 export const ModelPicks = createPersistentState(/** @type {ModelPick | null} */ (null));
 /** The chip whose text is in the composer; it stays the origin through edits until the input is cleared. */
-export const PromptSuggestionOrigins = createPersistentState(/** @type {{ set: PromptSuggestionSet, id: string } | null} */ (null));
+export const ContextualPromptOrigins = createPersistentState(/** @type {{ set: PromptSuggestionSet, id: string } | null} */ (null));
 
 /**
  * A normal set-state, but with values recorded. Must be used when the Omnibar Service is ready

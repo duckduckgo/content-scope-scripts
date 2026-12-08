@@ -282,12 +282,12 @@ export class OmnibarService {
     }
 
     /** @param {PromptSuggestionSet} set */
-    promptSuggestionsShown(set) {
+    contextualPromptsShown(set) {
         this.ntp.messaging.notify('omnibar_promptSuggestionsShown', { set });
     }
 
     /** @param {{ set: PromptSuggestionSet, id: string }} params */
-    promptSuggestionClicked(params) {
+    contextualPromptClicked(params) {
         this.ntp.messaging.notify('omnibar_promptSuggestionClicked', params);
     }
 

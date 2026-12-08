@@ -8,10 +8,15 @@
 
 /* Long labels ellipsize instead of widening the composer. */
 .chip {
+    composes: chip from '../Chip.module.css';
     max-width: 100%;
 
     span {
         overflow: hidden;
         text-overflow: ellipsis;
     }
+}
+
+.chipIcon {
+    composes: chipIcon from '../Chip.module.css';
 }
