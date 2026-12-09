@@ -249,4 +249,30 @@ test.describe('omnibar suggested prompts', () => {
 
         await expect(suggestionsTab(page)).toBeHidden();
     });
+
+    test('the Voice Chat chip shows only in narrow windows', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await openWithPrompts(ntp, { 'omnibar.enableVoiceChatAccess': true });
+        await omnibar.ready();
+        const voiceChip = page.locator('[data-chip-id="voice"]');
+
+        await page.setViewportSize({ width: 1200, height: 900 });
+        await expect(voiceChip).toHaveCSS('display', 'none');
+
+        await page.setViewportSize({ width: 800, height: 900 });
+        await expect(voiceChip).toBeVisible();
+    });
+
+    test('the open tab is highlighted', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await openWithPrompts(ntp);
+        await omnibar.ready();
+        const noBorder = 'rgba(0, 0, 0, 0)';
+
+        await expect(suggestionsTab(page)).toHaveCSS('border-top-color', noBorder);
+        await suggestionsTab(page).click();
+        // Off the tab, so the hover rule can't be what highlights it.
+        await page.mouse.move(0, 0);
+        await expect(suggestionsTab(page)).not.toHaveCSS('border-top-color', noBorder);
+    });
 });

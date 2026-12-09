@@ -115,6 +115,14 @@ export class OnboardingPage {
     }
 
     /**
+     * Native enrolls the user in the experiment if they're under the favorites threshold, then answers.
+     * @returns {Promise<import('../types/onboarding.ts').ShouldShowTopSitesPickerRequest['result']>}
+     */
+    shouldShowTopSitesPicker() {
+        return this.messaging.request('shouldShowTopSitesPicker');
+    }
+
+    /**
      * Sent when the user wants to set DuckDuckGo as their default browser. The UI will remain
      * in a loading state until the native layer sends a response.
      *
@@ -156,6 +164,14 @@ export class OnboardingPage {
      */
     submitQuery(params) {
         this.messaging.notify('submitQuery', params);
+    }
+
+    /**
+     * Sent when the user clicks Add on the topSitesPicker step.
+     * @param {import('../types/onboarding.ts').AddFavorites} params
+     */
+    addFavorites(params) {
+        this.messaging.notify('addFavorites', params);
     }
 
     /**
