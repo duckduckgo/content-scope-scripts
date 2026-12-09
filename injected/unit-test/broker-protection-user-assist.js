@@ -46,6 +46,20 @@ describe('userAssist', () => {
         expect(onHandOff).toHaveBeenCalledOnceWith('ua');
     });
 
+    it('does not scroll the page while it waits on a condition with a parent', async () => {
+        const scrollIntoView = jasmine.createSpy('scrollIntoView');
+        Object.defineProperty(doc.defaultView?.HTMLElement.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
+        const pending = userAssist(
+            action({ completeWhen: [{ type: 'element', parent: '#form', selector: '#token[value]' }] }),
+            doc,
+            onHandOff,
+        );
+        solve();
+        jasmine.clock().tick(250);
+        await pending;
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
     it('does not hand off before handOffAfterMs', async () => {
         const pending = userAssist(action({ handOffAfterMs: 10_000 }), doc, onHandOff);
         solve();
