@@ -1,7 +1,6 @@
 /**
- * Messaging for Chrome MV3 extension contexts: extension pages such as the New Tab Page, and the
- * message bridge's isolated-world content script. The extension's background service worker is the
- * host platform.
+ * Messaging for Chrome MV3 extension pages, such as the New Tab Page, and the message bridge
+ * content script. The extension's background service worker is the host platform.
  *
  * ## Background integration
  *
@@ -18,14 +17,13 @@
  * sent once: a request whose port closes before the reply is rejected, never re-sent.
  *
  * Subscriptions: the background delivers each {@link SubscriptionEvent} as a `runtime.onMessage` event,
- * so it can push without a port. For extension pages, it broadcasts it:
+ * so it can push without a port. It broadcasts it to the extension's pages:
  *
  * ```js
  * chrome.runtime.sendMessage({ context, featureName, subscriptionName, params });
  * ```
  *
- * For the message bridge's content script, it sends it to the one document it is for, so Chrome drops
- * it if the tab has navigated since:
+ * and sends it to one document for the message bridge:
  *
  * ```js
  * chrome.tabs.sendMessage(tabId, { context, featureName, subscriptionName, params }, { documentId });

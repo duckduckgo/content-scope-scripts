@@ -1,17 +1,8 @@
-/**
- * Tests for the message bridge in the embedded Chrome MV3 extension, where the bridge runs in an
- * isolated-world content script (build/chrome-mv3/isolated.js) and the page reaches it through the
- * main-world script (build/chrome-mv3/inject.js).
- *
- * Playwright runs every script in one world, so a mock stands in for `chrome.runtime` and for the
- * extension's own isolated-world content script. The scripts are added in the order the extension
- * registers them: the bridge script, the extension's content script, then the main-world script.
- */
+// Scripts are added in the extension's registration order. Mocks stand in for chrome.runtime and the extension's content script.
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const CONFIG = readFileSync('integration-test/test-pages/message-bridge/config/message-bridge-enabled.json', 'utf8');
-// On privileged domains, navigatorInterface sets up navigator.duckduckgo when the script loads, not at init.
 const PRIVILEGED_CONFIG = (() => {
     const config = JSON.parse(CONFIG);
     config.features.navigatorInterface.settings = { privilegedDomains: [{ domain: 'localhost' }] };
@@ -28,8 +19,7 @@ const bundle = (path, config = CONFIG) =>
 const MAIN = bundle('../build/chrome-mv3/inject.js');
 const MAIN_PRIVILEGED = bundle('../build/chrome-mv3/inject.js', PRIVILEGED_CONFIG);
 /**
- * The bridge script, with the config the extension's build writes into it.
- * @param {{ exampleFeature: string }} featureSettings - the messageBridge settings in that config
+ * @param {{ exampleFeature: string }} featureSettings
  */
 const isolated = (featureSettings) => {
     const config = JSON.parse(CONFIG);
@@ -37,10 +27,6 @@ const isolated = (featureSettings) => {
     return bundle('../build/chrome-mv3/isolated.js', JSON.stringify(config));
 };
 
-/**
- * Stands in for chrome.runtime. Requests on the port are answered with `{ ghi: 'jkl' }`. It has no
- * sendMessage: the bridge starts from the config written into it, without asking the background.
- */
 function mockChromeRuntime() {
     /** @type {any[]} */
     const outgoing = [];
@@ -67,10 +53,6 @@ function mockChromeRuntime() {
     /** @type {any} */ (window).__push = (/** @type {any} */ msg) => runtimeListeners.forEach((fn) => fn(msg));
 }
 
-/**
- * Stands in for the extension's isolated-world content script (content-scope-messaging.js): it takes the
- * secret, stops the event, and registers the main-world script.
- */
 function mockExtensionContentScript() {
     const site = { domain: location.hostname, isBroken: false, allowlisted: false };
     addEventListener('ddg-secret', (e) => {
@@ -89,8 +71,8 @@ function mockExtensionContentScript() {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {{ exampleFeature: string }} featureSettings
- * @param {string} [main] - the main-world bundle
- * @param {() => void} [pageScript] - runs as the page's first script
+ * @param {string} [main]
+ * @param {() => void} [pageScript]
  */
 async function setup(page, featureSettings, main = MAIN, pageScript) {
     await page.addInitScript(mockChromeRuntime);
@@ -144,7 +126,6 @@ test.describe('Message bridge in the embedded extension', () => {
     });
 
     test("is there for the page's first script", async ({ page }) => {
-        // As when a page runs straight from cache: its first script uses the bridge before anything else can happen.
         await setup(page, { exampleFeature: 'enabled' }, MAIN_PRIVILEGED, () => {
             /** @type {any} */ (window).__firstScript = /** @type {any} */ (navigator).duckduckgo
                 .createMessageBridge('exampleFeature')
@@ -179,7 +160,6 @@ test.describe('Message bridge in the embedded extension', () => {
 
     test('does not install a bridge for a feature the config disables', async ({ page }) => {
         await setup(page, { exampleFeature: 'disabled' });
-        // Give the isolated script time to init before checking it stayed closed.
         await page.waitForFunction(() => /** @type {any} */ (window).__outgoing !== undefined);
         await page.waitForTimeout(200);
 
