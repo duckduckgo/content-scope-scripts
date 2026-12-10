@@ -54,10 +54,10 @@
     "stylelint": "^17.14.1",
     "stylelint-config-standard": "^40.0.0",
     "stylelint-csstree-validator": "^4.0.0",
-    "ts-json-schema-generator": "^2.9.0",
+    "ts-json-schema-generator": "^2.10.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
     "immutable-json-patch": "^6.0.3",
@@ -67,5 +67,5 @@
     "shell-quote": "^1.8.4",
     "tmp": "^0.2.6"
   },
-  "version": "24.2.0"
+  "version": "24.3.0"
 }

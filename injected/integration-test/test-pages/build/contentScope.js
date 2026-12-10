@@ -2852,9 +2852,9 @@
   };
   var maxCounter = /* @__PURE__ */ new Map();
   function numberOfTimesDebugged(feature) {
-    const current = maxCounter.get(feature) ?? 0;
-    maxCounter.set(feature, current + 1);
-    return current + 1;
+    const current2 = maxCounter.get(feature) ?? 0;
+    maxCounter.set(feature, current2 + 1);
+    return current2 + 1;
   }
   var DEBUG_MAX_TIMES = 5e3;
   function postDebugMessage(feature, message, allowNonDebug = false) {
@@ -7109,8 +7109,8 @@
   }
   function errorName(thrown) {
     try {
-      for (let current = getPrototypeOf(thrown); current !== null; current = getPrototypeOf(current)) {
-        const constructor = getOwnPropertyDescriptor(current, "constructor")?.value;
+      for (let current2 = getPrototypeOf(thrown); current2 !== null; current2 = getPrototypeOf(current2)) {
+        const constructor = getOwnPropertyDescriptor(current2, "constructor")?.value;
         const name = typeof constructor === "function" ? getOwnPropertyDescriptor(constructor, "name")?.value : void 0;
         if (typeof name === "string") return name;
       }
@@ -7316,23 +7316,23 @@
   // src/features/web-detection/predicates/fields.js
   init_define_import_meta_trackerLookup();
   function readPath(reader, root, names2, args) {
-    let current = root;
+    let current2 = root;
     for (let i = 0; i < names2.length; i++) {
-      if (current === null || current === void 0) return void 0;
+      if (current2 === null || current2 === void 0) return void 0;
       const name = (
         /** @type {string} */
         names2[i]
       );
       if (args && i === names2.length - 1) {
-        current = reader.call(current, name, args);
-      } else if (name === "length" && typeof current === "string") {
-        current = current.length;
+        current2 = reader.call(current2, name, args);
+      } else if (name === "length" && typeof current2 === "string") {
+        current2 = current2.length;
       } else {
-        current = reader.read(current, name);
+        current2 = reader.read(current2, name);
       }
-      if (isFailure(current)) return current;
+      if (isFailure(current2)) return current2;
     }
-    return current;
+    return current2;
   }
   function compileArgs(raw, path, hooks) {
     if (!isArray(raw)) throw new ConfigParseError(path, "`args` must be an array");
@@ -8091,9 +8091,9 @@
     }
   }
   function isPresenceLeaf(node) {
-    let current = node;
-    while ((current.kind === "expr" || current.kind === "using") && !current.operand.is) current = current.operand;
-    return current.kind === "source" && current.leaf;
+    let current2 = node;
+    while ((current2.kind === "expr" || current2.kind === "using") && !current2.operand.is) current2 = current2.operand;
+    return current2.kind === "source" && current2.leaf;
   }
 
   // src/features/web-detection/compile/compile.js
@@ -8995,7 +8995,7 @@
      */
     _reach(path) {
       const global = __privateGet(this, _global);
-      let current = global;
+      let current2 = global;
       try {
         for (const [i, name] of path.split(".").entries()) {
           if (i === 0) {
@@ -9009,9 +9009,9 @@
               }
             }
           }
-          current = this._peek(current, name);
-          if (current === null || current === void 0 || isFailure(current)) return;
-          this._addChain(current);
+          current2 = this._peek(current2, name);
+          if (current2 === null || current2 === void 0 || isFailure(current2)) return;
+          this._addChain(current2);
         }
       } catch {
       }
@@ -9048,8 +9048,8 @@
      * @param {unknown} value - any value but `null` and `undefined`
      */
     _addChain(value) {
-      for (let current = getPrototypeOf(value); current !== null && !__privateGet(this, _holders).has(current); current = getPrototypeOf(current)) {
-        this._addHolder(current);
+      for (let current2 = getPrototypeOf(value); current2 !== null && !__privateGet(this, _holders).has(current2); current2 = getPrototypeOf(current2)) {
+        this._addHolder(current2);
       }
     }
     /** Start a run: records found from a prototype are looked up again. */
@@ -9078,8 +9078,8 @@
       let record = byPrototype.get(from);
       if (record === void 0) {
         record = null;
-        for (let current = from; current !== null; current = getPrototypeOf(current)) {
-          const found = __privateGet(this, _holders).get(current)?.get(key);
+        for (let current2 = from; current2 !== null; current2 = getPrototypeOf(current2)) {
+          const found = __privateGet(this, _holders).get(current2)?.get(key);
           if (found) {
             record = found;
             break;
@@ -9103,11 +9103,11 @@
     _resolve(target, key, record, method) {
       const descriptor = record.descriptor;
       if (!("value" in descriptor) || method && typeof descriptor.value === "function") return descriptor;
-      let current = target;
-      while (current !== null && current !== record.holder) {
-        const own = getOwnPropertyDescriptor(current, key);
+      let current2 = target;
+      while (current2 !== null && current2 !== record.holder) {
+        const own = getOwnPropertyDescriptor(current2, key);
         if (own) return "value" in own ? own : new Failure("PageAccessor");
-        current = getPrototypeOf(current);
+        current2 = getPrototypeOf(current2);
       }
       return descriptor;
     }
@@ -9122,11 +9122,11 @@
     _find(target, key) {
       const record = this._captured(target, key);
       if (record) return this._resolve(target, key, record, true);
-      let current = typeof target === "object" || typeof target === "function" ? target : getPrototypeOf(target);
-      while (current !== null && current !== void 0) {
-        const descriptor = getOwnPropertyDescriptor(current, key);
+      let current2 = typeof target === "object" || typeof target === "function" ? target : getPrototypeOf(target);
+      while (current2 !== null && current2 !== void 0) {
+        const descriptor = getOwnPropertyDescriptor(current2, key);
         if (descriptor) return descriptor;
-        current = getPrototypeOf(current);
+        current2 = getPrototypeOf(current2);
       }
       return void 0;
     }
@@ -9246,8 +9246,8 @@
   }
   function hasPrototype(target, prototypes) {
     if (prototypes.length === 0 || typeof target !== "object" || target === null) return false;
-    for (let current = getPrototypeOf(target); current !== null; current = getPrototypeOf(current)) {
-      if (prototypes.includes(current)) return true;
+    for (let current2 = getPrototypeOf(target); current2 !== null; current2 = getPrototypeOf(current2)) {
+      if (prototypes.includes(current2)) return true;
     }
     return false;
   }
@@ -11348,13 +11348,13 @@
     let cap = maxText;
     let visited = 0;
     let climbs = 0;
-    let current = root;
-    while (current) {
+    let current2 = root;
+    while (current2) {
       if (++visited > MAX_WALK_NODES) return { content: true, text: text2 };
       let descend = false;
-      const nodeType = readNodeType(current);
+      const nodeType = readNodeType(current2);
       if (nodeType === TEXT_NODE) {
-        text2 += readTextData(current);
+        text2 += readTextData(current2);
         if (text2.length > cap) {
           if (compactText(text2).length > maxText) return { content: true, text: text2 };
           cap = text2.length * 2;
@@ -11362,7 +11362,7 @@
       } else if (nodeType === ELEMENT_NODE) {
         const el = (
           /** @type {Element} */
-          current
+          current2
         );
         const localName = readLocalName(el);
         if (localName === "br") {
@@ -11373,16 +11373,16 @@
         }
       }
       if (descend) {
-        current = readFirstChild(current);
+        current2 = readFirstChild(current2);
         continue;
       }
-      if (current === root) break;
-      while (current && readNextSibling(current) === null) {
+      if (current2 === root) break;
+      while (current2 && readNextSibling(current2) === null) {
         if (++climbs > MAX_WALK_NODES) return { content: true, text: text2 };
-        current = readParentNode(current);
-        if (!current || current === root) current = null;
+        current2 = readParentNode(current2);
+        if (!current2 || current2 === root) current2 = null;
       }
-      if (current) current = readNextSibling(current);
+      if (current2) current2 = readNextSibling(current2);
     }
     return { content: false, text: text2 };
   }
@@ -11786,13 +11786,13 @@
      * @returns {PropertyDescriptor | undefined}
      */
     findPropertyDescriptor(obj, key) {
-      let current = obj;
-      while (current) {
-        const descriptor = getOwnPropertyDescriptor(current, key);
+      let current2 = obj;
+      while (current2) {
+        const descriptor = getOwnPropertyDescriptor(current2, key);
         if (descriptor) {
           return descriptor;
         }
-        current = Object.getPrototypeOf(current);
+        current2 = Object.getPrototypeOf(current2);
       }
       return void 0;
     }
@@ -14713,15 +14713,15 @@
     }
   }
   function getClosestAttribute(element, attr) {
-    let current = (
+    let current2 = (
       /** @type {Element | null} */
       element
     );
-    while (current && current !== document.documentElement) {
-      if (current.hasAttribute(attr)) {
-        return current.getAttribute(attr) || null;
+    while (current2 && current2 !== document.documentElement) {
+      if (current2.hasAttribute(attr)) {
+        return current2.getAttribute(attr) || null;
       }
-      current = current.parentElement;
+      current2 = current2.parentElement;
     }
     return null;
   }
@@ -15784,21 +15784,21 @@
      * @param {HTMLElement} videoElement - which element to move it to
      */
     moveHoverOverlayToVideoElement(videoElement) {
-      const overlay = this.getHoverOverlay();
-      if (overlay === null || this.videoScrolledOutOfViewInPlaylist(videoElement)) {
+      const overlay2 = this.getHoverOverlay();
+      if (overlay2 === null || this.videoScrolledOutOfViewInPlaylist(videoElement)) {
         return;
       }
       const videoElementOffset = this.getElementOffset(videoElement);
-      overlay.setAttribute(
+      overlay2.setAttribute(
         "style",
         "top: " + videoElementOffset.top + "px;left: " + videoElementOffset.left + "px;display:block;"
       );
-      overlay.setAttribute("data-size", "fixed " + this.getThumbnailSize(videoElement));
+      overlay2.setAttribute("data-size", "fixed " + this.getThumbnailSize(videoElement));
       const href = videoElement.getAttribute("href");
       if (href) {
         const privateUrl = VideoParams.fromPathname(href)?.toPrivatePlayerUrl();
-        if (overlay && privateUrl) {
-          overlay.querySelector("a")?.setAttribute("href", privateUrl);
+        if (overlay2 && privateUrl) {
+          overlay2.querySelector("a")?.setAttribute("href", privateUrl);
         }
       }
       this.hoverOverlayVisible = true;
@@ -15840,13 +15840,13 @@
      * Hides the hover overlay element, but only if mouse pointer is outside of the hover overlay element
      */
     hideHoverOverlay(event, force) {
-      const overlay = this.getHoverOverlay();
+      const overlay2 = this.getHoverOverlay();
       const toElement = event.toElement;
-      if (overlay) {
-        if (toElement === overlay || overlay.contains(toElement) || force) {
+      if (overlay2) {
+        if (toElement === overlay2 || overlay2.contains(toElement) || force) {
           return;
         }
-        this.hideOverlay(overlay);
+        this.hideOverlay(overlay2);
         this.hoverOverlayVisible = false;
       }
     }
@@ -15854,8 +15854,8 @@
      * Util for hiding an overlay
      * @param {HTMLElement} overlay
      */
-    hideOverlay(overlay) {
-      overlay.setAttribute("style", "display:none;");
+    hideOverlay(overlay2) {
+      overlay2.setAttribute("style", "display:none;");
     }
     /**
      * Appends the Hover Overlay to the page. This is the one that is shown on hover of any video thumbnail.
@@ -16090,15 +16090,15 @@
         });
         let clicked = false;
         const clickHandler = (e) => {
-          const overlay = (
+          const overlay2 = (
             /** @type {HTMLElement | null} */
             icon.getHoverOverlay()
           );
           const target = e.target;
-          if (overlay && target instanceof Node && overlay.contains(target)) {
-          } else if (overlay) {
+          if (overlay2 && target instanceof Node && overlay2.contains(target)) {
+          } else if (overlay2) {
             clicked = true;
-            icon.hideOverlay(overlay);
+            icon.hideOverlay(overlay2);
             icon.hoverOverlayVisible = false;
             setTimeout(() => {
               clicked = false;
@@ -16107,12 +16107,12 @@
         };
         parentNode.addEventListener("click", clickHandler, true);
         const removeOverlay = () => {
-          const overlay = (
+          const overlay2 = (
             /** @type {HTMLElement | null} */
             icon.getHoverOverlay()
           );
-          if (overlay) {
-            icon.hideOverlay(overlay);
+          if (overlay2) {
+            icon.hideOverlay(overlay2);
             icon.hoverOverlayVisible = false;
           }
         };
@@ -16321,8 +16321,8 @@
       const shadow = this.attachShadow({ mode: this.environment.isTestMode() ? "open" : "closed" });
       const style = document.createElement("style");
       style.innerText = video_overlay_default;
-      const overlay = this.createOverlay();
-      shadow.appendChild(overlay);
+      const overlay2 = this.createOverlay();
+      shadow.appendChild(overlay2);
       shadow.appendChild(style);
     }
     /**
@@ -16480,8 +16480,8 @@
         this.dispatchEvent(new Event(_DDGVideoOverlayMobile.OPEN_INFO));
       });
       switchElem.addEventListener("pointerdown", () => {
-        const current = switchElem.getAttribute("aria-checked");
-        if (current === "false") {
+        const current2 = switchElem.getAttribute("aria-checked");
+        if (current2 === "false") {
           switchElem.setAttribute("aria-checked", "true");
           remember.checked = true;
         } else {
@@ -16971,22 +16971,22 @@
       const cancelElement = container.querySelector(".ddg-vpo-cancel");
       const watchInPlayer = container.querySelector(".ddg-vpo-open");
       const background = container.querySelector(".ddg-mobile-drawer-background");
-      const overlay = container.querySelector(".ddg-mobile-drawer-overlay");
+      const overlay2 = container.querySelector(".ddg-mobile-drawer-overlay");
       const drawer = container.querySelector(".ddg-mobile-drawer");
-      if (!cancelElement || !watchInPlayer || !switchElem || !infoButton || !background || !overlay || !drawer || !(remember instanceof HTMLInputElement)) {
+      if (!cancelElement || !watchInPlayer || !switchElem || !infoButton || !background || !overlay2 || !drawer || !(remember instanceof HTMLInputElement)) {
         return console.warn("missing elements");
       }
       this.container = container;
       this.overlay = /** @type {HTMLElement} */
-      overlay;
+      overlay2;
       this.drawer = /** @type {HTMLElement} */
       drawer;
       infoButton.addEventListener("click", () => {
         this.dispatchEvent(new Event(_DDGVideoDrawerMobile.OPEN_INFO));
       });
       switchElem.addEventListener("pointerdown", () => {
-        const current = switchElem.getAttribute("aria-checked");
-        if (current === "false") {
+        const current2 = switchElem.getAttribute("aria-checked");
+        if (current2 === "false") {
           switchElem.setAttribute("aria-checked", "true");
           remember.checked = true;
         } else {
@@ -17025,7 +17025,7 @@
         e.stopImmediatePropagation();
         this.dispatchEvent(new CustomEvent(_DDGVideoDrawerMobile.OPT_IN, { detail: { remember: remember.checked } }));
       });
-      overlay.addEventListener("animationend", () => {
+      overlay2.addEventListener("animationend", () => {
         this.animationState = "idle";
       });
     }
@@ -17044,15 +17044,15 @@
   var MEDIA_EVENTS = ["playing", "timeupdate", "error"];
   var DEFAULT_SPINNER_DELAY_MS = 500;
   var DEFAULT_SPINNER_TIMEOUT_MS = 6e4;
-  function holdUntilFirstFrame({ container, video, overlay, timings, onReport }) {
+  function holdUntilFirstFrame({ container, video, overlay: overlay2, timings, onReport }) {
     const { spinnerDelayMs = DEFAULT_SPINNER_DELAY_MS, spinnerTimeoutMs = DEFAULT_SPINNER_TIMEOUT_MS } = timings;
     const startedAt = performance.now();
     let stopped = false;
     let timedOut = false;
-    const spinnerDelayTimer = setTimeout(() => overlay.showSpinner(), spinnerDelayMs);
+    const spinnerDelayTimer = setTimeout(() => overlay2.showSpinner(), spinnerDelayMs);
     const spinnerTimeoutTimer = setTimeout(() => {
       timedOut = true;
-      overlay.hideSpinner();
+      overlay2.hideSpinner();
     }, spinnerTimeoutMs);
     const onMediaEvent = (e) => {
       const el = e.target;
@@ -17068,7 +17068,7 @@
       for (const type of MEDIA_EVENTS) {
         container.removeEventListener(type, onMediaEvent, { capture: true });
       }
-      overlay.remove();
+      overlay2.remove();
       onReport(reason, performance.now() - startedAt, timedOut);
     };
     for (const type of MEDIA_EVENTS) {
@@ -17079,8 +17079,8 @@
         if (video.isConnected) stop("frame");
       });
     }
-    overlay.addEventListener("pointerdown", (e) => e.stopPropagation());
-    overlay.addEventListener("click", (e) => {
+    overlay2.addEventListener("pointerdown", (e) => e.stopPropagation());
+    overlay2.addEventListener("click", (e) => {
       e.stopPropagation();
       if (timedOut) stop("tap_after_timeout");
     });
@@ -17505,18 +17505,18 @@
       if (document.querySelector(DDGVideoThumbnailOverlay.CUSTOM_TAG_NAME)) return;
       const { spinnerDelayMs, spinnerTimeoutMs } = this.settings.bufferingFeedback ?? {};
       this.sideEffects.add("holding poster + spinner until first video frame", () => {
-        const overlay = (
+        const overlay2 = (
           /** @type {DDGVideoThumbnailOverlay} */
           document.createElement(DDGVideoThumbnailOverlay.CUSTOM_TAG_NAME)
         );
-        overlay.testMode = this.environment.isTestMode();
-        container.appendChild(overlay);
-        overlay.setPosterCandidates(this.buildPosterCandidates(video));
-        overlay.showLoadingState();
+        overlay2.testMode = this.environment.isTestMode();
+        container.appendChild(overlay2);
+        overlay2.setPosterCandidates(this.buildPosterCandidates(video));
+        overlay2.showLoadingState();
         const hold = holdUntilFirstFrame({
           container,
           video,
-          overlay,
+          overlay: overlay2,
           timings: { spinnerDelayMs, spinnerTimeoutMs },
           onReport: (reason, elapsedMs, timedOut) => {
             this.messages.sendPixel(new Pixel({ name: "buffering.hold_removed", reason, elapsedMs, timedOut }));
@@ -18007,9 +18007,9 @@
       container.innerHTML = this.policy.createHTML(content);
       shadow.append(style, container);
       this.container = container;
-      const overlay = container.querySelector(".ddg-video-player-overlay");
-      if (overlay) {
-        overlay.addEventListener("click", () => {
+      const overlay2 = container.querySelector(".ddg-video-player-overlay");
+      if (overlay2) {
+        overlay2.addEventListener("click", () => {
           this.dispatchEvent(new Event(_DDGVideoThumbnailOverlay.OVERLAY_CLICKED));
         });
       }
@@ -18049,17 +18049,17 @@
       shouldLog: () => environment.isTestMode()
     });
     DDGVideoThumbnailOverlay2.register();
-    const overlay = (
+    const overlay2 = (
       /** @type {DDGVideoThumbnailOverlay} */
       document.createElement(DDGVideoThumbnailOverlay2.CUSTOM_TAG_NAME)
     );
-    overlay.logger = logger;
-    overlay.testMode = environment.isTestMode();
-    overlay.href = environment.getPlayerPageHref();
+    overlay2.logger = logger;
+    overlay2.testMode = environment.isTestMode();
+    overlay2.href = environment.getPlayerPageHref();
     if (onClick) {
-      overlay.addEventListener(DDGVideoThumbnailOverlay2.OVERLAY_CLICKED, onClick);
+      overlay2.addEventListener(DDGVideoThumbnailOverlay2.OVERLAY_CLICKED, onClick);
     }
-    targetElement.appendChild(overlay);
+    targetElement.appendChild(overlay2);
     return () => {
       document.querySelector(DDGVideoThumbnailOverlay2.CUSTOM_TAG_NAME)?.remove();
     };
@@ -24732,14 +24732,20 @@ ul.messages {
   }
 
   // src/features/broker-protection/actions/fill-form.js
-  function fillForm(action, userData, root = document, userProfile = null) {
+  function fillForm(action, userData, root = document, userProfile = null, onFill) {
     const form = getElement(root, action.selector);
-    if (!form) return new ErrorResponse({ actionID: action.id, message: "missing form" });
-    if (!userData) return new ErrorResponse({ actionID: action.id, message: "user data was absent" });
+    if (!form) {
+      return new ErrorResponse({ actionID: action.id, message: "missing form" });
+    }
+    if (!userData) {
+      return new ErrorResponse({ actionID: action.id, message: "user data was absent" });
+    }
     form.scrollIntoView?.();
-    const results = fillMany(form, action.elements, userData, userProfile);
+    const results = fillMany(form, action.elements, userData, userProfile, onFill);
     const errors = results.filter((x2) => x2.result === false).map((x2) => {
-      if ("error" in x2) return x2.error;
+      if ("error" in x2) {
+        return x2.error;
+      }
       return "unknown error";
     });
     if (errors.length > 0) {
@@ -24747,7 +24753,7 @@ ul.messages {
     }
     return new SuccessResponse({ actionID: action.id, actionType: action.actionType, response: null });
   }
-  function fillMany(root, elements, data2, userProfile = null) {
+  function fillMany(root, elements, data2, userProfile = null, onFill) {
     const results = [];
     const address = selectAddress(data2.addresses, userProfile?.addresses);
     const extras = { ...data2.extras, ...address?.extras };
@@ -24846,6 +24852,9 @@ ul.messages {
           continue;
         }
         results.push(setValueForInput(inputElem, value));
+      }
+      if (results[results.length - 1]?.result === true) {
+        onFill?.(inputElem);
       }
     }
     return results;
@@ -25028,7 +25037,7 @@ ul.messages {
   }
 
   // src/features/broker-protection/actions/click.js
-  function click(action, userData, root = document) {
+  function click(action, userData, root = document, onClick) {
     let elements = [];
     if (action.choices?.length) {
       const choices = evaluateChoices(action, userData);
@@ -25067,12 +25076,14 @@ ul.messages {
       const loopLength = element.multiple == true ? elements2.length : 1;
       for (let i = 0; i < loopLength; i++) {
         const elem = elements2[i];
-        if ("disabled" in elem) {
-          if (elem.disabled && !element.failSilently) {
-            return new ErrorResponse({ actionID: action.id, message: `could not click disabled element ${element.selector}'!` });
-          }
+        const isDisabled = "disabled" in elem && Boolean(elem.disabled);
+        if (isDisabled && !element.failSilently) {
+          return new ErrorResponse({ actionID: action.id, message: `could not click disabled element ${element.selector}'!` });
         }
         if ("click" in elem && typeof elem.click === "function") {
+          if (!isDisabled) {
+            onClick?.(elem);
+          }
           elem.click();
         }
       }
@@ -25188,11 +25199,11 @@ ul.messages {
 
   // src/features/broker-protection/utils/expectations.js
   init_define_import_meta_trackerLookup();
-  function expectMany(expectations, root) {
+  function expectMany(expectations, root, { scrollParent = true } = {}) {
     return expectations.map((expectation2) => {
       switch (expectation2.type) {
         case "element":
-          return elementExpectation(expectation2, root);
+          return elementExpectation(expectation2, root, scrollParent);
         case "text":
           return textExpectation(expectation2, root);
         case "url":
@@ -25206,7 +25217,7 @@ ul.messages {
       }
     });
   }
-  function elementExpectation(expectation2, root) {
+  function elementExpectation(expectation2, root, scrollParent = true) {
     if (expectation2.parent) {
       const parent = getElement(root, expectation2.parent);
       if (!parent) {
@@ -25215,7 +25226,9 @@ ul.messages {
           error: `parent element not found with selector: ${expectation2.parent}`
         };
       }
-      parent.scrollIntoView();
+      if (scrollParent) {
+        parent.scrollIntoView();
+      }
     }
     const elementExists = getElement(root, expectation2.selector) !== null;
     if (!elementExists) {
@@ -26309,8 +26322,675 @@ ul.messages {
     return new SuccessResponse({ actionID: action.id, actionType: action.actionType, response: null });
   }
 
+  // src/features/broker-protection/actions/user-assist.js
+  init_define_import_meta_trackerLookup();
+
+  // src/timer-utils.js
+  init_define_import_meta_trackerLookup();
+  var DEFAULT_RETRY_CONFIG = {
+    interval: { ms: 0 },
+    maxAttempts: 1
+  };
+  async function retry(fn, config2 = DEFAULT_RETRY_CONFIG) {
+    let lastResult;
+    const exceptions = [];
+    for (let i = 0; i < config2.maxAttempts; i++) {
+      try {
+        lastResult = await Promise.resolve(fn());
+      } catch (e) {
+        exceptions.push(String(e));
+      }
+      if (lastResult && "success" in lastResult) break;
+      if (i === config2.maxAttempts - 1) break;
+      await wait(config2.interval.ms);
+    }
+    return { result: lastResult, exceptions };
+  }
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // src/features/broker-protection/assist/turn-overlay.js
+  init_define_import_meta_trackerLookup();
+
+  // src/features/broker-protection/assist/turn-overlay.css
+  var turn_overlay_default = ".ring {\n    position: absolute;\n    border-radius: 4px;\n    outline: 3px solid #f5a623;\n    outline-offset: 3px;\n    animation: ring 1.6s ease-in-out infinite;\n}\n\n.badge {\n    position: absolute;\n    padding: 3px 10px;\n    border-radius: 999px;\n    background: #ffc95c;\n    color: #3d2a00;\n    font-size: 12px;\n    font-weight: 500;\n    line-height: 16px;\n    white-space: nowrap;\n}\n\n@keyframes ring {\n    50% {\n        outline-offset: 6px;\n        outline-color: rgba(245, 166, 35, 0.55);\n    }\n}\n\n@media (prefers-reduced-motion: reduce) {\n    .ring {\n        animation: none;\n    }\n}\n";
+
+  // src/features/broker-protection/assist/overlay.js
+  init_define_import_meta_trackerLookup();
+
+  // src/features/broker-protection/assist/overlay.css
+  var overlay_default = ":host {\n    all: initial;\n}\n\n* {\n    box-sizing: border-box;\n}\n\n.layer {\n    position: absolute;\n    top: 0;\n    left: 0;\n    width: 0;\n    height: 0;\n    pointer-events: none;\n    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;\n}\n\n[hidden] {\n    display: none !important;\n}\n";
+
+  // src/features/broker-protection/assist/overlay.js
+  var Z_INDEX = 1999999999;
+  var Overlay = class {
+    /**
+     * @param {{ styles: string, contents: Node[] }} options
+     */
+    constructor({ styles: styles2, contents }) {
+      /** @type {number | null} */
+      __publicField(this, "frame", null);
+      __publicField(this, "removed", false);
+      const css = overlay_default + styles2;
+      this.host = document.createElement("ddg-pir-assist");
+      this.host.style.cssText = `position: absolute !important; top: 0 !important; left: 0 !important; width: 0 !important; height: 0 !important; z-index: ${Z_INDEX} !important; pointer-events: none !important;`;
+      this.root = this.host.attachShadow({ mode: "closed" });
+      const sheet = constructedStyleSheet(css);
+      if (sheet) {
+        this.root.adoptedStyleSheets = [sheet];
+      }
+      if (!sheet) {
+        this.root.append(Object.assign(document.createElement("style"), { textContent: css }));
+      }
+      const layer = div("layer", contents);
+      layer.setAttribute("aria-hidden", "true");
+      this.root.append(layer);
+      document.documentElement.appendChild(this.host);
+      const tick = () => {
+        this.update();
+        this.frame = requestAnimationFrame(tick);
+      };
+      this.frame = requestAnimationFrame(tick);
+    }
+    update() {
+      if (this.removed) {
+        return;
+      }
+      if (!this.host.isConnected) {
+        document.documentElement.appendChild(this.host);
+      }
+      this.position();
+    }
+    /**
+     * @param {Element} element
+     */
+    boxOf(element) {
+      if (!element.isConnected) {
+        return null;
+      }
+      const rect = element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        return null;
+      }
+      const origin = this.host.getBoundingClientRect();
+      return { left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height };
+    }
+    /**
+     * @param {PageBox} box
+     */
+    boxAtPage(box) {
+      const origin = this.host.getBoundingClientRect();
+      return { ...box, left: box.left - window.scrollX - origin.left, top: box.top - window.scrollY - origin.top };
+    }
+    position() {
+    }
+    remove() {
+      this.removed = true;
+      if (this.frame !== null) {
+        cancelAnimationFrame(this.frame);
+      }
+      this.frame = null;
+      this.host.remove();
+    }
+  };
+  function div(className, children = []) {
+    const element = document.createElement("div");
+    element.className = className;
+    element.append(...children);
+    return element;
+  }
+  function hiddenDiv(className, children = []) {
+    const element = div(className, children);
+    element.hidden = true;
+    return element;
+  }
+  function constructedStyleSheet(styles2) {
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(styles2);
+      return sheet;
+    } catch {
+      return null;
+    }
+  }
+  function pageBoxOf(element) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      return null;
+    }
+    return { left: rect.left + window.scrollX, top: rect.top + window.scrollY, width: rect.width, height: rect.height };
+  }
+  function place(el, box) {
+    el.hidden = false;
+    Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  }
+
+  // src/features/broker-protection/assist/turn-overlay.js
+  var BADGE_GAP = 8;
+  var BADGE_BESIDE_GAP = 16;
+  var BADGE_HEIGHT = 22;
+  var TurnOverlay = class extends Overlay {
+    /**
+     * @param {Element} widget
+     * @param {{ scroll: boolean }} options
+     */
+    constructor(widget, { scroll: scroll2 }) {
+      if (scroll2) {
+        widget.scrollIntoView({ block: "center", inline: "nearest" });
+      }
+      const badgeBesideWidget = hasContentAbove(widget);
+      const ring = hiddenDiv("ring");
+      const badge = hiddenDiv("badge");
+      badge.textContent = "Your turn";
+      super({ styles: turn_overlay_default, contents: [ring, badge] });
+      this.widget = widget;
+      this.badgeBesideWidget = badgeBesideWidget;
+      this.ring = ring;
+      this.ring.style.borderRadius = getComputedStyle(widget).borderRadius;
+      this.badge = badge;
+      this.update();
+    }
+    position() {
+      const widget = this.boxOf(this.widget);
+      if (!widget) {
+        this.ring.hidden = true;
+        this.badge.hidden = true;
+        return;
+      }
+      place(this.ring, widget);
+      this.badge.hidden = false;
+      const { left, top } = this.badgePosition(widget);
+      this.badge.style.left = `${left}px`;
+      this.badge.style.top = `${top}px`;
+    }
+    /**
+     * @param {{ left: number, top: number, width: number, height: number }} widget
+     */
+    badgePosition(widget) {
+      const origin = this.host.getBoundingClientRect();
+      const besideLeft = widget.left + widget.width + BADGE_BESIDE_GAP;
+      const visibleRight = document.documentElement.clientWidth - origin.left;
+      if (this.badgeBesideWidget && besideLeft + this.badge.offsetWidth <= visibleRight) {
+        return { left: besideLeft, top: widget.top + (widget.height - BADGE_HEIGHT) / 2 };
+      }
+      const above = widget.top - BADGE_HEIGHT - BADGE_GAP;
+      if (!this.badgeBesideWidget && above >= -origin.top) {
+        return { left: widget.left, top: above };
+      }
+      return { left: widget.left, top: widget.top + widget.height + BADGE_GAP };
+    }
+  };
+  var current = null;
+  function show(widget, { scroll: scroll2 }) {
+    current?.remove();
+    current = new TurnOverlay(widget, { scroll: scroll2 });
+  }
+  function isTracking(widget) {
+    return current?.widget === widget;
+  }
+  function clear() {
+    current?.remove();
+    current = null;
+  }
+  function hasContentAbove(widget) {
+    const rect = widget.getBoundingClientRect();
+    const badgeSpace = BADGE_HEIGHT + BADGE_GAP;
+    if (rect.top < badgeSpace) return false;
+    const xs = [4, 40, 80].map((dx) => rect.left + Math.min(dx, rect.width));
+    const ys = [2, badgeSpace / 2, badgeSpace - 2].map((dy) => rect.top - dy);
+    return ys.some(
+      (y) => xs.some((x2) => {
+        const hit = document.elementFromPoint(x2, y);
+        return hit !== null && !hit.contains(widget);
+      })
+    );
+  }
+
+  // src/features/broker-protection/assist/visualizer.js
+  init_define_import_meta_trackerLookup();
+
+  // src/features/broker-protection/assist/agent-overlay.js
+  init_define_import_meta_trackerLookup();
+
+  // src/features/broker-protection/assist/agent-overlay.css
+  var agent_overlay_default = ".layer {\n    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);\n}\n\n.field {\n    position: absolute;\n    border-radius: 4px;\n    box-shadow: inset 0 0 0 1.5px #1074cc;\n}\n\n.typed {\n    position: absolute;\n    border: 0 solid transparent;\n    background-clip: content-box;\n    display: flex;\n    overflow: hidden;\n    white-space: pre;\n}\n\n.typed::after {\n    content: '';\n    flex: none;\n    width: 1px;\n    height: min(15px, 100%);\n    margin-left: 1px;\n    background: rgba(0, 0, 0, 0.96);\n    animation: blink 1s steps(1) infinite;\n}\n\n.cursor {\n    position: absolute;\n    width: 32px;\n    height: 32px;\n    transform: translate(-10.5px, -8.5px);\n    transform-origin: 10.5px 8.5px;\n    transition:\n        left var(--move-ms) var(--ease),\n        top var(--move-ms) var(--ease),\n        opacity 240ms var(--ease),\n        transform 320ms var(--ease);\n}\n\n.cursor.hidden {\n    opacity: 0;\n    transform: translate(-10.5px, -8.5px) scale(0.7);\n    transition:\n        opacity 160ms ease-out,\n        transform 160ms ease-out;\n}\n\n.cursor svg {\n    position: absolute;\n    left: 0;\n    top: 0;\n    filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25));\n}\n\n.cursor path {\n    fill: #000;\n    stroke: #fff;\n    stroke-width: 1.5;\n    stroke-linejoin: round;\n}\n\n.tag {\n    position: absolute;\n    left: 24px;\n    top: 26px;\n    display: flex;\n    align-items: center;\n    gap: 4px;\n    width: max-content;\n    padding: 4px 12px 4px 4px;\n    border-radius: 2px 12px 12px 16px;\n    background: #045eb2;\n    color: #fff;\n    font-size: 14px;\n    font-weight: 700;\n    line-height: 16px;\n    white-space: nowrap;\n}\n\n.tag img {\n    width: 16px;\n    height: 16px;\n}\n\n@keyframes blink {\n    50% {\n        opacity: 0;\n    }\n}\n\n@media (prefers-reduced-motion: reduce) {\n    .typed::after {\n        animation: none;\n    }\n\n    .cursor,\n    .cursor.hidden {\n        transition: opacity 150ms;\n        transform: translate(-10.5px, -8.5px);\n    }\n}\n";
+
+  // src/features/broker-protection/assist/agent-overlay.js
+  var CURSOR_MOVE_MS = 520;
+  var FIELD_CURSOR_DX = 10;
+  var FIELD_MOVE_SHARE = 0.4;
+  var MAX_KEYSTROKE_MS = 60;
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var CURSOR_PATH = "M10.5 8.5 L10.5 25.5 L14.4 21.8 L17 27.6 L19.9 26.4 L17.3 20.6 L22.6 20.6 Z";
+  var AgentOverlay = class extends Overlay {
+    constructor() {
+      const parts = createParts();
+      super({ styles: agent_overlay_default, contents: [parts.field, parts.typed, parts.cursor] });
+      /** @type {{ element: Element, dx: number, dy: number, lastBox: PageBox | null } | null} */
+      __publicField(this, "cursorTarget", null);
+      /** @type {Element | null} */
+      __publicField(this, "fieldTarget", null);
+      /** @type {Element | null} */
+      __publicField(this, "typing", null);
+      this.cursor = parts.cursor;
+      this.cursorTag = parts.cursorTag;
+      this.cursorLabel = parts.cursorLabel;
+      this.field = parts.field;
+      this.typed = parts.typed;
+      this.typedText = parts.typedText;
+    }
+    /**
+     * Moves the agent cursor to a point relative to an element's top-left corner, resolving once it gets there.
+     *
+     * @param {Element} element
+     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean, lastBox?: PageBox | null }} options
+     */
+    async moveCursor(element, options) {
+      const durationMs = this.placeCursor(element, options);
+      await wait(durationMs);
+    }
+    /**
+     * Starts the cursor towards a point relative to an element and returns how long the move takes
+     * (0 when the cursor appears there instead).
+     *
+     * @param {Element} element
+     * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean, lastBox?: PageBox | null }} options
+     */
+    placeCursor(element, { dx, dy, label, durationMs = CURSOR_MOVE_MS, scroll: scroll2 = true, lastBox = null }) {
+      if (label) this.setCursorLabel(label);
+      this.cursor.style.setProperty("--move-ms", `${durationMs}ms`);
+      this.cursorTarget = { element, dx, dy, lastBox };
+      if (scroll2 && !isInViewport(element)) element.scrollIntoView({ block: "center", inline: "nearest" });
+      if (this.cursor.classList.contains("hidden")) {
+        this.update();
+        if (!this.cursorTarget) {
+          return 0;
+        }
+        void this.cursor.offsetWidth;
+        this.cursor.classList.remove("hidden");
+        return 0;
+      }
+      this.update();
+      return durationMs;
+    }
+    /**
+     * @param {string | null} label
+     */
+    setCursorLabel(label) {
+      this.cursorTag.hidden = label === null;
+      if (label !== null) this.cursorLabel.textContent = label;
+    }
+    /**
+     * @param {PageBox} box
+     */
+    forgetLastBox(box) {
+      if (this.cursorTarget?.lastBox === box) {
+        this.cursorTarget.lastBox = null;
+        this.update();
+      }
+    }
+    hideCursor() {
+      this.cursor.classList.add("hidden");
+      this.cursorTarget = null;
+    }
+    /**
+     * @param {Element | null} element
+     */
+    highlightField(element) {
+      this.fieldTarget = element;
+      this.field.style.borderRadius = element ? getComputedStyle(element).borderRadius : "";
+      this.update();
+    }
+    /**
+     * @param {{ field: HTMLElement, budgetMs: number }} options
+     */
+    async pointAt({ field, budgetMs }) {
+      const deadline = performance.now() + budgetMs;
+      const dy = field.getBoundingClientRect().height / 2;
+      const label = field instanceof HTMLSelectElement ? "Selecting" : "Moving";
+      await this.moveToField({ field, dy, label, budgetMs });
+      await waitUntil(deadline);
+    }
+    /**
+     * @param {{ field: HTMLInputElement | HTMLTextAreaElement, budgetMs: number }} options
+     */
+    async typeInto({ field, budgetMs }) {
+      const deadline = performance.now() + budgetMs;
+      const value = field.value;
+      const dy = field.getBoundingClientRect().height / 2;
+      await this.moveToField({ field, dy, label: "Typing", budgetMs });
+      const pace = typingPace({ length: value.length, deadline });
+      this.startTyping(field);
+      await this.typeOut({ field, value, dy, pace });
+      this.stopTyping();
+    }
+    /**
+     * @param {{ field: HTMLElement, dy: number, label: string, budgetMs: number }} options
+     */
+    async moveToField({ field, dy, label, budgetMs }) {
+      this.highlightField(field);
+      const durationMs = Math.round(budgetMs * FIELD_MOVE_SHARE);
+      await this.moveCursor(field, { dx: FIELD_CURSOR_DX, dy, label, durationMs });
+    }
+    /**
+     * @param {{ field: HTMLInputElement | HTMLTextAreaElement, value: string, dy: number, pace: TypingPace }} options
+     */
+    async typeOut({ field, value, dy, pace }) {
+      let shown = 0;
+      while (field.value === value) {
+        const x2 = this.setTypedText(value.slice(0, shown));
+        this.placeCursor(field, { dx: x2, dy, durationMs: pace.keystrokeMs });
+        const leftMs = pace.deadline - performance.now();
+        if (leftMs <= 0) {
+          break;
+        }
+        await wait(Math.min(pace.keystrokeMs, leftMs));
+        if (shown === value.length) {
+          break;
+        }
+        shown = nextShown({ shown, length: value.length, pace });
+      }
+    }
+    /**
+     * Covers the field's text so `setTypedText` can draw what's being typed in its place, followed by a caret.
+     *
+     * @param {HTMLElement} field
+     */
+    startTyping(field) {
+      const style = getComputedStyle(field);
+      this.typing = field;
+      Object.assign(this.typed.style, {
+        borderWidth: `${style.borderTopWidth} ${style.borderRightWidth} ${style.borderBottomWidth} ${style.borderLeftWidth}`,
+        padding: `${style.paddingTop} ${style.paddingRight} ${style.paddingBottom} ${style.paddingLeft}`,
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        fontStyle: style.fontStyle,
+        fontWeight: style.fontWeight,
+        letterSpacing: style.letterSpacing,
+        lineHeight: style.lineHeight,
+        color: style.color,
+        backgroundColor: opaqueBackground(field),
+        alignItems: field instanceof HTMLTextAreaElement ? "flex-start" : "center"
+      });
+      this.typedText.textContent = "";
+      this.update();
+    }
+    /**
+     * @param {string} text
+     * @returns {number} offset of the end of the text from the field's left edge
+     */
+    setTypedText(text2) {
+      this.typedText.textContent = text2;
+      return this.typing ? this.typedText.getBoundingClientRect().right - this.typing.getBoundingClientRect().left : 0;
+    }
+    stopTyping() {
+      this.typing = null;
+      this.update();
+    }
+    position() {
+      this.positionCursor();
+      this.positionField();
+    }
+    positionCursor() {
+      const target = this.cursorTarget;
+      if (!target) {
+        return;
+      }
+      const box = this.boxOf(target.element) ?? (target.lastBox && this.boxAtPage(target.lastBox));
+      if (!box) {
+        this.hideCursor();
+        return;
+      }
+      const dx = Math.min(Math.max(target.dx, 0), Math.max(box.width - 12, 0));
+      this.cursor.style.left = `${box.left + dx}px`;
+      this.cursor.style.top = `${box.top + this.visibleDy(box, target.dy)}px`;
+    }
+    /**
+     * @param {{ top: number, height: number }} box
+     * @param {number} dy
+     */
+    visibleDy(box, dy) {
+      const viewportTop = -this.host.getBoundingClientRect().top;
+      const top = Math.max(box.top, viewportTop);
+      const bottom = Math.min(box.top + box.height, viewportTop + window.innerHeight);
+      const y = box.top + dy;
+      if (top >= bottom || y >= top && y <= bottom) {
+        return dy;
+      }
+      return (top + bottom) / 2 - box.top;
+    }
+    /**
+     * The field highlight, and the typed text covering the field's own text.
+     */
+    positionField() {
+      const field = this.fieldTarget && this.boxOf(this.fieldTarget);
+      if (field) {
+        place(this.field, field);
+      } else {
+        this.field.hidden = true;
+      }
+      const typing = this.typing && this.boxOf(this.typing);
+      if (typing) {
+        place(this.typed, typing);
+      } else {
+        this.typed.hidden = true;
+      }
+    }
+  };
+  function createParts() {
+    const cursorLabel = document.createElement("span");
+    cursorLabel.textContent = "Moving";
+    const cursorTag = div("tag", [cursorLogo(), cursorLabel]);
+    const typedText = document.createElement("span");
+    return {
+      cursor: div("cursor hidden", [cursorArrow(), cursorTag]),
+      cursorTag,
+      cursorLabel,
+      field: hiddenDiv("field"),
+      typed: hiddenDiv("typed", [typedText]),
+      typedText
+    };
+  }
+  function cursorArrow() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("width", "32");
+    svg.setAttribute("height", "32");
+    svg.setAttribute("viewBox", "0 0 32 32");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", CURSOR_PATH);
+    svg.append(path);
+    return svg;
+  }
+  function cursorLogo() {
+    const logo = document.createElement("img");
+    logo.addEventListener("error", () => logo.remove());
+    logo.src = logoImg;
+    logo.alt = "";
+    return logo;
+  }
+  function typingPace({ length, deadline }) {
+    const from = performance.now();
+    return { from, deadline, keystrokeMs: Math.min(MAX_KEYSTROKE_MS, (deadline - from) / Math.max(length, 1)) };
+  }
+  function nextShown({ shown, length, pace }) {
+    const due = Math.floor((performance.now() - pace.from) / pace.keystrokeMs);
+    return Math.min(length, Math.max(shown + 1, due));
+  }
+  async function waitUntil(deadline) {
+    const leftMs = deadline - performance.now();
+    if (leftMs > 0) {
+      await wait(leftMs);
+    }
+  }
+  function isInViewport(element) {
+    const rect = element.getBoundingClientRect();
+    return rect.top >= 0 && rect.left >= 0 && rect.bottom <= window.innerHeight && rect.right <= window.innerWidth;
+  }
+  function opaqueBackground(field) {
+    for (let el = (
+      /** @type {Element | null} */
+      field
+    ); el; el = el.parentElement) {
+      const color = getComputedStyle(el).backgroundColor;
+      if (color !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(color)) return color;
+    }
+    return "#fff";
+  }
+
+  // src/features/broker-protection/assist/visualizer.js
+  var CLICK_PAUSE_MS = 200;
+  var MAX_PRESENTED_CLICKS = 3;
+  var FORM_BUDGET_MS = 2e3;
+  var MAX_FIELD_MS = 800;
+  var TYPEABLE_INPUT_TYPES = /* @__PURE__ */ new Set(["text", "email", "tel", "search", "url", "number"]);
+  var overlay = null;
+  var drawing = 0;
+  function agent() {
+    overlay ??= new AgentOverlay();
+    return overlay;
+  }
+  function recordClick(element) {
+    try {
+      return { element, box: pageBoxOf(element) };
+    } catch {
+      return { element, box: null };
+    }
+  }
+  async function presentClicks(clicked) {
+    const run = ++drawing;
+    await presentEach({ clicked: clicked.slice(0, MAX_PRESENTED_CLICKS), run });
+    if (run === drawing) {
+      clearHighlight();
+    }
+  }
+  async function afterAction(action, response, filled) {
+    if (action.actionType !== "fillForm") {
+      return;
+    }
+    const run = ++drawing;
+    if ("success" in response) {
+      await replayForm({ fields: filled, run });
+    }
+    clearHighlight();
+  }
+  function hide() {
+    ++drawing;
+    overlay?.remove();
+    overlay = null;
+  }
+  async function presentEach({ clicked, run }) {
+    for (const { element, box } of clicked) {
+      if (run !== drawing) {
+        return;
+      }
+      if (!isOnScreen({ element, box })) {
+        continue;
+      }
+      await presentClick({ element, box, run });
+    }
+  }
+  async function presentClick({ element, box, run }) {
+    await agent().moveCursor(element, {
+      dx: 30,
+      dy: (box?.height ?? element.getBoundingClientRect().height) / 2,
+      label: clickLabel(element),
+      scroll: false,
+      lastBox: box
+    });
+    if (run === drawing) {
+      agent().highlightField(element);
+      await wait(CLICK_PAUSE_MS);
+    }
+    if (box) {
+      overlay?.forgetLastBox(box);
+    }
+  }
+  function isOnScreen({ element, box }) {
+    const where = (element.isConnected ? pageBoxOf(element) : null) ?? box;
+    if (!where) {
+      return false;
+    }
+    const left = where.left - window.scrollX;
+    const top = where.top - window.scrollY;
+    return left < window.innerWidth && top < window.innerHeight && left + where.width > 0 && top + where.height > 0;
+  }
+  function clearHighlight() {
+    overlay?.highlightField(null);
+    overlay?.setCursorLabel(null);
+  }
+  async function replayForm({ fields, run }) {
+    const fieldMs = Math.min(MAX_FIELD_MS, FORM_BUDGET_MS / Math.max(fields.length, 1));
+    const deadline = performance.now() + FORM_BUDGET_MS;
+    for (const field of fields) {
+      const leftMs = deadline - performance.now();
+      if (run !== drawing || leftMs <= 0) {
+        return;
+      }
+      if (field.isConnected) {
+        await replayField({ field, budgetMs: Math.min(fieldMs, leftMs) });
+      }
+    }
+  }
+  async function replayField({ field, budgetMs }) {
+    if (!isTypeable(field)) {
+      await agent().pointAt({ field, budgetMs });
+      return;
+    }
+    await agent().typeInto({ field, budgetMs });
+  }
+  function clickLabel(element) {
+    if ((element instanceof HTMLButtonElement || element instanceof HTMLInputElement) && element.type === "submit") {
+      return "Submitting";
+    }
+    if (element instanceof HTMLOptionElement || element.getAttribute("role") === "option") {
+      return "Selecting";
+    }
+    return "Moving";
+  }
+  function isTypeable(field) {
+    return field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement && TYPEABLE_INPUT_TYPES.has(field.type);
+  }
+
+  // src/features/broker-protection/actions/user-assist.js
+  var POLL_MS = 250;
+  async function userAssist(action, root, onHandOff) {
+    const handOffAt = Date.now() + (action.handOffAfterMs ?? 0);
+    let handedOff = false;
+    let scrolled = false;
+    while (!expectMany(action.completeWhen, root, { scrollParent: false }).every((x2) => x2.result)) {
+      if (!handedOff && Date.now() >= handOffAt) {
+        handedOff = true;
+        onHandOff(action.id);
+        hide();
+      }
+      const widget = handedOff && action.highlight ? visibleMatch(root, action.highlight) : null;
+      const scroll2 = widget ? !scrolled && hasBox(widget) : false;
+      if (widget && (scroll2 || !isTracking(widget))) {
+        show(widget, { scroll: scroll2 });
+      }
+      if (scroll2) {
+        scrolled = true;
+      }
+      await wait(POLL_MS);
+    }
+    if (handedOff) {
+      clear();
+    }
+    return new SuccessResponse({ actionID: action.id, actionType: action.actionType, response: null });
+  }
+  function visibleMatch(root, selector) {
+    const matches = Array.from(getElements(root, selector) ?? []);
+    return matches.find(hasBox) ?? matches[0];
+  }
+  function hasBox(element) {
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  }
+
   // src/features/broker-protection/execute.js
-  async function execute(action, inputData, root = document) {
+  async function execute(action, inputData, root = document, { onHandOff = () => {
+  }, onClick, onFill } = {}) {
     try {
       switch (action.actionType) {
         case "navigate":
@@ -26318,12 +26998,12 @@ ul.messages {
         case "extract":
           return await extract(action, data(action, inputData, "userProfile"), root);
         case "click":
-          return click(action, data(action, inputData, "userProfile"), root);
+          return click(action, data(action, inputData, "userProfile"), root, onClick);
         case "expectation":
           return expectation(action, root);
         case "fillForm": {
           const userProfile = inputData?.userProfile ?? null;
-          return fillForm(action, data(action, inputData, "extractedProfile"), root, userProfile);
+          return fillForm(action, data(action, inputData, "extractedProfile"), root, userProfile, onFill);
         }
         case "getCaptchaInfo":
           return await getCaptchaInfo2(action, profileForMatching(inputData), root);
@@ -26335,10 +27015,16 @@ ul.messages {
           return scroll(action, root);
         case "executeScript":
           return await executeScript(action, data(action, inputData, "userProfile"), root);
+        case "userAssist":
+          return await userAssist(action, root, onHandOff);
         default: {
+          const unknown = (
+            /** @type {{ id: string, actionType: string }} */
+            action
+          );
           return new ErrorResponse({
-            actionID: action.id,
-            message: `unimplemented actionType: ${action.actionType}`
+            actionID: unknown.id,
+            message: `unimplemented actionType: ${unknown.actionType}`
           });
         }
       }
@@ -26360,28 +27046,6 @@ ul.messages {
       return data2[source];
     }
     return null;
-  }
-
-  // src/timer-utils.js
-  init_define_import_meta_trackerLookup();
-  var DEFAULT_RETRY_CONFIG = {
-    interval: { ms: 0 },
-    maxAttempts: 1
-  };
-  async function retry(fn, config2 = DEFAULT_RETRY_CONFIG) {
-    let lastResult;
-    const exceptions = [];
-    for (let i = 0; i < config2.maxAttempts; i++) {
-      try {
-        lastResult = await Promise.resolve(fn());
-      } catch (e) {
-        exceptions.push(String(e));
-      }
-      if (lastResult && "success" in lastResult) break;
-      if (i === config2.maxAttempts - 1) break;
-      await new Promise((resolve) => setTimeout(resolve, config2.interval.ms));
-    }
-    return { result: lastResult, exceptions };
   }
 
   // src/features/broker-protection.js
@@ -26425,7 +27089,7 @@ ul.messages {
      */
     async exec(action, data2) {
       const retryConfig = this.retryConfigFor(action);
-      const { result, exceptions } = await retry(() => execute(action, data2, document), retryConfig);
+      const { result, exceptions } = await retry(() => this.runAction(action, data2), retryConfig);
       if (result) {
         if ("success" in result && Array.isArray(result.success.next)) {
           const nextResults = [];
@@ -26442,6 +27106,14 @@ ul.messages {
       return { results: [], exceptions };
     }
     /**
+     * @param {PirAction | UserAssistAction} action
+     * @param {Record<string, any>} data
+     * @return {Promise<ActionResponse>}
+     */
+    runAction(action, data2) {
+      return execute(action, data2, document);
+    }
+    /**
      * @returns {any}
      */
     retryConfigFor(action) {
@@ -26449,11 +27121,47 @@ ul.messages {
     }
   };
   var BrokerProtection = class extends ActionExecutorBase {
+    constructor() {
+      super(...arguments);
+      __publicField(this, "visualize", false);
+    }
     init() {
+      this.visualize = this.getFeatureSettingEnabled("visualizeActions", "disabled");
       this.messaging.subscribe("onActionReceived", async (params) => {
         const { action, data: data2 } = params.state;
         return await this.processActionAndNotify(action, data2);
       });
+    }
+    async exec(action, data2) {
+      const outcome = await super.exec(action, data2);
+      if (this.visualize && (outcome.results.length === 0 || outcome.results.some((result) => "error" in result))) {
+        hide();
+      }
+      return outcome;
+    }
+    /**
+     * @param {PirAction | UserAssistAction} action
+     * @param {Record<string, any>} data
+     * @return {Promise<ActionResponse>}
+     */
+    async runAction(action, data2) {
+      const clicked = [];
+      const filled = [];
+      const response = await execute(action, data2, document, {
+        onHandOff: (actionID) => this.messaging.notify("userTurnNeeded", { actionID }),
+        onClick: this.visualize ? (element) => clicked.push(recordClick(element)) : void 0,
+        onFill: this.visualize ? (element) => filled.push(element) : void 0
+      });
+      if (this.visualize && clicked.length && "success" in response) {
+        void this.presentClicks(clicked);
+      } else if (this.visualize) {
+        await afterAction(action, response, filled).catch((e) => this.log.error("visualizing action failed", e));
+      }
+      return response;
+    }
+    // Not awaited by runAction: the click has already happened, so the step returns without waiting for the drawing, which a page load would cut off.
+    async presentClicks(clicked) {
+      await presentClicks(clicked).catch((e) => this.log.error("visualizing action failed", e));
     }
     /**
      * Define default retry configurations for certain actions
@@ -26718,11 +27426,16 @@ ul.messages {
 
   // src/features/autofill-import.js
   init_define_import_meta_trackerLookup();
+
+  // src/features/autofill-import/constants.js
+  init_define_import_meta_trackerLookup();
+  var OVERLAY_ID = "ddg-password-import-overlay";
+
+  // src/features/autofill-import.js
   var ANIMATION_DURATION_MS = 1e3;
   var ANIMATION_ITERATIONS = Infinity;
   var BACKGROUND_COLOR_START = "rgba(85, 127, 243, 0.10)";
   var BACKGROUND_COLOR_END = "rgba(85, 127, 243, 0.25)";
-  var OVERLAY_ID = "ddg-password-import-overlay";
   var MANAGE_ARCHIVE_DEFAULT_BASE = "/manage/archive";
   var _exportButtonSettings, _settingsButtonSettings, _signInButtonSettings, _exportConfirmButtonSettings, _elementToCenterOn, _currentOverlay, _currentElementConfig, _domLoaded, _processingBookmark, _isBookmarkModalVisible, _tappedElements;
   var AutofillImport = class extends ActionExecutorBase {
@@ -26792,8 +27505,8 @@ ul.messages {
     /**
      * @param {HTMLElement|null} overlay
      */
-    set currentOverlay(overlay) {
-      __privateSet(this, _currentOverlay, overlay);
+    set currentOverlay(overlay2) {
+      __privateSet(this, _currentOverlay, overlay2);
     }
     /**
      * @returns {HTMLElement|null}
@@ -26926,17 +27639,17 @@ ul.messages {
      */
     createOverlayElement(mainElement, style) {
       this.removeOverlayIfNeeded();
-      const overlay = document.createElement("div");
-      overlay.setAttribute("id", OVERLAY_ID);
+      const overlay2 = document.createElement("div");
+      overlay2.setAttribute("id", OVERLAY_ID);
       if (this.elementToCenterOn != null) {
-        this.currentOverlay = overlay;
+        this.currentOverlay = overlay2;
         this.updateOverlayPosition();
         const mainElementRect = mainElement.getBoundingClientRect();
-        overlay.style.width = `${mainElementRect.width}px`;
-        overlay.style.height = `${mainElementRect.height}px`;
-        overlay.style.zIndex = style.zIndex;
-        overlay.style.pointerEvents = "none";
-        document.body.appendChild(overlay);
+        overlay2.style.width = `${mainElementRect.width}px`;
+        overlay2.style.height = `${mainElementRect.height}px`;
+        overlay2.style.zIndex = style.zIndex;
+        overlay2.style.pointerEvents = "none";
+        document.body.appendChild(overlay2);
         document.addEventListener("scroll", this, { passive: true });
       } else {
         this.currentOverlay = null;
@@ -27740,8 +28453,8 @@ ${iframeContent}
     return href && !settings.stripLinkUrls ? `[${trimmedContent}](${href})` : collapseWhitespace(children);
   }
   function isRendered(el) {
-    const hasBox = typeof el.checkVisibility === "function" ? el.checkVisibility() : el.getClientRects().length > 0;
-    if (hasBox) {
+    const hasBox2 = typeof el.checkVisibility === "function" ? el.checkVisibility() : el.getClientRects().length > 0;
+    if (hasBox2) {
       return true;
     }
     const parent = el.parentElement;
@@ -32209,9 +32922,9 @@ ${iframeContent}
      * @param {HTMLElement} button
      * @param {boolean} show
      */
-    _syncOverrideLink(button, show) {
+    _syncOverrideLink(button, show2) {
       const existing = this._overrideLinkFor(button);
-      if (!show || !this._isInternalBuild()) {
+      if (!show2 || !this._isInternalBuild()) {
         existing?.remove();
         return;
       }
@@ -32725,11 +33438,11 @@ ${iframeContent}
     return parts;
   }
   function blockOf(element) {
-    let current = element;
-    while (current.parentElement && /^(inline|contents)/.test(getComputedStyle(current).display)) {
-      current = current.parentElement;
+    let current2 = element;
+    while (current2.parentElement && /^(inline|contents)/.test(getComputedStyle(current2).display)) {
+      current2 = current2.parentElement;
     }
-    return current;
+    return current2;
   }
   function visibleText(range) {
     const root = range.commonAncestorContainer;
@@ -32768,11 +33481,11 @@ ${iframeContent}
     return root instanceof ShadowRoot ? root.host : null;
   }
   function closestComposed(element, selector) {
-    let current = element;
-    while (current) {
-      const match = current.closest(selector);
+    let current2 = element;
+    while (current2) {
+      const match = current2.closest(selector);
       if (match) return match;
-      current = hostOf(current);
+      current2 = hostOf(current2);
     }
     return null;
   }
@@ -34037,7 +34750,7 @@ img { display: block; width: 16px; height: 16px; }
     }
     return false;
   }
-  function isInViewport(target) {
+  function isInViewport2(target) {
     let rect;
     if (target.kind === "run") {
       const first = target.nodes[0];
@@ -34400,10 +35113,10 @@ img { display: block; width: 16px; height: 16px; }
     pickLive(nodes) {
       for (const node of nodes) {
         if ("text" in node) continue;
-        const current = this.live.get(node.id);
-        if (!current || textOf2(node.children).length > textOf2(
+        const current2 = this.live.get(node.id);
+        if (!current2 || textOf2(node.children).length > textOf2(
           /** @type {{ children: ParsedNode[] }} */
-          current.children
+          current2.children
         ).length) {
           this.live.set(node.id, node);
         }
@@ -34419,10 +35132,10 @@ img { display: block; width: 16px; height: 16px; }
      * @param {boolean} [copying] - building a copy: every element in it is a copy too, never a live node
      * @returns {ChildNode[]}
      */
-    into(parent, current, parsed, anchor, copying = false) {
+    into(parent, current2, parsed, anchor, copying = false) {
       const texts = (
         /** @type {Text[]} */
-        current.filter((node) => node.nodeType === TEXT_NODE4)
+        current2.filter((node) => node.nodeType === TEXT_NODE4)
       );
       const next = [];
       for (const item of parsed) {
@@ -34452,7 +35165,7 @@ img { display: block; width: 16px; height: 16px; }
         if (!this.isExcluded(live)) this.into(live, [...live.childNodes], item.children, null);
         next.push(live);
       }
-      for (const node of current) {
+      for (const node of current2) {
         if (node.nodeType !== ELEMENT_NODE4 || next.includes(node)) continue;
         const id = this.elements.indexOf(
           /** @type {Element} */
@@ -34464,13 +35177,13 @@ img { display: block; width: 16px; height: 16px; }
         /** @type {Element} */
         node
       );
-      const firstContent = current.findIndex(isContent);
-      const leading = current.filter((node, i) => !isContent(node) && (firstContent === -1 || i < firstContent));
-      const trailing = current.filter((node, i) => !isContent(node) && firstContent !== -1 && i > firstContent);
+      const firstContent = current2.findIndex(isContent);
+      const leading = current2.filter((node, i) => !isContent(node) && (firstContent === -1 || i < firstContent));
+      const trailing = current2.filter((node, i) => !isContent(node) && firstContent !== -1 && i > firstContent);
       next.unshift(...leading);
       next.push(...trailing);
-      if (!sameList(current, next)) {
-        replaceChildren(parent, current, next, anchor);
+      if (!sameList(current2, next)) {
+        replaceChildren(parent, current2, next, anchor);
       }
       return next;
     }
@@ -34492,9 +35205,9 @@ img { display: block; width: 16px; height: 16px; }
       );
     }
   };
-  function replaceChildren(parent, current, next, anchor) {
+  function replaceChildren(parent, current2, next, anchor) {
     const keep = new Set(next);
-    for (const node of current) {
+    for (const node of current2) {
       if (!keep.has(node) && node.parentNode === parent) ReflectApply(removeChild, parent, [node]);
     }
     for (const node of next) ReflectApply(insertBefore, parent, [node, anchor]);
@@ -34537,7 +35250,7 @@ img { display: block; width: 16px; height: 16px; }
           const serialized = serializeUnit(target);
           const id = __privateWrapper(this, _nextId)._++;
           __privateGet(this, _units).set(id, { target, serialized });
-          units.push({ id, text: serialized.text, html: serialized.html, vp: isInViewport(target) ? 1 : 0 });
+          units.push({ id, text: serialized.text, html: serialized.html, vp: isInViewport2(target) ? 1 : 0 });
         }
       } catch (e) {
         this.log.error("extract failed", e);
@@ -34737,7 +35450,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "integration",
-      contentScopeScriptsVersion: "24.2.0"
+      contentScopeScriptsVersion: "24.3.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
@@ -34839,6 +35552,7 @@ img { display: block; width: 16px; height: 16px; }
   // entry-points/integration.js
   function generateConfig() {
     const topLevelUrl = getTabUrl();
+    const loadFeatures = topLevelUrl?.searchParams.get("load-features")?.split(",");
     return {
       debug: false,
       sessionKey: "randomVal",
@@ -34869,7 +35583,7 @@ img { display: block; width: 16px; height: 16px; }
         // would fail or slow down initialization in the integration test context.
         // autofillPasskeys is Windows-only and globally wraps navigator.credentials.get,
         // so keep it out of the generic integration context as well.
-        enabledFeatures: (platformSupport.integration ?? []).filter(
+        enabledFeatures: loadFeatures ?? (platformSupport.integration ?? []).filter(
           (f) => !["clickToLoad", "brokerProtection", "autofillImport", "autofillPasskeys"].includes(f)
         )
       }
