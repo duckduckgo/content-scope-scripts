@@ -7,6 +7,7 @@
  * @module FeatureMap
  */
 
+import type AdmiralStub from '../features/admiral-stub.js';
 import type ApiManipulation from '../features/api-manipulation.js';
 import type AutofillImport from '../features/autofill-import.js';
 import type AutofillPasskeys from '../features/autofill-passkeys.js';
@@ -65,6 +66,7 @@ import type WindowsPermissionUsage from '../features/windows-permission-usage.js
  * Auto-generated from src/features/*.js
  */
 export interface FeatureMap {
+    admiralStub: AdmiralStub;
     apiManipulation: ApiManipulation;
     autofillImport: AutofillImport;
     autofillPasskeys: AutofillPasskeys;
