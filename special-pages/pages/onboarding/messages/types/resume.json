@@ -15,7 +15,7 @@
     },
     "substep": {
       "type": "string",
-      "description": "The step to open in that path, from the last stepCompleted's next. If it isn't in the path's steps, the page opens the path's first step."
+      "description": "Last stepCompleted.next. If absent from the path's steps, resume at its first step."
     }
   }
 }

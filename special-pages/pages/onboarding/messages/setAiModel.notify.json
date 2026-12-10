@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Set AI Model",
-  "description": "Sent on Next on the aiModel step, including when the user keeps the preselected model. Native maps the id to a model and opens the onboarding Duck.ai chat with it.",
+  "description": "Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat.",
   "type": "object",
   "required": ["model"],
   "properties": {

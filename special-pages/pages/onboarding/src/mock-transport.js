@@ -12,7 +12,6 @@ import { TestTransportConfig } from '@duckduckgo/messaging';
 const url = new URL(window.location.href);
 
 /**
- * The segmented onboarding treatment, as in the tech design: steps up to the reason screen, then one path per reason.
  * @type {Pick<InitResponse, 'steps' | 'paths'>}
  */
 const segmentedInit = {

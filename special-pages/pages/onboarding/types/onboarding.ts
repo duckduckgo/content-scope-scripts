@@ -26,7 +26,7 @@ export type StepID =
   | "keepDuckAI"
   | "newTabMode";
 /**
- * Why the user downloaded the app, picked on the downloadReason step. The shared OnboardingDownloadReason values.
+ * Shared OnboardingDownloadReason value selected on downloadReason.
  */
 export type DownloadReason = "browserPrivately" | "privateAIChat" | "noAI" | "blockAds";
 
@@ -162,7 +162,7 @@ export interface RequestChromeExtensionInstallNotification {
 export interface SetAcceptSomeCookiesNotification {
   method: "setAcceptSomeCookies";
   /**
-   * Sent when the user toggles accepting some cookies on the adBlocking step.
+   * Sent on toggle in adBlocking.
    */
   params: SystemValue;
 }
@@ -184,7 +184,7 @@ export interface SetAiModelNotification {
   params: SetAIModel;
 }
 /**
- * Sent on Next on the aiModel step, including when the user keeps the preselected model. Native maps the id to a model and opens the onboarding Duck.ai chat with it.
+ * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat.
  */
 export interface SetAIModel {
   /**
@@ -205,7 +205,7 @@ export interface SetBookmarksBarNotification {
 export interface SetCookiePopUpProtectionNotification {
   method: "setCookiePopUpProtection";
   /**
-   * Sent when the user toggles cookie pop-up protection on the adBlocking step.
+   * Sent on toggle in adBlocking.
    */
   params: SystemValue;
 }
@@ -228,7 +228,7 @@ export interface SetDownloadReason {
 export interface SetDuckAiEnabledNotification {
   method: "setDuckAiEnabled";
   /**
-   * Sent when the user presses a button on the keepDuckAI step. Native also sets the address bar Duck.ai toggle to the same value.
+   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.
    */
   params: SystemValue;
 }
@@ -245,7 +245,7 @@ export interface SetDuckAiInAddressBarNotification {
 export interface SetHideAIImagesNotification {
   method: "setHideAIImages";
   /**
-   * Sent when the user toggles hiding AI-generated images on the aiSearchSettings step.
+   * Sent on toggle in aiSearchSettings.
    */
   params: SystemValue;
 }
@@ -276,7 +276,7 @@ export interface OnboardingInstallOptions {
 export interface SetSearchAssistNotification {
   method: "setSearchAssist";
   /**
-   * Sent when the user toggles Search Assist on the aiSearchSettings step.
+   * Sent on toggle in aiSearchSettings.
    */
   params: SystemValue;
 }
@@ -479,7 +479,7 @@ export interface Resume {
    */
   path: string;
   /**
-   * The step to open in that path, from the last stepCompleted's next. If it isn't in the path's steps, the page opens the path's first step.
+   * Last stepCompleted.next. If absent from the path's steps, resume at its first step.
    */
   substep: string;
 }
@@ -495,7 +495,7 @@ export interface RequestAIModelsRequest {
  */
 export interface AIModels {
   /**
-   * The models the user can pick, one per model family
+   * One selectable model per family.
    */
   models: AIModel[];
 }
@@ -517,16 +517,10 @@ export interface RequestAISearchSettingsRequest {
   result: AISearchSettings;
 }
 /**
- * Sent before showing the aiSearchSettings step. The current values, which already include the noAI defaults.
+ * Current settings requested before aiSearchSettings, including the applied noAI defaults.
  */
 export interface AISearchSettings {
-  /**
-   * Whether Search Assist is on
-   */
   searchAssist: boolean;
-  /**
-   * Whether AI-generated images are hidden
-   */
   hideAIImages: boolean;
 }
 /**
@@ -537,16 +531,13 @@ export interface RequestAdBlockingSettingsRequest {
   result: AdBlockingSettings;
 }
 /**
- * Sent before showing the adBlocking step. The current values, which already include the blockAds defaults.
+ * Current settings requested before adBlocking, including the applied blockAds defaults.
  */
 export interface AdBlockingSettings {
   /**
-   * Whether YouTube ad blocking is on. The page changes it with setAdBlocking.
+   * Updated through setAdBlocking.
    */
   youTubeAdBlocking: boolean;
-  /**
-   * Whether cookie pop-up protection is on
-   */
   cookiePopUpProtection: boolean;
   /**
    * Whether cookie pop-up protection accepts some cookies
@@ -581,7 +572,7 @@ export interface RequestSearchOrChatModeRequest {
  */
 export interface SearchOrChatMode {
   /**
-   * What the step offers: search only, Duck.ai only, or both. search and duckAi match submitQuery's mode.
+   * search and duckAi match submitQuery's mode.
    */
   mode: "search" | "duckAi" | "both";
 }

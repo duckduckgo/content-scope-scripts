@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "description": "Sent when the user presses a button on the keepDuckAI step. Native also sets the address bar Duck.ai toggle to the same value.",
+  "description": "Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.",
   "allOf": [
     {
       "$ref": "./types/system-value.json"

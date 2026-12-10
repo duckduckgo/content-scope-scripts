@@ -8,7 +8,7 @@
     "mode": {
       "type": "string",
       "enum": ["search", "duckAi", "both"],
-      "description": "What the step offers: search only, Duck.ai only, or both. search and duckAi match submitQuery's mode."
+      "description": "search and duckAi match submitQuery's mode."
     }
   }
 }

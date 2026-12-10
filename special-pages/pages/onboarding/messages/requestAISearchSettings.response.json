@@ -1,17 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "AI Search Settings",
-  "description": "Sent before showing the aiSearchSettings step. The current values, which already include the noAI defaults.",
+  "description": "Current settings requested before aiSearchSettings, including the applied noAI defaults.",
   "type": "object",
   "required": ["searchAssist", "hideAIImages"],
   "properties": {
     "searchAssist": {
-      "type": "boolean",
-      "description": "Whether Search Assist is on"
+      "type": "boolean"
     },
     "hideAIImages": {
-      "type": "boolean",
-      "description": "Whether AI-generated images are hidden"
+      "type": "boolean"
     }
   }
 }

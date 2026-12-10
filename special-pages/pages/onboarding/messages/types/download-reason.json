@@ -2,6 +2,6 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Download Reason",
   "type": "string",
-  "description": "Why the user downloaded the app, picked on the downloadReason step. The shared OnboardingDownloadReason values.",
+  "description": "Shared OnboardingDownloadReason value selected on downloadReason.",
   "enum": ["browserPrivately", "privateAIChat", "noAI", "blockAds"]
 }

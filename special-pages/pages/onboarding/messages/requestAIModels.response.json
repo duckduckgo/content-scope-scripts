@@ -7,7 +7,7 @@
   "properties": {
     "models": {
       "type": "array",
-      "description": "The models the user can pick, one per model family",
+      "description": "One selectable model per family.",
       "items": {
         "title": "AI Model",
         "type": "object",
