@@ -35,6 +35,8 @@ describe('AdmiralStub feature', () => {
         expect(page.admiral.loaded).toBe(true);
         page.admiral = 'replaced';
         expect(typeof page.admiral).toBe('function');
+        expect(() => Object.defineProperty(page, 'admiral', { value: 'replaced' })).toThrowError(TypeError);
+        expect(typeof page.admiral).toBe('function');
     });
 
     it("reports Admiral as loaded with no ad blocker, so Admiral's payload exits", () => {
@@ -44,6 +46,26 @@ describe('AdmiralStub feature', () => {
         admiral('after', 'measure.detected', (result) => calls.push(['after', result.adblocking]));
         admiral('ready', () => calls.push(['ready']));
         expect(calls).toEqual([['cas', true, true], ['after', false], ['ready']]);
+    });
+
+    it("answers the payload's other commands through admiral.a", async () => {
+        const { a } = loadPage().admiral;
+        const calls = [];
+        a.get('_loaded', (value, exists) => calls.push(['get', value.anything, exists]));
+        a.get('missing', (value, exists) => calls.push(['get', value, exists]));
+        a.getOrSet('_loaded', 5, (value, exists) => calls.push(['getOrSet', value.anything, exists]));
+        a.getOrSet('missing', 5, (value, exists) => calls.push(['getOrSet', value, exists]));
+        a.once('targeting.ready', (result) => calls.push(['once', result]));
+        a.after('somethingElse', () => calls.push(['after']));
+        expect(calls).toEqual([
+            ['get', true, true],
+            ['get', undefined, false],
+            ['getOrSet', true, true],
+            ['getOrSet', 5, false],
+            ['once', {}],
+        ]);
+        expect(a.flushUsed()).toEqual([]);
+        await expectAsync(a.triggerEvent()).toBeResolvedTo([]);
     });
 
     it('ignores commands it does not know', () => {
