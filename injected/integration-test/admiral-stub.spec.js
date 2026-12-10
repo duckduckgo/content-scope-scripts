@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { ResultsCollector } from './page-objects/results-collector.js';
 
-const CONFIG = './integration-test/test-pages/admiral-stub/config/config.json';
+const CONFIG_DIR = './integration-test/test-pages/admiral-stub/config';
 const PAGE = '/admiral-stub/pages/index.html';
 
 /**
@@ -13,10 +12,8 @@ const PAGE = '/admiral-stub/pages/index.html';
  * @param {string} state
  */
 async function load(page, projectUse, state) {
-    const config = JSON.parse(readFileSync(CONFIG, 'utf8'));
-    config.features.admiralStub.state = state;
     const collector = ResultsCollector.create(page, projectUse);
-    await collector.load(PAGE, config);
+    await collector.load(PAGE, `${CONFIG_DIR}/${state}.json`);
     return collector;
 }
 

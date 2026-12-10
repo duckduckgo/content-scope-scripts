@@ -11,7 +11,7 @@ This is an npm workspace monorepo with four sub-projects:
 JavaScript features injected into web pages for privacy protections. Features extend `ContentFeature` (which extends `ConfigFeature`) and integrate with remote configuration for per-site enable/disable.
 
 **Features** (in `injected/src/features/`):
-- `admiral-stub` - Defines a stub `window.admiral` so Admiral's adblock wall script exits (Apple)
+- `admiral-stub` - Defines a stub `window.admiral` so Admiral's adblock wall script exits
 - `api-manipulation` - API behavior modifications
 - `autofill-import` - Credential import support
 - `autofill-passkeys` - Routes `navigator.credentials.get()` passkey requests to native autofill
