@@ -11,9 +11,10 @@ import { processTemplateStringWithUserData } from './build-url-transforms.js';
  * @param {Record<string, any>} action
  * @param {Record<string, any>} userData
  * @param {Document | HTMLElement} root
+ * @param {(element: HTMLElement) => void} [onClick]
  * @return {ActionResponse}
  */
-export function click(action, userData, root = document) {
+export function click(action, userData, root = document, onClick) {
     /** @type {Array<any> | null} */
     let elements = [];
 
@@ -71,12 +72,14 @@ export function click(action, userData, root = document) {
         for (let i = 0; i < loopLength; i++) {
             const elem = elements[i];
 
-            if ('disabled' in elem) {
-                if (elem.disabled && !element.failSilently) {
-                    return new ErrorResponse({ actionID: action.id, message: `could not click disabled element ${element.selector}'!` });
-                }
+            const isDisabled = 'disabled' in elem && Boolean(elem.disabled);
+            if (isDisabled && !element.failSilently) {
+                return new ErrorResponse({ actionID: action.id, message: `could not click disabled element ${element.selector}'!` });
             }
             if ('click' in elem && typeof elem.click === 'function') {
+                if (!isDisabled) {
+                    onClick?.(elem);
+                }
                 elem.click();
             }
         }
