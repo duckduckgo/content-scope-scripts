@@ -233,6 +233,7 @@
     firefox: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
     chrome: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
     "chrome-mv3": ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+    "chrome-mv3-isolated": ["messageBridge"],
     integration: ["webDetection", ...baseFeatures, ...otherFeatures]
   };
 
@@ -5017,7 +5018,7 @@
     const importConfig = {
       trackerLookup: void 0,
       injectName: "android-page-translation",
-      contentScopeScriptsVersion: "24.3.0"
+      contentScopeScriptsVersion: "24.4.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

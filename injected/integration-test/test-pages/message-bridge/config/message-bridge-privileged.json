@@ -1,0 +1,18 @@
+{
+  "readme": "This config is used to test the message bridge on a privileged domain, where navigator.duckduckgo is set up when the script loads.",
+  "version": 1,
+  "unprotectedTemporary": [],
+  "features": {
+    "navigatorInterface": {
+      "state": "enabled",
+      "exceptions": [],
+      "settings": {
+        "privilegedDomains": [
+          {
+            "domain": "localhost"
+          }
+        ]
+      }
+    }
+  }
+}

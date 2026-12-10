@@ -1,6 +1,6 @@
 /**
- * Messaging for Chrome MV3 extension pages, such as the New Tab Page. The extension's background
- * service worker is the host platform.
+ * Messaging for Chrome MV3 extension pages, such as the New Tab Page, and the message bridge
+ * content script. The extension's background service worker is the host platform.
  *
  * ## Background integration
  *
@@ -21,6 +21,12 @@
  *
  * ```js
  * chrome.runtime.sendMessage({ context, featureName, subscriptionName, params });
+ * ```
+ *
+ * and sends it to one document for the message bridge:
+ *
+ * ```js
+ * chrome.tabs.sendMessage(tabId, { context, featureName, subscriptionName, params }, { documentId });
  * ```
  *
  * @module Extension Messaging
