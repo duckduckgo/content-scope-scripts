@@ -68,6 +68,14 @@ describe('AdmiralStub feature', () => {
         await expectAsync(a.triggerEvent()).toBeResolvedTo([]);
     });
 
+    it('skips callbacks that are not functions through admiral.a', () => {
+        const { a } = loadPage().admiral;
+        expect(() => a.get('_loaded', 'not a function')).not.toThrow();
+        expect(() => a.getOrSet('_loaded', 5, 'not a function')).not.toThrow();
+        expect(() => a.after('measure.detected', 'not a function')).not.toThrow();
+        expect(() => a.ready('not a function')).not.toThrow();
+    });
+
     it('ignores commands it does not know', () => {
         const { admiral } = loadPage();
         expect(admiral('somethingNew', 1, 2)).toBeUndefined();
