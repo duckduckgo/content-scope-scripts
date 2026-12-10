@@ -54,14 +54,27 @@ describe('Features definition', () => {
         expect(missing).toEqual([]);
     });
 
-    it('loads only `cookie` before `webDetection`, so it captures native APIs before other features replace them', () => {
+    it('loads only `cookie` and the web detection features before each web detection feature, so they capture native APIs before other features replace them', () => {
+        /** @type {import('../src/features.js').FeatureName[]} */
+        const webDetectionFeatures = ['webDetection', 'webDetectionMainWorld'];
+        const allowedBefore = ['cookie', ...webDetectionFeatures];
         for (const [platform, features] of Object.entries(platformSupport)) {
-            if (!features.includes('webDetection')) continue;
-            const before = features.slice(0, features.indexOf('webDetection'));
-            expect(before.filter((name) => name !== 'cookie'))
-                .withContext(platform)
-                .toEqual([]);
+            for (const feature of webDetectionFeatures) {
+                if (!features.includes(feature)) continue;
+                const before = features.slice(0, features.indexOf(feature));
+                expect(before.filter((name) => !allowedBefore.includes(name)))
+                    .withContext(`${platform} ${feature}`)
+                    .toEqual([]);
+            }
         }
+    });
+
+    it('bundles `webDetectionMainWorld` only in `apple`, first, as the other platforms run `webDetection` in the page world', () => {
+        const bundles = Object.entries(platformSupport)
+            .filter(([, features]) => features.includes('webDetectionMainWorld'))
+            .map(([platform]) => platform);
+        expect(bundles).toEqual(['apple']);
+        expect(platformSupport.apple[0]).toBe('webDetectionMainWorld');
     });
 });
 

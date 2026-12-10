@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Prompt Suggestion Clicked",
+  "description": "Sent when the user clicks a prompt suggestion chip, which fills the input without sending.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["set", "id"],
+  "properties": {
+    "set": { "$ref": "./types/prompt-suggestion-set.json" },
+    "id": { "type": "string" }
+  }
+}

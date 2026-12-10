@@ -458,25 +458,38 @@ test.describe('onboarding v4', () => {
     test.describe('Given the Top Sites picker is in steps', () => {
         const gmail = { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail' };
         const youtube = { id: 'youtube', url: 'https://www.youtube.com', title: 'YouTube' };
-        const wikipedia = { id: 'wikipedia', url: 'https://en.wikipedia.org', title: 'Wikipedia' };
+        const netflix = { id: 'netflix', url: 'https://www.netflix.com', title: 'Netflix' };
 
-        test('A yes shows the picker with existing favorites locked, and Add sends the other picks', async ({ page }, workerInfo) => {
+        test('Existing favorites start unpicked, and Add leaves them out of the picks it sends', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             onboarding.withTopSitesPickerAnswer({ show: true, existingFavorites: ['https://www.youtube.com'] });
             await onboarding.goToStepBeforeTopSitesPicker();
             await page.getByRole('button', { name: 'Next' }).click();
 
             const youtubeSwitch = page.getByRole('switch', { name: 'YouTube', exact: true });
-            await expect(youtubeSwitch).toBeDisabled();
-            await expect(youtubeSwitch).toHaveAttribute('aria-checked', 'true');
+            await expect(youtubeSwitch).toBeEnabled();
+            await expect(youtubeSwitch).toHaveAttribute('aria-checked', 'false');
             await onboarding.didFireStepCompleted({ id: 'customize', next: 'topSitesPicker' });
 
-            await page.getByRole('switch', { name: 'Wikipedia', exact: true }).click();
+            await youtubeSwitch.click();
+            await page.getByRole('switch', { name: 'Netflix', exact: true }).click();
             await page.getByRole('switch', { name: 'Gmail', exact: true }).click();
             await page.getByRole('button', { name: 'Add to Favorites' }).click();
 
             await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
-            await onboarding.didAddFavorites([gmail, wikipedia]);
+            await onboarding.didAddFavorites([gmail, netflix]);
+        });
+
+        test('Picking only existing favorites moves on without adding favorites', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: true, existingFavorites: ['https://www.youtube.com'] });
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await page.getByRole('button', { name: 'Next' }).click();
+            await page.getByRole('switch', { name: 'YouTube', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didNotAddFavorites();
         });
 
         test('Skip moves on without adding favorites', async ({ page }, workerInfo) => {
