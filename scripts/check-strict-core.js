@@ -13,6 +13,7 @@ const CORE_FILES = new Set([
     'injected/entry-points/android.js',
     'injected/entry-points/apple.js',
     'injected/entry-points/extension-mv3.js',
+    'injected/entry-points/extension-mv3-isolated.js',
     'injected/entry-points/integration.js',
     'injected/entry-points/windows.js',
     'injected/src/canvas.js',

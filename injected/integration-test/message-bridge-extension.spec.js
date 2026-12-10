@@ -4,30 +4,19 @@ import { test, expect } from '@playwright/test';
 import { mockExtensionMessaging } from '@duckduckgo/messaging/lib/test-utils.mjs';
 import { ResultsCollector } from './page-objects/results-collector.js';
 
-const CONFIG = readFileSync('integration-test/test-pages/message-bridge/config/message-bridge-enabled.json', 'utf8');
-const PRIVILEGED_CONFIG = (() => {
-    const config = JSON.parse(CONFIG);
-    config.features.navigatorInterface.settings = { privilegedDomains: [{ domain: 'localhost' }] };
-    return JSON.stringify(config);
-})();
+const CONFIG_DIR = 'integration-test/test-pages/message-bridge/config';
 /**
  * @param {string} path
- * @param {string} [config]
+ * @param {string} configFile
  */
-const bundle = (path, config = CONFIG) =>
+const bundle = (path, configFile) =>
     readFileSync(path, 'utf8')
-        .replace('$BUNDLED_CONFIG$', () => config)
+        .replace('$BUNDLED_CONFIG$', () => readFileSync(`${CONFIG_DIR}/${configFile}`, 'utf8'))
         .replace('$TRACKER_LOOKUP$', '{}');
-const MAIN = bundle('../build/chrome-mv3/inject.js');
-const MAIN_PRIVILEGED = bundle('../build/chrome-mv3/inject.js', PRIVILEGED_CONFIG);
-/**
- * @param {{ exampleFeature: string }} featureSettings
- */
-const isolated = (featureSettings) => {
-    const config = JSON.parse(CONFIG);
-    config.features.messageBridge.settings = featureSettings;
-    return bundle('../build/chrome-mv3/isolated.js', JSON.stringify(config));
-};
+const MAIN = bundle('../build/chrome-mv3/inject.js', 'message-bridge-enabled.json');
+const MAIN_PRIVILEGED = bundle('../build/chrome-mv3/inject.js', 'message-bridge-privileged.json');
+const ISOLATED = bundle('../build/chrome-mv3/isolated.js', 'message-bridge-enabled.json');
+const ISOLATED_DISABLED = bundle('../build/chrome-mv3/isolated.js', 'message-bridge-disabled.json');
 
 function mockExtensionContentScript() {
     const site = { domain: location.hostname, isBroken: false, allowlisted: false };
@@ -46,17 +35,15 @@ function mockExtensionContentScript() {
 
 /**
  * @param {ResultsCollector} collector
- * @param {{ exampleFeature: string }} featureSettings
- * @param {string} [main]
- * @param {() => void} [pageScript]
+ * @param {{ isolated?: string, main?: string, pageScript?: () => void }} [scripts]
  */
-async function setup(collector, featureSettings, main = MAIN, pageScript) {
+async function setup(collector, { isolated = ISOLATED, main = MAIN, pageScript } = {}) {
     const { page } = collector;
     await page.addInitScript(mockExtensionMessaging, {
         messagingContext: collector.messagingContext('exampleFeature'),
         responses: { sampleData: { ghi: 'jkl' } },
     });
-    await page.addInitScript({ content: isolated(featureSettings) });
+    await page.addInitScript({ content: isolated });
     await page.addInitScript(mockExtensionContentScript);
     await page.addInitScript({ content: main });
     if (pageScript) await page.addInitScript(pageScript);
@@ -83,7 +70,7 @@ async function waitForBridge(page) {
 test.describe('Message bridge in the embedded extension', () => {
     test('answers a request from the page', async ({ page }, testInfo) => {
         const collector = ResultsCollector.create(page, testInfo.project.use);
-        await setup(collector, { exampleFeature: 'enabled' });
+        await setup(collector);
         await waitForBridge(page);
 
         const result = await page.evaluate(() =>
@@ -96,7 +83,7 @@ test.describe('Message bridge in the embedded extension', () => {
     });
 
     test('answers a request on a privileged domain', async ({ page }, testInfo) => {
-        await setup(ResultsCollector.create(page, testInfo.project.use), { exampleFeature: 'enabled' }, MAIN_PRIVILEGED);
+        await setup(ResultsCollector.create(page, testInfo.project.use), { main: MAIN_PRIVILEGED });
         await waitForBridge(page);
 
         const result = await page.evaluate(() =>
@@ -107,10 +94,13 @@ test.describe('Message bridge in the embedded extension', () => {
     });
 
     test("is there for the page's first script", async ({ page }, testInfo) => {
-        await setup(ResultsCollector.create(page, testInfo.project.use), { exampleFeature: 'enabled' }, MAIN_PRIVILEGED, () => {
-            /** @type {any} */ (window).__firstScript = /** @type {any} */ (navigator).duckduckgo
-                .createMessageBridge('exampleFeature')
-                .request('sampleData');
+        await setup(ResultsCollector.create(page, testInfo.project.use), {
+            main: MAIN_PRIVILEGED,
+            pageScript: () => {
+                /** @type {any} */ (window).__firstScript = /** @type {any} */ (navigator).duckduckgo
+                    .createMessageBridge('exampleFeature')
+                    .request('sampleData');
+            },
         });
 
         expect(await page.evaluate(() => /** @type {any} */ (window).__firstScript)).toStrictEqual({ ghi: 'jkl' });
@@ -118,7 +108,7 @@ test.describe('Message bridge in the embedded extension', () => {
 
     test('delivers a push from the background to a subscription', async ({ page }, testInfo) => {
         const collector = ResultsCollector.create(page, testInfo.project.use);
-        await setup(collector, { exampleFeature: 'enabled' });
+        await setup(collector);
         await waitForBridge(page);
 
         await page.evaluate(() => {
@@ -134,7 +124,7 @@ test.describe('Message bridge in the embedded extension', () => {
     });
 
     test('does not install a bridge for a feature the config disables', async ({ page }, testInfo) => {
-        await setup(ResultsCollector.create(page, testInfo.project.use), { exampleFeature: 'disabled' });
+        await setup(ResultsCollector.create(page, testInfo.project.use), { isolated: ISOLATED_DISABLED });
         await page.waitForTimeout(200);
 
         const installed = await page.evaluate(() => {
