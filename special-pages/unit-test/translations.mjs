@@ -19,16 +19,6 @@ describe('applying string replacements for translations', () => {
         const expected = 'ab e f';
         deepEqual(actual, expected);
     });
-    it('turns ICU doubled apostrophes into one', () => {
-        const actual = apply("Door op ''{actionLabel}'' te klikken", { actionLabel: 'Vragen' });
-        const expected = "Door op 'Vragen' te klikken";
-        deepEqual(actual, expected);
-    });
-    it('leaves doubled apostrophes in replacement values alone', () => {
-        const actual = apply('ab {c}', { c: "d''e" });
-        const expected = "ab d''e";
-        deepEqual(actual, expected);
-    });
     it('ignores non-string replacements', () => {
         const actual = apply('ab {c}', { c: null });
         const expected = 'ab ';

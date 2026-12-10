@@ -10,8 +10,7 @@ export function apply(subject, replacements, textLength = 1) {
     // if no string is provided, just return an empty string (this will cover empty strings too)
     if (typeof subject !== 'string' || subject.length === 0) return '';
 
-    // Smartling exports ICU MessageFormat, where a literal apostrophe next to a placeholder is written as ''
-    let out = subject.replaceAll("''", "'");
+    let out = subject;
 
     // only replace `{...}` if the object is present
     if (replacements) {

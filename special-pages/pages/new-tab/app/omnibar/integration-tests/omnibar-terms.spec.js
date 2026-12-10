@@ -119,24 +119,6 @@ test.describe('omnibar terms disclaimer', () => {
         expect(await omnibar.lastSubmitChatParams(2)).toEqual({ chat: 'pasta', target: 'same-tab' });
     });
 
-    test('puts the button label into translated disclaimers', async ({ page }, workerInfo) => {
-        const { ntp, omnibar } = setup(page, workerInfo);
-        await ntp.reducedMotion();
-        await ntp.openPage({ additional: { ...requiresTerms, locale: 'pl' } });
-        await omnibar.ready();
-
-        await expect(omnibar.noticeDrawer()).toContainText('Klikając „Zapytaj”, akceptujesz');
-    });
-
-    test('turns doubled apostrophes from Smartling into one', async ({ page }, workerInfo) => {
-        const { ntp, omnibar } = setup(page, workerInfo);
-        await ntp.reducedMotion();
-        await ntp.openPage({ additional: { ...requiresTerms, locale: 'nl' } });
-        await omnibar.ready();
-
-        await expect(omnibar.noticeDrawer()).toContainText("Door op 'Vragen' te klikken");
-    });
-
     test('the link opens the Privacy Policy and Terms of Service', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
