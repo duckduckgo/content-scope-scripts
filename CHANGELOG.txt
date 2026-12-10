@@ -1,1 +1,1 @@
-- Add an isolated-world message bridge build for the embedded extension (#3267)
+- Add an admiralStub feature (#3311)
