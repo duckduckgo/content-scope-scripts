@@ -3,7 +3,7 @@ import { NewtabPage } from '../../../integration-tests/new-tab.page.js';
 import { OmnibarPage } from './omnibar.page.js';
 
 const requiresTerms = { 'omnibar.mode': 'ai', 'omnibar.requiresAiTermsAcceptance': 'true' };
-const askDisclaimer = "DuckDuckGo anonymizes your chats. By clicking 'Ask' you agree to our Privacy Policy and Terms of Service.";
+const askDisclaimer = 'DuckDuckGo anonymizes your chats. By clicking ‘Ask’ you agree to our Privacy Policy and Terms of Service.';
 
 /** @param {import('@playwright/test').Page} page @param {import('@playwright/test').TestInfo} workerInfo */
 function setup(page, workerInfo) {
@@ -85,7 +85,7 @@ test.describe('omnibar terms disclaimer', () => {
         await omnibar.createImageMenuItem().click();
 
         await expect(omnibar.noticeDrawer()).toHaveText(
-            "DuckDuckGo anonymizes your chats. By clicking 'Create' you agree to our Privacy Policy and Terms of Service.",
+            'DuckDuckGo anonymizes your chats. By clicking ‘Create’ you agree to our Privacy Policy and Terms of Service.',
         );
 
         await omnibar.imageGenerationInput().fill('a neon duck');
@@ -117,6 +117,24 @@ test.describe('omnibar terms disclaimer', () => {
         await omnibar.chatInput().fill('pasta');
         await omnibar.chatSubmitButton().click();
         expect(await omnibar.lastSubmitChatParams(2)).toEqual({ chat: 'pasta', target: 'same-tab' });
+    });
+
+    test('puts the button label into translated disclaimers', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.reducedMotion();
+        await ntp.openPage({ additional: { ...requiresTerms, locale: 'pl' } });
+        await omnibar.ready();
+
+        await expect(omnibar.noticeDrawer()).toContainText('Klikając „Zapytaj”, akceptujesz');
+    });
+
+    test('turns doubled apostrophes from Smartling into one', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.reducedMotion();
+        await ntp.openPage({ additional: { ...requiresTerms, locale: 'nl' } });
+        await omnibar.ready();
+
+        await expect(omnibar.noticeDrawer()).toContainText("Door op 'Vragen' te klikken");
     });
 
     test('the link opens the Privacy Policy and Terms of Service', async ({ page }, workerInfo) => {
