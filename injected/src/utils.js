@@ -984,6 +984,7 @@ export const platformSpecificFeatures = [
     'print',
     'webInterferenceDetection',
     'webDetection',
+    'webDetectionMainWorld',
     'webEvents',
     'detectorPerf',
     'pageObserver',
