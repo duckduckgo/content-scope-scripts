@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Sent when the user toggles cookie pop-up protection on the adBlocking step.",
+  "allOf": [
+    {
+      "$ref": "./types/system-value.json"
+    }
+  ]
+}

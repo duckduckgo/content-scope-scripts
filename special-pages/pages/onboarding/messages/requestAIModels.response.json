@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AI Models",
+  "description": "Sent before showing the aiModel step. Native answers from memory, with the fetched list or a built-in fallback. The page shows one card per known id, ignores unknown ids, and preselects chatgpt, else the first.",
+  "type": "object",
+  "required": ["models"],
+  "properties": {
+    "models": {
+      "type": "array",
+      "description": "The models the user can pick, one per model family",
+      "items": {
+        "title": "AI Model",
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model family, e.g. \"chatgpt\", \"claude\" or \"gemma\". The page picks the icon by id and sends it back in setAiModel."
+          },
+          "name": {
+            "type": "string",
+            "description": "The label to show, e.g. \"ChatGPT\""
+          }
+        }
+      }
+    }
+  }
+}

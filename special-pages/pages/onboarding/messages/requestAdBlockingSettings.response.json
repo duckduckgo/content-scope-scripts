@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Ad Blocking Settings",
+  "description": "Sent before showing the adBlocking step. The current values, which already include the blockAds defaults.",
+  "type": "object",
+  "required": ["youTubeAdBlocking", "cookiePopUpProtection", "acceptSomeCookies"],
+  "properties": {
+    "youTubeAdBlocking": {
+      "type": "boolean",
+      "description": "Whether YouTube ad blocking is on. The page changes it with setAdBlocking."
+    },
+    "cookiePopUpProtection": {
+      "type": "boolean",
+      "description": "Whether cookie pop-up protection is on"
+    },
+    "acceptSomeCookies": {
+      "type": "boolean",
+      "description": "Whether cookie pop-up protection accepts some cookies"
+    }
+  }
+}

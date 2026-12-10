@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Search Or Chat Mode",
+  "description": "Sent before showing the searchOrChat step, for treatment and control. Native picks the mode from the path and the user's earlier answers.",
+  "type": "object",
+  "required": ["mode"],
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": ["search", "duckAi", "both"],
+      "description": "What the step offers: search only, Duck.ai only, or both. search and duckAi match submitQuery's mode."
+    }
+  }
+}

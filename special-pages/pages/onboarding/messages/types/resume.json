@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Resume",
+  "description": "Where to reopen onboarding after a relaunch or reload mid-path. The page uses it only when paths has an entry for step with path in it; otherwise it starts from the beginning. The page doesn't send setDownloadReason again on resume.",
+  "type": "object",
+  "required": ["step", "path", "substep"],
+  "properties": {
+    "step": {
+      "type": "string",
+      "description": "The step that branched, e.g. \"downloadReason\""
+    },
+    "path": {
+      "type": "string",
+      "description": "The option the user picked on that step, e.g. \"privateAIChat\""
+    },
+    "substep": {
+      "type": "string",
+      "description": "The step to open in that path, from the last stepCompleted's next. If it isn't in the path's steps, the page opens the path's first step."
+    }
+  }
+}
