@@ -181,7 +181,7 @@
     "description" : "First line of the Duck.ai terms disclaimer shown under the Duck.ai chat input until the user accepts Duck.ai's terms. Followed on the next line by omnibar_termsDisclaimerAgree."
   },
   "omnibar_termsDisclaimerAgree" : {
-    "title" : "Door op '''{'actionLabel'}'' te klikken, ga je akkoord met ons <a>privacybeleid en onze servicevoorwaarden</a>.",
+    "title" : "Door op ''{actionLabel}' te klikken, ga je akkoord met ons <a>privacybeleid en onze servicevoorwaarden</a>.",
     "note" : "Second line of the Duck.ai terms disclaimer, shown below omnibar_termsDisclaimerAnonymized. {actionLabel} is replaced with the label of the send button: omnibar_termsAskButtonLabel ('Ask') for chat, or omnibar_termsCreateButtonLabel ('Create') for image creation. Keep {actionLabel} unchanged, inside your language's quotation marks. The <a> tag is a link to the Privacy Policy and Terms of Service page, please preserve it."
   },
   "omnibar_termsAskButtonLabel" : {
@@ -664,6 +664,14 @@
     "title" : "Visualiseer een moderne woonkamer.",
     "description" : "The message sent to Duck.ai's image generator when the Design Your Space card is selected."
   },
+  "omnibar_modelBadgePlus" : {
+    "title" : "Plus",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
+  },
+  "omnibar_modelBadgePro" : {
+    "title" : "Pro",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
+  },
   "nextStepsList_sectionTitle" : {
     "title" : "Volgende stappen",
     "note" : "Text that goes in the Next Steps bubble label above the card"
@@ -1111,13 +1119,5 @@
   "activity_show_less_history" : {
     "title" : "Aanvullende gegevens verbergen",
     "note" : "Button label that hides the expanded browsing history items."
-  },
-  "omnibar_modelBadgePlus" : {
-    "title" : "Plus",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
-  },
-  "omnibar_modelBadgePro" : {
-    "title" : "Pro",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
   }
 }
