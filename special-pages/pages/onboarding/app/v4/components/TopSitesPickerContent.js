@@ -17,6 +17,27 @@ import styles from './TopSitesPickerContent.module.css';
 const SECTIONS = ['email', 'popular'];
 
 /**
+ * The site's bundled icon, named by its id. Native reads the same file to seed the favicon cache. Every id should
+ * have one, but if a native list breaks that contract the site's first letter stands in when the file fails to load.
+ * Not FaviconWithState: that one expects native favicon URLs and globe fallbacks, and draws its own letter tile.
+ *
+ * @param {object} props
+ * @param {TopSitesPickerSite} props.site
+ */
+function SiteIcon({ site }) {
+    const [failed, setFailed] = useState(false);
+    if (failed) return site.title.charAt(0);
+    return (
+        <img
+            class={styles.favicon}
+            src={`assets/img/v4/top-sites/${encodeURIComponent(site.id)}.png`}
+            alt=""
+            onError={() => setFailed(true)}
+        />
+    );
+}
+
+/**
  * @param {object} props
  * @param {TopSitesPickerStep} props.step
  * @param {(params: AddFavoritesParams) => void} props.addFavorites
@@ -42,11 +63,12 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
     };
 
     const add = () => {
-        const [first, ...rest] = picks.map(({ id, url, title }) => ({ id, url, title }));
-        if (finished.current || !first) return;
+        if (finished.current || pickedIds.length === 0) return;
         finished.current = true;
         setDone(true);
-        addFavorites({ favorites: [first, ...rest] });
+        // Selected sites the user already has as favorites are left out, so a pick of only those doesn't add anything
+        const [first, ...rest] = picks.map(({ id, url, title }) => ({ id, url, title }));
+        if (first) addFavorites({ favorites: [first, ...rest] });
         advance();
     };
 
@@ -68,8 +90,8 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
         reddit: t('topSitesPicker_site_reddit'),
         amazon: t('topSitesPicker_site_amazon'),
         facebook: t('topSitesPicker_site_facebook'),
-        bbcNews: t('topSitesPicker_site_bbcNews'),
         netflix: t('topSitesPicker_site_netflix'),
+        wikipedia: t('topSitesPicker_site_wikipedia'),
     };
 
     return (
@@ -85,8 +107,7 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                         </div>
                         <div class={cn(styles.sites, styles[section])}>
                             {sectionSites.map((site, index) => {
-                                const existing = existingIds.includes(site.id);
-                                const on = existing || pickedIds.includes(site.id);
+                                const on = pickedIds.includes(site.id);
                                 const description = siteDescriptions[site.id];
                                 const titleId = `${idPrefix}-${section}-${index}-title`;
                                 const descriptionId = `${idPrefix}-${section}-${index}-description`;
@@ -100,11 +121,11 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                                         aria-describedby={description ? descriptionId : undefined}
                                         class={styles.site}
                                         data-on={on}
-                                        disabled={done || existing}
+                                        disabled={done}
                                         onClick={() => toggle(site)}
                                     >
                                         <span class={styles.icon} aria-hidden="true">
-                                            {site.title.charAt(0)}
+                                            <SiteIcon site={site} />
                                             <span class={cn(styles.badge, styles.plus)}>
                                                 <PlusBadge />
                                             </span>
@@ -133,7 +154,7 @@ export function TopSitesPickerContent({ step, addFavorites, advance }) {
                 <Button variant="secondary" onClick={skip} disabled={done}>
                     {t('topSitesPicker_skip')}
                 </Button>
-                <Button variant="primary" onClick={add} disabled={done || picks.length === 0}>
+                <Button variant="primary" onClick={add} disabled={done || pickedIds.length === 0}>
                     {t('topSitesPicker_add')}
                 </Button>
             </div>

@@ -51,6 +51,7 @@ import type TrackerProtection from '../features/tracker-protection.js';
 import type UaChBrands from '../features/ua-ch-brands.js';
 import type WebCompat from '../features/web-compat.js';
 import type WebDetection from '../features/web-detection.js';
+import type WebDetectionMainWorld from '../features/web-detection-main-world.js';
 import type WebEvents from '../features/web-events.js';
 import type WebInterferenceDetection from '../features/web-interference-detection.js';
 import type WebTelemetry from '../features/web-telemetry.js';
@@ -105,6 +106,7 @@ export interface FeatureMap {
     uaChBrands: UaChBrands;
     webCompat: WebCompat;
     webDetection: WebDetection;
+    webDetectionMainWorld: WebDetectionMainWorld;
     webEvents: WebEvents;
     webInterferenceDetection: WebInterferenceDetection;
     webTelemetry: WebTelemetry;

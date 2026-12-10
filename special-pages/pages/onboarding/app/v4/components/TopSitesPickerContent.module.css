@@ -40,7 +40,7 @@
 .heading {
     margin: 0;
     color: var(--top-sites-picker-text-primary);
-    font-size: calc(15 * var(--px-in-rem));
+    font-size: calc(17 * var(--px-in-rem));
     font-weight: 700;
     line-height: calc(18 * var(--px-in-rem));
     text-box-trim: trim-both;
@@ -50,8 +50,9 @@
 .description {
     margin: 0;
     color: var(--top-sites-picker-text-secondary);
-    font-size: calc(14 * var(--px-in-rem));
+    font-size: calc(15 * var(--px-in-rem));
     line-height: calc(17 * var(--px-in-rem));
+    text-wrap: pretty;
     text-box-trim: trim-both;
     text-box-edge: cap alphabetic;
 }
@@ -80,6 +81,8 @@
     font-family: var(--font-product);
     text-align: left;
     cursor: pointer;
+    box-shadow: inset 0 0 0 2px transparent;
+    transition: box-shadow 150ms ease-out;
 
     .email > & {
         gap: var(--sp-3); /* 12px */
@@ -109,23 +112,30 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 50px;
-    height: 50px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     background: var(--top-sites-picker-icon-background);
+    /* Text styles for the first-letter fallback when a site has no bundled icon */
     color: rgba(0, 0, 0, 0.84);
     font-size: calc(20 * var(--px-in-rem));
     font-weight: 700;
+}
 
-    .email & {
-        width: 48px;
-        height: 48px;
-    }
+/* The files are 64px, so 2x at this size */
+.favicon {
+    display: block;
+    width: 32px;
+    height: 32px;
 }
 
 .badge {
     position: absolute;
-    display: none;
+    opacity: 0;
+    transform: scale(0.8);
+    transition:
+        opacity 150ms ease-out,
+        transform 150ms ease-out;
 
     & > svg {
         display: block;
@@ -134,21 +144,33 @@
 
 .check {
     top: -8px;
-    left: 30px;
+    left: 32px;
     color: var(--ds-accent-secondary);
 
     .site[data-on='true'] & {
-        display: block;
+        opacity: 1;
+        transform: none;
+    }
+
+    /* Unchecking while hovered: hold the check until the plus underneath is in, so the swap never shows through */
+    .site:hover:not(:disabled, [data-on='true']) & {
+        transition-delay: 150ms;
     }
 }
 
 .plus {
     top: -6.33px;
-    left: 31.67px;
+    left: 33.67px;
     color: var(--top-sites-picker-plus-fill);
 
     .site:hover:not(:disabled, [data-on='true']) & {
-        display: block;
+        opacity: 1;
+        transform: none;
+    }
+
+    /* Checking: hold the plus until the check on top of it is in, so the swap never shows through */
+    .site[data-on='true'] & {
+        transition-delay: 150ms;
     }
 }
 
@@ -165,7 +187,7 @@
 }
 
 .title {
-    font-size: calc(14 * var(--px-in-rem));
+    font-size: calc(15 * var(--px-in-rem));
     font-weight: 700;
     line-height: calc(18 * var(--px-in-rem));
     text-box-trim: trim-both;
@@ -174,10 +196,18 @@
 
 .siteDescription {
     color: var(--top-sites-picker-text-secondary);
-    font-size: calc(12 * var(--px-in-rem));
-    line-height: calc(17 * var(--px-in-rem));
+    font-size: calc(13 * var(--px-in-rem));
+    line-height: calc(16 * var(--px-in-rem));
+    text-wrap: pretty;
     text-box-trim: trim-both;
     text-box-edge: cap alphabetic;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site,
+    .badge {
+        transition: none;
+    }
 }
 
 .actions {
