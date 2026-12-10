@@ -1,6 +1,8 @@
 // Scripts are added in the extension's registration order. Mocks stand in for chrome.runtime and the extension's content script.
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { mockExtensionMessaging } from '@duckduckgo/messaging/lib/test-utils.mjs';
+import { ResultsCollector } from './page-objects/results-collector.js';
 
 const CONFIG = readFileSync('integration-test/test-pages/message-bridge/config/message-bridge-enabled.json', 'utf8');
 const PRIVILEGED_CONFIG = (() => {
@@ -27,32 +29,6 @@ const isolated = (featureSettings) => {
     return bundle('../build/chrome-mv3/isolated.js', JSON.stringify(config));
 };
 
-function mockChromeRuntime() {
-    /** @type {any[]} */
-    const outgoing = [];
-    /** @type {((msg: any) => void)[]} */
-    const portListeners = [];
-    /** @type {((msg: any) => void)[]} */
-    const runtimeListeners = [];
-    const port = {
-        onMessage: { addListener: (/** @type {any} */ fn) => portListeners.push(fn) },
-        onDisconnect: { addListener() {}, removeListener() {} },
-        postMessage(/** @type {any} */ msg) {
-            outgoing.push(msg);
-            const { context, featureName, id } = msg;
-            if (id) setTimeout(() => portListeners.forEach((fn) => fn({ context, featureName, id, result: { ghi: 'jkl' } })));
-        },
-    };
-    /** @type {any} */ (window).chrome = {
-        runtime: {
-            onMessage: { addListener: (/** @type {any} */ fn) => runtimeListeners.push(fn) },
-            connect: () => port,
-        },
-    };
-    /** @type {any} */ (window).__outgoing = outgoing;
-    /** @type {any} */ (window).__push = (/** @type {any} */ msg) => runtimeListeners.forEach((fn) => fn(msg));
-}
-
 function mockExtensionContentScript() {
     const site = { domain: location.hostname, isBroken: false, allowlisted: false };
     addEventListener('ddg-secret', (e) => {
@@ -69,13 +45,17 @@ function mockExtensionContentScript() {
 }
 
 /**
- * @param {import('@playwright/test').Page} page
+ * @param {ResultsCollector} collector
  * @param {{ exampleFeature: string }} featureSettings
  * @param {string} [main]
  * @param {() => void} [pageScript]
  */
-async function setup(page, featureSettings, main = MAIN, pageScript) {
-    await page.addInitScript(mockChromeRuntime);
+async function setup(collector, featureSettings, main = MAIN, pageScript) {
+    const { page } = collector;
+    await page.addInitScript(mockExtensionMessaging, {
+        messagingContext: collector.messagingContext('exampleFeature'),
+        responses: { sampleData: { ghi: 'jkl' } },
+    });
     await page.addInitScript({ content: isolated(featureSettings) });
     await page.addInitScript(mockExtensionContentScript);
     await page.addInitScript({ content: main });
@@ -101,21 +81,22 @@ async function waitForBridge(page) {
 }
 
 test.describe('Message bridge in the embedded extension', () => {
-    test('answers a request from the page', async ({ page }) => {
-        await setup(page, { exampleFeature: 'enabled' });
+    test('answers a request from the page', async ({ page }, testInfo) => {
+        const collector = ResultsCollector.create(page, testInfo.project.use);
+        await setup(collector, { exampleFeature: 'enabled' });
         await waitForBridge(page);
 
         const result = await page.evaluate(() =>
             /** @type {any} */ (navigator).duckduckgo.createMessageBridge('exampleFeature').request('sampleData'),
         );
-        const outgoing = await page.evaluate(() => /** @type {any} */ (window).__outgoing);
+        const calls = await collector.waitForMessage('sampleData');
 
         expect(result).toStrictEqual({ ghi: 'jkl' });
-        expect(outgoing).toMatchObject([{ context: 'contentScopeScripts', featureName: 'exampleFeature', method: 'sampleData' }]);
+        expect(calls).toMatchObject([{ payload: { context: 'contentScopeScripts', featureName: 'exampleFeature', method: 'sampleData' } }]);
     });
 
-    test('answers a request on a privileged domain', async ({ page }) => {
-        await setup(page, { exampleFeature: 'enabled' }, MAIN_PRIVILEGED);
+    test('answers a request on a privileged domain', async ({ page }, testInfo) => {
+        await setup(ResultsCollector.create(page, testInfo.project.use), { exampleFeature: 'enabled' }, MAIN_PRIVILEGED);
         await waitForBridge(page);
 
         const result = await page.evaluate(() =>
@@ -125,8 +106,8 @@ test.describe('Message bridge in the embedded extension', () => {
         expect(result).toStrictEqual({ ghi: 'jkl' });
     });
 
-    test("is there for the page's first script", async ({ page }) => {
-        await setup(page, { exampleFeature: 'enabled' }, MAIN_PRIVILEGED, () => {
+    test("is there for the page's first script", async ({ page }, testInfo) => {
+        await setup(ResultsCollector.create(page, testInfo.project.use), { exampleFeature: 'enabled' }, MAIN_PRIVILEGED, () => {
             /** @type {any} */ (window).__firstScript = /** @type {any} */ (navigator).duckduckgo
                 .createMessageBridge('exampleFeature')
                 .request('sampleData');
@@ -135,8 +116,9 @@ test.describe('Message bridge in the embedded extension', () => {
         expect(await page.evaluate(() => /** @type {any} */ (window).__firstScript)).toStrictEqual({ ghi: 'jkl' });
     });
 
-    test('delivers a push from the background to a subscription', async ({ page }) => {
-        await setup(page, { exampleFeature: 'enabled' });
+    test('delivers a push from the background to a subscription', async ({ page }, testInfo) => {
+        const collector = ResultsCollector.create(page, testInfo.project.use);
+        await setup(collector, { exampleFeature: 'enabled' });
         await waitForBridge(page);
 
         await page.evaluate(() => {
@@ -146,21 +128,13 @@ test.describe('Message bridge in the embedded extension', () => {
                     /** @type {any} */ (window).__received = params;
                 });
         });
-        await page.evaluate(() =>
-            /** @type {any} */ (window).__push({
-                context: 'contentScopeScripts',
-                featureName: 'exampleFeature',
-                subscriptionName: 'onUpdate',
-                params: { hello: 'world' },
-            }),
-        );
+        await collector.simulateSubscriptionMessage('exampleFeature', 'onUpdate', { hello: 'world' });
 
         await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__received)).toStrictEqual({ hello: 'world' });
     });
 
-    test('does not install a bridge for a feature the config disables', async ({ page }) => {
-        await setup(page, { exampleFeature: 'disabled' });
-        await page.waitForFunction(() => /** @type {any} */ (window).__outgoing !== undefined);
+    test('does not install a bridge for a feature the config disables', async ({ page }, testInfo) => {
+        await setup(ResultsCollector.create(page, testInfo.project.use), { exampleFeature: 'disabled' });
         await page.waitForTimeout(200);
 
         const installed = await page.evaluate(() => {
