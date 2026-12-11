@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Paths",
+  "description": "The steps after a step that branches, keyed by that step's ID, then by option. Native lists only the options it supports. The page ignores unknown options and unknown steps.",
+  "type": "object",
+  "properties": {
+    "downloadReason": {
+      "title": "Download Reason Paths",
+      "description": "One path per download reason. With none, the page shows today's onboarding. With one, it skips the reason screen and goes straight into that path. With two or more, it shows one card per reason, in its own order.",
+      "type": "object",
+      "properties": {
+        "browserPrivately": { "$ref": "#/definitions/path" },
+        "privateAIChat": { "$ref": "#/definitions/path" },
+        "noAI": { "$ref": "#/definitions/path" },
+        "blockAds": { "$ref": "#/definitions/path" }
+      }
+    }
+  },
+  "definitions": {
+    "path": {
+      "title": "Path",
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "description": "Step IDs (see StepID) to show after the branching step, in the page's own order. Unknown IDs are ignored.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
