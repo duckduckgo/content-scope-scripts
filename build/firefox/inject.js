@@ -13907,7 +13907,7 @@
         if (result.detectorData) {
           breakageDataPayload.detectorData = result.detectorData;
         }
-        const detectorPerfStats = await this.callFeatureMethod("detectorPerf", "getStats");
+        const detectorPerfStats = await this.callFeatureMethod("detectorPerf", "getBreakageReportStats");
         if (!(detectorPerfStats instanceof CallFeatureMethodError) && detectorPerfStats != null) {
           breakageDataPayload.detectorPerf = detectorPerfStats;
         }
@@ -14117,7 +14117,7 @@
     const importConfig = {
       trackerLookup: $TRACKER_LOOKUP$,
       injectName: "firefox",
-      contentScopeScriptsVersion: "24.7.0"
+      contentScopeScriptsVersion: "24.8.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

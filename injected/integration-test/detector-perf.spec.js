@@ -39,13 +39,45 @@ function buildConfig() {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {Record<string, any>} projectUse
+ * @param {{ config?: any, msPerNowCall?: number, freezeNow?: boolean }} [options] - `config`
+ *   replaces buildConfig(). `msPerNowCall` advances the fake clock's performance.now by this much
+ *   on every call, so each timed detector run lasts at least that long. `freezeNow` stops
+ *   performance.now, so each timed run lasts 0ms. Both must be registered before the injected
+ *   script, which captures performance.now at load.
  */
-async function setup(page, projectUse) {
+async function setup(page, projectUse, { config = buildConfig(), msPerNowCall, freezeNow = false } = {}) {
     const collector = ResultsCollector.create(page, projectUse);
     collector.withMockResponse({ webDetectionAutoRun: null, webEvent: null, breakageReportResult: null });
     await page.clock.install();
-    await collector.load('/web-detection/index.html', buildConfig());
+    if (msPerNowCall) {
+        await page.addInitScript((step) => {
+            const now = performance.now.bind(performance);
+            let skew = 0;
+            performance.now = () => now() + (skew += step);
+        }, msPerNowCall);
+    }
+    if (freezeNow) {
+        await page.addInitScript(() => {
+            const frozen = performance.now();
+            performance.now = () => frozen;
+        });
+    }
+    await collector.load('/web-detection/index.html', config);
     return collector;
+}
+
+/**
+ * Request a breakage report and parse its breakageData.
+ * @param {ResultsCollector} collector
+ * @param {number} [count] - the number of the report to return, counting from 1
+ * @returns {Promise<Record<string, any>>}
+ */
+async function getBreakageData(collector, count = 1) {
+    await collector.simulateSubscriptionMessage('breakageReporting', 'getBreakageReportValues', {});
+    const reportCalls = await collector.waitForMessage('breakageReportResult', count);
+    const params = /** @type {Record<string, any>} */ (reportCalls[count - 1].payload).params;
+    if (params.breakageData === undefined) return {};
+    return JSON.parse(decodeURIComponent(String(params.breakageData)));
 }
 
 /**
@@ -183,17 +215,18 @@ test.describe('DetectorPerf Feature', () => {
     });
 
     test('breakage reports carry exact per-detector timing stats', async ({ page }, testInfo) => {
-        const collector = await setup(page, testInfo.project.use);
+        // Every timed run lasts at least 10ms, and the raised cap lists every detector that ran,
+        // so both reports list the same detectors
+        const config = buildConfig();
+        config.features.detectorPerf.settings.breakageReportMaxDetectors = 1000;
+        const collector = await setup(page, testInfo.project.use, { config, msPerNowCall: 10 });
         await navigateTo(page, '/web-detection/pages/no-detection.html');
 
-        await collector.simulateSubscriptionMessage('breakageReporting', 'getBreakageReportValues', {});
-        const [reportCall] = await collector.waitForMessage('breakageReportResult');
-        const params = /** @type {Record<string, any>} */ (reportCall.payload).params;
-
-        const breakageData = JSON.parse(decodeURIComponent(String(params.breakageData)));
+        const breakageData = await getBreakageData(collector);
         const perf = breakageData.detectorPerf;
         expect(perf).toBeDefined();
         expect(typeof perf.combinedTotalMs).toBe('number');
+        expect(perf.detectorsRan).toBe(Object.keys(perf.detectors).length);
         // Config-driven detectors are keyed by exact config ID
         // (group.detectorId), never by a group label
         const keys = Object.keys(perf.detectors);
@@ -203,16 +236,32 @@ test.describe('DetectorPerf Feature', () => {
 
         // A second report must include the detector runs that just completed.
         // This guards the FIFO ordering between fire-and-forget record calls
-        // and the immediately following getStats call.
-        await collector.simulateSubscriptionMessage('breakageReporting', 'getBreakageReportValues', {});
-        const reportCalls = await collector.waitForMessage('breakageReportResult', 2);
-        const secondParams = /** @type {Record<string, any>} */ (reportCalls[1].payload).params;
-        const secondBreakageData = JSON.parse(decodeURIComponent(String(secondParams.breakageData)));
-        const secondPerf = secondBreakageData.detectorPerf;
-        expect(Object.keys(secondPerf.detectors)).toEqual(keys);
+        // and the immediately following getBreakageReportStats call.
+        const secondPerf = (await getBreakageData(collector, 2)).detectorPerf;
+        expect(Object.keys(secondPerf.detectors).sort()).toEqual([...keys].sort());
         for (const key of keys) {
             expect(secondPerf.detectors[key].runs, `${key} should include its second report run`).toBe(perf.detectors[key].runs + 1);
         }
+    });
+
+    test('breakage reports leave out detectors that ran for under 8ms in total', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo.project.use, { freezeNow: true });
+        await navigateTo(page, '/web-detection/pages/no-detection.html');
+
+        const perf = (await getBreakageData(collector)).detectorPerf;
+        expect(perf.combinedTotalMs).toBe(0);
+        expect(perf.detectorsRan).toBeGreaterThan(0);
+        expect(perf.detectors).toEqual({});
+    });
+
+    test('breakage reports carry no detector timing when the cap is 0', async ({ page }, testInfo) => {
+        const config = buildConfig();
+        config.features.detectorPerf.settings.breakageReportMaxDetectors = 0;
+        const collector = await setup(page, testInfo.project.use, { config, msPerNowCall: 10 });
+        await navigateTo(page, '/web-detection/pages/no-detection.html');
+
+        const breakageData = await getBreakageData(collector);
+        expect(breakageData.detectorPerf).toBeUndefined();
     });
 
     test('measurement leaves no page-observable performance timeline entries', async ({ page }, testInfo) => {

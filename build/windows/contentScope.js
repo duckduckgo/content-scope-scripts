@@ -7027,6 +7027,8 @@
   var DEFAULT_TOTAL_PER_PAGE_THRESHOLDS_MS = [50, 100, 250];
   var DEFAULT_COMBINED_THRESHOLDS_MS = [100, 250, 500];
   var DEFAULT_MAX_SEVERE_PER_PAGE = 10;
+  var DEFAULT_BREAKAGE_REPORT_MAX_DETECTORS = 5;
+  var DEFAULT_BREAKAGE_REPORT_MIN_TOTAL_MS = 8;
   var NAME_PATTERN = /^[a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*$/;
   var EVENT_PREFIX = "detectorPerf";
   var SEVERE_EVENT_TYPE = `${EVENT_PREFIX}_severe`;
@@ -7040,11 +7042,11 @@
   function roundMs(ms) {
     return Math.round(ms * 10) / 10;
   }
-  var _active, _detectors, _detectorsDetailed, _combinedTotalMs, _emitted, _singleRunThresholdsMs, _totalPerPageThresholdsMs, _combinedThresholdsMs, _singleRunSevereThresholdMs, _totalPerPageSevereThresholdMs, _combinedSevereThresholdMs, _detectorOverrides, _severeCount, _maxSeverePerPage, _severeDebugLog;
+  var _active, _detectors, _detectorsDetailed, _combinedTotalMs, _emitted, _singleRunThresholdsMs, _totalPerPageThresholdsMs, _combinedThresholdsMs, _singleRunSevereThresholdMs, _totalPerPageSevereThresholdMs, _combinedSevereThresholdMs, _detectorOverrides, _severeCount, _maxSeverePerPage, _breakageReportMaxDetectors, _breakageReportMinTotalMs, _severeDebugLog;
   var DetectorPerf = class extends ContentFeature {
     constructor() {
       super(...arguments);
-      __publicField(this, "_exposedMethods", this._declareExposedMethods(["record", "getStats"]));
+      __publicField(this, "_exposedMethods", this._declareExposedMethods(["record", "getStats", "getBreakageReportStats"]));
       /**
        * `detectorPerf` is bundled as a platform-specific dependency so it remains
        * available when protections are disabled, but loading it must not bypass
@@ -7084,6 +7086,10 @@
       __privateAdd(this, _severeCount, 0);
       /** @type {number} */
       __privateAdd(this, _maxSeverePerPage, DEFAULT_MAX_SEVERE_PER_PAGE);
+      /** @type {number} */
+      __privateAdd(this, _breakageReportMaxDetectors, DEFAULT_BREAKAGE_REPORT_MAX_DETECTORS);
+      /** @type {number} */
+      __privateAdd(this, _breakageReportMinTotalMs, DEFAULT_BREAKAGE_REPORT_MIN_TOTAL_MS);
       /**
        * Severe emissions in this frame, kept only under the debug flag for the
        * debug stats broadcast. Empty in production.
@@ -7095,6 +7101,7 @@
       if (!hasOwnProperty.call(this.featureSettings ?? {}, this.name)) return;
       __privateSet(this, _active, true);
       this._readThresholdSettings();
+      this._readBreakageReportSettings();
       if (window.self === window.top) {
         this._emit(`${EVENT_PREFIX}_measured`);
       }
@@ -7138,6 +7145,16 @@
       const maxSevere = this.getFeatureSetting("maxSeverePerPage");
       if (typeof maxSevere === "number" && Number.isFinite(maxSevere) && maxSevere > 0) {
         __privateSet(this, _maxSeverePerPage, Math.floor(maxSevere));
+      }
+    }
+    _readBreakageReportSettings() {
+      const maxDetectors = this.getFeatureSetting("breakageReportMaxDetectors");
+      if (typeof maxDetectors === "number" && Number.isFinite(maxDetectors) && maxDetectors >= 0) {
+        __privateSet(this, _breakageReportMaxDetectors, Math.floor(maxDetectors));
+      }
+      const minTotalMs = this.getFeatureSetting("breakageReportMinTotalMs");
+      if (typeof minTotalMs === "number" && Number.isFinite(minTotalMs) && minTotalMs >= 0) {
+        __privateSet(this, _breakageReportMinTotalMs, minTotalMs);
       }
     }
     /**
@@ -7235,6 +7252,28 @@
         };
       }
       return { combinedTotalMs: roundMs(__privateGet(this, _combinedTotalMs)), detectors };
+    }
+    /**
+     * Bounded snapshot for breakage reports. Lists the detectors whose total
+     * time in the frame reached `breakageReportMinTotalMs`, slowest first, up
+     * to `breakageReportMaxDetectors`. `detectorsRan` counts every detector
+     * that ran in the frame, listed or not. Returns undefined when the cap is
+     * 0, so the report carries no detector timing.
+     *
+     * @returns {BreakageReportStats | undefined}
+     */
+    getBreakageReportStats() {
+      if (!__privateGet(this, _active) || __privateGet(this, _breakageReportMaxDetectors) === 0) return void 0;
+      const listed = [];
+      for (const [name, stats] of __privateGet(this, _detectorsDetailed)) {
+        if (stats.totalMs >= __privateGet(this, _breakageReportMinTotalMs)) listed.push([name, stats]);
+      }
+      listed.sort(([nameA, a2], [nameB, b2]) => b2.totalMs - a2.totalMs || (nameA < nameB ? -1 : 1));
+      const detectors = {};
+      for (const [name, stats] of listed.slice(0, __privateGet(this, _breakageReportMaxDetectors))) {
+        detectors[name] = { runs: stats.runs, totalMs: roundMs(stats.totalMs), worstMs: roundMs(stats.worstMs) };
+      }
+      return { combinedTotalMs: roundMs(__privateGet(this, _combinedTotalMs)), detectorsRan: __privateGet(this, _detectorsDetailed).size, detectors };
     }
     /**
      * Fire immediate severe events for crossed edges at or above the
@@ -7367,6 +7406,8 @@
   _detectorOverrides = new WeakMap();
   _severeCount = new WeakMap();
   _maxSeverePerPage = new WeakMap();
+  _breakageReportMaxDetectors = new WeakMap();
+  _breakageReportMinTotalMs = new WeakMap();
   _severeDebugLog = new WeakMap();
   function timeDetector(feature, name, fn, detail, isFailed) {
     const t0 = performanceNow();
@@ -21178,7 +21219,7 @@
         if (result.detectorData) {
           breakageDataPayload.detectorData = result.detectorData;
         }
-        const detectorPerfStats = await this.callFeatureMethod("detectorPerf", "getStats");
+        const detectorPerfStats = await this.callFeatureMethod("detectorPerf", "getBreakageReportStats");
         if (!(detectorPerfStats instanceof CallFeatureMethodError) && detectorPerfStats != null) {
           breakageDataPayload.detectorPerf = detectorPerfStats;
         }
@@ -26542,7 +26583,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "windows",
-      contentScopeScriptsVersion: "24.7.0"
+      contentScopeScriptsVersion: "24.8.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

@@ -1,1 +1,1 @@
-- fix(new-tab): show the button label in the translated Duck.ai terms disclaimer (#3312)
+- limit detector timing in breakage reports (#3318)
