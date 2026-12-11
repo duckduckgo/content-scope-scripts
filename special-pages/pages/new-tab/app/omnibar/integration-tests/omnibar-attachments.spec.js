@@ -80,7 +80,7 @@ test.describe('omnibar tab attachment', () => {
         expect(params.pageContext?.[0].title).toBe('Starbucks Coffee Company');
     });
 
-    test('uses the upload limit when native rejects an oversized PDF tab without a limit', async ({ page }, workerInfo) => {
+    test('reports file size when native rejects an oversized PDF tab', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.openPage({
             additional: {
@@ -95,26 +95,6 @@ test.describe('omnibar tab attachment', () => {
         await omnibar.attachTab('Starbucks Coffee Company');
         await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
             'This file is too large. The maximum file size is 25MB.',
-        );
-        await expect(omnibar.tabChip()).toHaveCount(0);
-    });
-
-    test('uses the native PDF tab limit when it differs from the upload limit', async ({ page }, workerInfo) => {
-        const { ntp, omnibar } = setup(page, workerInfo);
-        await ntp.openPage({
-            additional: {
-                'omnibar.mode': 'ai',
-                'omnibar.enableAttachTabs': 'true',
-                'omnibar.selectedModelId': 'openai_gpt-oss-120b',
-                'omnibar.oversizedTab': 'tab-2',
-                'omnibar.oversizedTabLimitMB': '30',
-                'omnibar.fileMaxFileSizeMB': '25',
-            },
-        });
-        await omnibar.ready();
-        await omnibar.attachTab('Starbucks Coffee Company');
-        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
-            'This file is too large. The maximum file size is 30MB.',
         );
         await expect(omnibar.tabChip()).toHaveCount(0);
     });

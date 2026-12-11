@@ -20,9 +20,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<AttachedTabEntry | null> }>} */ (new Map()));
     const selection = useRef({ version: 0 }).current;
     const [pendingCount, setPendingCount] = useState(0);
-    const [tabReadError, setTabReadError] = useState(
-        /** @type {{ id: 'pageRead' } | { id: 'pageFileTooLarge', maxFileSizeMB?: number } | null} */ (null),
-    );
+    const [tabReadError, setTabReadError] = useState(/** @type {{ id: 'pageRead' | 'pageFileTooLarge' } | null} */ (null));
 
     useEffect(() => {
         const reads = pending.current;
@@ -99,9 +97,10 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             if (pending.current.get(id)?.token !== token) return null;
             pending.current.delete(id);
             setPendingCount(pending.current.size);
-            const { pageContext: content, error, maxFileSizeMB } = response ?? {};
+            const content = response?.pageContext;
+            const error = response?.error;
             if (!content || error) {
-                setTabReadError(error === 'fileTooLarge' ? { id: 'pageFileTooLarge', maxFileSizeMB } : { id: 'pageRead' });
+                setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
                 return null;
             }
             const entry = { ...tab, addedAtRelative, pageContext: { ...content, tabId: id } };
