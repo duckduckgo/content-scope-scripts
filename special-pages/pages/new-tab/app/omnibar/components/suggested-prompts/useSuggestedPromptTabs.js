@@ -11,7 +11,7 @@ import { useEnv } from '../../../../../../shared/components/EnvironmentProvider.
  * outside click or Escape.
  *
  * @param {object} params
- * @param {TabId[]} params.tabIds - Tabs currently shown, in order. A tab that drops out while open counts as closed.
+ * @param {TabId[]} params.tabIds - Tabs currently shown, in order. A tab that drops out while open is closed, so it stays closed if it comes back.
  * @param {import('preact').RefObject<HTMLElement>} params.containerRef
  */
 export function useSuggestedPromptTabs({ tabIds, containerRef }) {
@@ -23,6 +23,11 @@ export function useSuggestedPromptTabs({ tabIds, containerRef }) {
     const [swap, setSwap] = useState(/** @type {{ tabId: TabId, direction: SwapDirection } | null} */ (null));
     /** @type {import('preact/hooks').MutableRef<Partial<Record<TabId, HTMLButtonElement|null>>>} */
     const tabRefs = useRef({});
+
+    const openTabDropped = openTabId !== null && !tabIds.includes(openTabId);
+    useEffect(() => {
+        if (openTabDropped) setOpenTabId(null);
+    }, [openTabDropped]);
 
     const activeTabId = openTabId && tabIds.includes(openTabId) ? openTabId : null;
     const renderedTabId = activeTabId ?? (exitingTabId && tabIds.includes(exitingTabId) ? exitingTabId : null);
