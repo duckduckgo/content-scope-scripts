@@ -3,11 +3,18 @@
   "title": "Get Tab Content Response",
   "type": "object",
   "required": ["pageContext"],
+  "dependencies": {
+    "maxFileSizeMB": ["error"]
+  },
   "properties": {
     "error": {
       "description": "Why native rejected the tab. Older native versions may send a null pageContext without an error.",
       "type": "string",
       "enum": ["fileTooLarge"]
+    },
+    "maxFileSizeMB": {
+      "description": "Native's size limit in megabytes for a PDF tab rejected with fileTooLarge.",
+      "type": "integer"
     },
     "pageContext": {
       "description": "Extracted page context for the requested tab, or null if the tab has issues (closed, restricted page, extraction failure, etc).",

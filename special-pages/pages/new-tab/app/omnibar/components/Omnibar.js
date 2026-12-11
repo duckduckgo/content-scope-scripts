@@ -507,6 +507,7 @@ function AiChatContent({
             if (!tabs || currentDraft.current !== draft) return;
             const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
+            if (platformName === 'windows' && !chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
             // The updated flow submits the native-resolved image model through the GenerateImage tool,
             // because native treats mode "image-generation" as the legacy path and drops the model.
             const updatedImageGeneration = imageGenerationActive && updatedCreateImageEnabled;

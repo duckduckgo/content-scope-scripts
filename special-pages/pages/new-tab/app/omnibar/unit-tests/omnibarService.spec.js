@@ -87,6 +87,21 @@ test.describe('OmnibarService.getTabContent', () => {
         deepEqual(await service.getTabContent('tab-1'), { pageContext: null, error: 'fileTooLarge' });
     });
 
+    test('keeps the native PDF limit with a fileTooLarge error', async () => {
+        const reply = /** @type {const} */ ({ pageContext: null, error: 'fileTooLarge', maxFileSizeMB: 30 });
+        const { ntp } = createFakeNtp(reply);
+        const service = new OmnibarService(ntp);
+
+        deepEqual(await service.getTabContent('tab-1'), reply);
+    });
+
+    test('ignores a size limit without a fileTooLarge error', async () => {
+        const { ntp } = createFakeNtp({ pageContext: null, maxFileSizeMB: 30 });
+        const service = new OmnibarService(ntp);
+
+        deepEqual(await service.getTabContent('tab-1'), { pageContext: null });
+    });
+
     test('returns a null pageContext when extraction fails', async () => {
         const { ntp } = createFakeNtp({ pageContext: null });
         const service = new OmnibarService(ntp);
