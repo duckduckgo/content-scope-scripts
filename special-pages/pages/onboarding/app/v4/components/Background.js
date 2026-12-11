@@ -14,6 +14,7 @@ import { DaxBobbingAnimation } from './DaxBobbingAnimation';
 const backgroundForStep = {
     welcome: 'background-01',
     getStarted: 'background-01',
+    downloadReason: 'background-01',
     makeDefaultSingle: 'background-01',
     systemSettings: 'background-02',
     duckPlayerSingle: 'background-02',

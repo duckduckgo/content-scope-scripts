@@ -389,6 +389,8 @@ test.describe('onboarding v4', () => {
             await expect(page.getByText(/\d of \d/)).toHaveCount(0);
             await onboarding.didFireStepCompleted({ id: 'addressBarMode', next: 'searchOrChat' });
             await expect(page.getByRole('button', { name: 'Start Browsing' })).toHaveCount(0);
+            // outside the segmented flow, the page keeps choosing the searchOrChat version itself
+            expect(await onboarding.sentMessages(['requestSearchOrChatMode'])).toEqual([]);
         });
 
         test('When a config update removes searchOrChat, addressBarMode goes back to Start Browsing', async ({ page }, workerInfo) => {
@@ -452,6 +454,96 @@ test.describe('onboarding v4', () => {
             // counts only the listed steps
             await expect(page.getByText('1 of 1')).toBeVisible();
             await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'addressBarMode' });
+        });
+    });
+
+    test.describe('init.paths.downloadReason', () => {
+        test('Without a known reason, getStarted goes on to today’s steps and no reason is sent', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons(
+                { somethingNew: { steps: ['customize'] } },
+                { steps: ['welcome', 'getStarted', 'downloadReason', 'addressBarMode'] },
+            );
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await expect(page.getByText('1 of 1')).toBeVisible();
+            expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'addressBarMode' } },
+            ]);
+        });
+
+        test('With one known reason, getStarted goes straight into its steps and sends that reason first', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons({
+                somethingNew: { steps: ['customize'] },
+                noAI: { steps: ['addressBarMode', 'notAStep', 'customize'] },
+            });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s customize a few things…' }).waitFor({ timeout: 1000 });
+            await expect(page.getByText('1 of 2')).toBeVisible();
+            expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'noAI' } },
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'customize' } },
+            ]);
+        });
+
+        test.describe('With two or more known reasons', () => {
+            const reasons = {
+                blockAds: { steps: ['searchOrChat', 'addressBarMode'] },
+                browserPrivately: { steps: ['customize', 'addressBarMode', 'searchOrChat'] },
+            };
+
+            test('getStarted leads to the reason screen, with one choice per reason in the page’s order and no counter', async ({
+                page,
+            }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+                await page.getByRole('heading', { name: 'Set things up your way' }).waitFor({ timeout: 1000 });
+                await expect(page.getByRole('button')).toHaveText(['Browse privately', 'Block ads']);
+                await expect(page.getByText(/\d of \d/)).toHaveCount(0);
+                await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'downloadReason' });
+            });
+
+            test('Picking a reason sends it, then shows its steps and counts only those', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByRole('button', { name: 'Block ads' }).click();
+
+                await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+                await expect(page.getByText('1 of 1')).toBeVisible();
+
+                await page.getByRole('button', { name: 'Next' }).click();
+                await page.getByRole('heading', { name: 'Try a search or AI chat' }).waitFor({ timeout: 1000 });
+
+                expect(await onboarding.sentMessages(['setDownloadReason', 'requestSearchOrChatMode', 'stepCompleted'])).toEqual([
+                    { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                    { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                    { method: 'stepCompleted', params: { id: 'downloadReason', next: 'addressBarMode' } },
+                    { method: 'requestSearchOrChatMode', params: {} },
+                    { method: 'stepCompleted', params: { id: 'addressBarMode', next: 'searchOrChat' } },
+                ]);
+            });
+
+            test('When requestSearchOrChatMode gets no answer, searchOrChat still shows after the timeout', async ({
+                page,
+            }, workerInfo) => {
+                test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                onboarding.holdRequests(['requestSearchOrChatMode']);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByRole('button', { name: 'Block ads' }).click();
+                await page.getByRole('button', { name: 'Next' }).click();
+
+                await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 4000 });
+                const sent = await onboarding.sentMessages(['stepCompleted']);
+                expect(sent[sent.length - 1]).toEqual({ method: 'stepCompleted', params: { id: 'addressBarMode', next: 'searchOrChat' } });
+            });
         });
     });
 

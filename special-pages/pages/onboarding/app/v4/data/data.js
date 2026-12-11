@@ -12,6 +12,7 @@ import { FadeTransition } from '../components/FadeTransition';
 import { DockInstructionsContent } from '../components/DockInstructionsContent';
 import { SearchOrChatContent } from '../components/SearchOrChatContent';
 import { TopSitesPickerContent } from '../components/TopSitesPickerContent';
+import { DownloadReasonContent } from '../components/DownloadReasonContent';
 
 /**
  * This sets up individual steps in the v4 (bubbles) version of onboarding
@@ -121,6 +122,18 @@ export const stepsConfig = {
             bottomBubble: { content: <SettingsContent advance={enqueueNext} dismiss={dismiss} updateSystemValue={updateSystemValue} /> },
             showProgress: true,
             bounceKey: `${activeStep}-${activeRow}`,
+        };
+    },
+    // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
+    // The title is a stand-in until the Download reason screen brings the design and translated copy.
+    downloadReason: ({ enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+        return {
+            topBubble: {
+                content: <StepHeader title="Set things up your way" onTitleComplete={onTitleComplete} />,
+            },
+            bottomBubble: {
+                content: <DownloadReasonContent chooseDownloadReason={chooseDownloadReason} advance={enqueueNext} />,
+            },
         };
     },
     topSitesPicker: ({ t, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
@@ -324,6 +337,10 @@ export const stepDefinitions = {
     },
     searchOrChat: {
         id: 'searchOrChat',
+        kind: 'info',
+    },
+    downloadReason: {
+        id: 'downloadReason',
         kind: 'info',
     },
     topSitesPicker: {

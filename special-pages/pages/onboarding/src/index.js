@@ -123,6 +123,34 @@ export class OnboardingPage {
     }
 
     /**
+     * Native stores the reason and applies its defaults.
+     * @param {import('../types/onboarding.ts').SetDownloadReason} params
+     */
+    setDownloadReason(params) {
+        this.messaging.notify('setDownloadReason', params);
+    }
+
+    /** @returns {Promise<import('../types/onboarding.ts').AIModels>} */
+    requestAIModels() {
+        return this.messaging.request('requestAIModels');
+    }
+
+    /** @returns {Promise<import('../types/onboarding.ts').AISearchSettings>} */
+    requestAISearchSettings() {
+        return this.messaging.request('requestAISearchSettings');
+    }
+
+    /** @returns {Promise<import('../types/onboarding.ts').AdBlockingSettings>} */
+    requestAdBlockingSettings() {
+        return this.messaging.request('requestAdBlockingSettings');
+    }
+
+    /** @returns {Promise<import('../types/onboarding.ts').SearchOrChatMode>} */
+    requestSearchOrChatMode() {
+        return this.messaging.request('requestSearchOrChatMode');
+    }
+
+    /**
      * Sent when the user wants to set DuckDuckGo as their default browser. The UI will remain
      * in a loading state until the native layer sends a response.
      *
