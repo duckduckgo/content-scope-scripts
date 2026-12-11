@@ -378,6 +378,7 @@ export interface NewTabMessages {
     | NextStepsActionNotification
     | NextStepsDismissNotification
     | NextStepsSetConfigNotification
+    | OmnibarAttachmentErrorShownNotification
     | OmnibarAttachmentPrivacyDisclaimerShownNotification
     | OmnibarDismissCreateImageModelSwitchNotification
     | OmnibarDismissLauncherPromoNotification
@@ -753,6 +754,41 @@ export interface NextStepsSetConfigNotification {
 export interface NextStepsConfig {
   expansion: Expansion;
   animation?: Animation;
+}
+/**
+ * Generated from @see "../messages/omnibar_attachmentErrorShown.notify.json"
+ */
+export interface OmnibarAttachmentErrorShownNotification {
+  method: "omnibar_attachmentErrorShown";
+  params: AttachmentErrorShown;
+}
+/**
+ * Sent when an attachment error becomes visible in the New Tab Page notice drawer.
+ */
+export interface AttachmentErrorShown {
+  error:
+    | "attachmentsUnavailable"
+    | "characterLimit"
+    | "fileLimit"
+    | "fileTooLarge"
+    | "fileTooManyPages"
+    | "fileUnreadable"
+    | "fileUnsupported"
+    | "imageLimit"
+    | "imageRead"
+    | "messageTooLong"
+    | "pageRead"
+    | "promptLength"
+    | "screenshot"
+    | "tabLimit";
+  reason:
+    | "capture_failed"
+    | "count_exceeded"
+    | "length_exceeded"
+    | "size_exceeded"
+    | "unavailable"
+    | "unreadable"
+    | "unsupported_type";
 }
 /**
  * Generated from @see "../messages/omnibar_attachmentPrivacyDisclaimerShown.notify.json"

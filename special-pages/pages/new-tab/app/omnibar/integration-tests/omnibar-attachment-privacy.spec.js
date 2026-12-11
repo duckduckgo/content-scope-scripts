@@ -280,6 +280,7 @@ test.describe('omnibar attachment privacy disclaimer', () => {
         await expect(omnibar.tabChip()).toHaveCount(1);
         await expect(terms).toBeVisible();
         await expect(error).toHaveCount(0);
+        await omnibar.expectMethodNotCalled('omnibar_attachmentErrorShown');
         await omnibar.chatInput().click();
         await omnibar.chatInput().pressSequentially('@macbook');
         await omnibar.mentionOption('MacBook Neo - Apple').click();
