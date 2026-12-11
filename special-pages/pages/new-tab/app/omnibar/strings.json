@@ -107,6 +107,10 @@
     "title": "You can only attach {limit} files at a time.",
     "description": "Warning shown when user attaches more files than the allowed maximum."
   },
+  "omnibar_tabReadError": {
+    "title": "This page can't be read. Try attaching it again.",
+    "description": "Error shown when an open tab could not be attached."
+  },
   "omnibar_tabAttachmentLimitWarning": {
     "title": "You can only attach {limit} tabs at a time.",
     "description": "Warning shown when user attaches more open tabs than the allowed maximum."
