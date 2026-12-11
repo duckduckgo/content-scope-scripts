@@ -20,7 +20,7 @@ test.describe('omnibar widget', () => {
         const ntp = NewtabPage.create(page, workerInfo);
         const omnibar = new OmnibarPage(ntp);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { 'omnibar.mode': 'ai' } });
+        await ntp.openPage({ state: 'ai-mode' });
         await omnibar.ready();
 
         const input = omnibar.chatInput();

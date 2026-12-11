@@ -60,6 +60,7 @@ export function createSpecialPageMessaging(opts) {
     }
 
     // this fallback allows for the 'integration' target to run without errors
+    // and, like the pages' mock transports, records outgoing messages on the test hook
     const fallback =
         opts.mockTransport?.() ||
         new TestTransportConfig({
@@ -67,6 +68,7 @@ export function createSpecialPageMessaging(opts) {
              * @param {import('@duckduckgo/messaging').NotificationMessage} msg
              */
             notify(msg) {
+                window.__playwright_01?.mocks?.outgoing?.push?.({ payload: structuredClone(msg) });
                 console.log(msg);
             },
             /**
@@ -74,6 +76,7 @@ export function createSpecialPageMessaging(opts) {
              */
 
             request: (msg) => {
+                window.__playwright_01?.mocks?.outgoing?.push?.({ payload: structuredClone(msg) });
                 console.log(msg);
                 if (msg.method === 'initialSetup') {
                     return Promise.resolve({
@@ -87,6 +90,7 @@ export function createSpecialPageMessaging(opts) {
              * @param {import('@duckduckgo/messaging').SubscriptionEvent} msg
              */
             subscribe(msg) {
+                window.__playwright_01?.mocks?.outgoing?.push?.({ payload: structuredClone(msg) });
                 console.log(msg);
                 return () => {
                     console.log('teardown');

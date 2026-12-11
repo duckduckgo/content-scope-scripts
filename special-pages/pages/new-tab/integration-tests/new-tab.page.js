@@ -1,6 +1,7 @@
 import { Mocks } from '../../../shared/mocks.js';
 import { perPlatform } from 'injected/integration-test/type-helpers.mjs';
 import { expect, test } from '@playwright/test';
+import verify from '../verify.mjs';
 
 /**
  * @typedef {import('injected/integration-test/type-helpers.mjs').Build} Build
@@ -69,6 +70,7 @@ export class NewtabPage {
      * @param {string|number} [params.favorites] - Optional flag to preload a list of favorites
      * @param {string|string[]} [params.nextSteps] - Optional flag to load Next Steps cards
      * @param {string|string[]} [params.nextStepsList] - Optional flag to load Next Steps List widget
+     * @param {keyof typeof verify.states} [params.state] - A named state from ../verify.mjs, applied before `additional`
      * @param {Record<string, any>} [params.additional] - Optional map of key/values to add
      * @param {string} [params.rmf] - Optional flag to add certain rmf example
      * @param {string} [params.updateNotification] - Optional flag to point to display=components view with certain rmf example visible
@@ -78,6 +80,7 @@ export class NewtabPage {
      */
     async openPage({
         mode = 'debug',
+        state,
         additional,
         platformName = 'macos',
         willThrow = false,
@@ -134,6 +137,13 @@ export class NewtabPage {
 
         if (updateNotification !== undefined) {
             searchParams.set('update-notification', updateNotification);
+        }
+
+        if (state !== undefined) {
+            if (!Object.prototype.hasOwnProperty.call(verify.states, state)) throw new Error(`new-tab has no state "${state}"`);
+            for (const [key, value] of new URLSearchParams(verify.states[state])) {
+                searchParams.set(key, value);
+            }
         }
 
         for (const [key, value] of Object.entries(additional || {})) {

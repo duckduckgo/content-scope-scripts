@@ -22,7 +22,7 @@ test.describe('newtab customizer', () => {
         const ntp = NewtabPage.create(page, workerInfo);
         const cp = new CustomizerPage(ntp);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { autoOpen: 'true' } });
+        await ntp.openPage({ state: 'customizer-open' });
         await cp.closesCustomizer();
     });
     test('Opens automatically from subscription message', async ({ page }, workerInfo) => {
@@ -351,7 +351,7 @@ test.describe('newtab customizer', () => {
         const ntp = NewtabPage.create(page, workerInfo);
         const cp = new CustomizerPage(ntp);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { autoOpen: 'true' } });
+        await ntp.openPage({ state: 'customizer-open' });
         await cp.browserThemeSectionIsVisible();
     });
     test('theme and theme variant are correctly selected', async ({ page }, workerInfo) => {
@@ -478,7 +478,7 @@ test.describe('newtab customizer', () => {
     test('sends telemetryEvent when drawer auto-opens', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { autoOpen: 'true' } });
+        await ntp.openPage({ state: 'customizer-open' });
 
         const calls = await ntp.mocks.waitForCallCount({ method: 'telemetryEvent', count: 1 });
         expect(calls[0].payload).toStrictEqual({

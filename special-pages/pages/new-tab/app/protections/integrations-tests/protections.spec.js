@@ -30,7 +30,7 @@ test.describe('protections report', () => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
 
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
         await ntp.mocks.waitForCallCount({ method: 'initialSetup', count: 1 });
         await Promise.all([
             ntp.mocks.waitForCallCount({ method: 'protections_getConfig', count: 1 }),
@@ -41,7 +41,7 @@ test.describe('protections report', () => {
     test('receives total count update', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
 
         const protections = new ProtectionsPage(ntp);
         await protections.ready();
@@ -61,7 +61,7 @@ test.describe('protections report', () => {
     test('displays cookie popup blocking stats when enabled and counts > 0', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
 
         const protections = new ProtectionsPage(ntp);
         await protections.ready();
@@ -71,7 +71,7 @@ test.describe('protections report', () => {
     test('hides cookie popup stats when CPM is disabled (null)', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
 
         const protections = new ProtectionsPage(ntp);
         await protections.ready();
@@ -81,7 +81,7 @@ test.describe('protections report', () => {
     test('hides cookie popup stats when count is 0', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
 
         const protections = new ProtectionsPage(ntp);
         await protections.ready();
@@ -112,7 +112,7 @@ test.describe('protections report', () => {
     test('scrolls to protections heading via subscription message', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
 
         const protections = new ProtectionsPage(ntp);
         await protections.ready();
@@ -122,7 +122,7 @@ test.describe('protections report', () => {
     test('toggles collapsed/expanded from heading button', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
 
         const protections = new ProtectionsPage(ntp);
         await protections.ready();

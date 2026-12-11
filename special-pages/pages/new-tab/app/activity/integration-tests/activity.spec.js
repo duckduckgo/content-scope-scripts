@@ -53,7 +53,7 @@ test.describe('activity widget', () => {
         const ntp = NewtabPage.create(page, workerInfo);
         const ap = new ActivityPage(page, ntp);
         await ntp.reducedMotion();
-        await ntp.openPage({ additional: { protections_feed: 'activity' } });
+        await ntp.openPage({ state: 'protections-activity' });
         await ap.didRender();
         await ap.burnsItem();
     });

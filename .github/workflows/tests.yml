@@ -157,6 +157,36 @@ jobs:
                   path: special-pages/playwright-report
                   retention-days: 5
 
+    verify-special-pages:
+        name: Verify special pages (every state renders, ubuntu-latest)
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+            - name: Use Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'npm'
+            - name: Cache node_modules
+              id: cache-node-modules
+              uses: actions/cache@v6
+              with:
+                  path: |
+                      node_modules
+                      injected/node_modules
+                      special-pages/node_modules
+                      messaging/node_modules
+                      types-generator/node_modules
+                  key: ${{ runner.os }}-node-modules-${{ hashFiles('.nvmrc') }}-${{ hashFiles('**/package-lock.json') }}
+            - name: Install dependencies
+              if: steps.cache-node-modules.outputs.cache-hit != 'true'
+              run: npm ci
+            - name: Install browsers
+              run: npx playwright install --with-deps chromium webkit
+            - name: Render every page state
+              run: npm run verify -w special-pages -- doctor --all-states
+
     integration-tests:
         name: Integration tests (injected/${{ matrix.project }}, ubuntu-latest)
         needs: get-playwright-version
