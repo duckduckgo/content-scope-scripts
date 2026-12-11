@@ -39,12 +39,13 @@ function buildConfig() {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {Record<string, any>} projectUse
- * @param {{ config?: any, msPerNowCall?: number }} [options] - `config` replaces buildConfig().
- *   `msPerNowCall` advances the fake clock's performance.now by this much on every call, so
- *   each timed detector run lasts at least that long. It must be registered before the
- *   injected script, which captures performance.now at load.
+ * @param {{ config?: any, msPerNowCall?: number, freezeNow?: boolean }} [options] - `config`
+ *   replaces buildConfig(). `msPerNowCall` advances the fake clock's performance.now by this much
+ *   on every call, so each timed detector run lasts at least that long. `freezeNow` stops
+ *   performance.now, so each timed run lasts 0ms. Both must be registered before the injected
+ *   script, which captures performance.now at load.
  */
-async function setup(page, projectUse, { config = buildConfig(), msPerNowCall } = {}) {
+async function setup(page, projectUse, { config = buildConfig(), msPerNowCall, freezeNow = false } = {}) {
     const collector = ResultsCollector.create(page, projectUse);
     collector.withMockResponse({ webDetectionAutoRun: null, webEvent: null, breakageReportResult: null });
     await page.clock.install();
@@ -54,6 +55,12 @@ async function setup(page, projectUse, { config = buildConfig(), msPerNowCall } 
             let skew = 0;
             performance.now = () => now() + (skew += step);
         }, msPerNowCall);
+    }
+    if (freezeNow) {
+        await page.addInitScript(() => {
+            const frozen = performance.now();
+            performance.now = () => frozen;
+        });
     }
     await collector.load('/web-detection/index.html', config);
     return collector;
@@ -238,8 +245,7 @@ test.describe('DetectorPerf Feature', () => {
     });
 
     test('breakage reports leave out detectors that ran for under 8ms in total', async ({ page }, testInfo) => {
-        // The fake clock does not advance during a synchronous detector run
-        const collector = await setup(page, testInfo.project.use);
+        const collector = await setup(page, testInfo.project.use, { freezeNow: true });
         await navigateTo(page, '/web-detection/pages/no-detection.html');
 
         const perf = (await getBreakageData(collector)).detectorPerf;
