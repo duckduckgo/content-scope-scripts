@@ -18,7 +18,6 @@ export class Settings {
      * @param {'title'|null} [params.typingEffect] - typing effect variant for titles
      * @param {import('./paths.js').ReasonPaths<import('./types.js').Step['id']>} [params.reasonPaths] - the known download reasons and their steps
      * @param {import('./types.js').DownloadReason | null} [params.downloadReason] - set when native sent a single reason
-     * @param {import('./types.js').ThemeVariant} [params.themeVariant] - the browser's colour theme, where the theme row starts
      */
     constructor({
         platform = { name: 'macos' },
@@ -30,7 +29,6 @@ export class Settings {
         typingEffect = 'title',
         reasonPaths = {},
         downloadReason = null,
-        themeVariant = 'default',
     } = {}) {
         this.platform = platform;
         this.order = order;
@@ -41,16 +39,6 @@ export class Settings {
         this.typingEffect = typingEffect;
         this.reasonPaths = reasonPaths;
         this.downloadReason = downloadReason;
-        this.themeVariant = themeVariant;
-    }
-
-    /**
-     * @param {import('./types.js').ThemeVariant | undefined} themeVariant
-     * @return {Settings}
-     */
-    withThemeVariant(themeVariant) {
-        if (!themeVariant) return this;
-        return new Settings({ ...this, themeVariant });
     }
 
     withPlatformName(name) {
