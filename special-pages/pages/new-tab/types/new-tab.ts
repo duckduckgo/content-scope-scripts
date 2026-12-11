@@ -2120,10 +2120,6 @@ export interface GetTabContentResponse {
    */
   error?: "fileTooLarge";
   /**
-   * Native's size limit in megabytes for a PDF tab rejected with fileTooLarge.
-   */
-  maxFileSizeMB?: number;
-  /**
    * Extracted page context for the requested tab, or null if the tab has issues (closed, restricted page, extraction failure, etc).
    */
   pageContext: null | PageContext;

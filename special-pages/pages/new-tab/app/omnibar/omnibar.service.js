@@ -362,12 +362,7 @@ export class OmnibarService {
      */
     async getTabContent(tabId) {
         const response = await this.ntp.messaging.request('omnibar_getTabContent', { tabId });
-        const { error, maxFileSizeMB } = response ?? {};
-        return {
-            pageContext: response?.pageContext ?? null,
-            ...(error && { error }),
-            ...(error === 'fileTooLarge' && Number.isInteger(maxFileSizeMB) && { maxFileSizeMB }),
-        };
+        return { pageContext: response?.pageContext ?? null, ...(response?.error && { error: response.error }) };
     }
 
     /**
