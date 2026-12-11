@@ -801,6 +801,30 @@
     "title": "Sync Now",
     "note": "Button text of the Next Steps List card for syncing data across devices"
   },
+  "nextStepsList_passwordManagerDiscover_title": {
+    "title": "Add your password manager",
+    "note": "Title of the Next Steps List card that points to the password manager extensions DuckDuckGo supports"
+  },
+  "nextStepsList_passwordManagerDiscover_summary": {
+    "title": "Extensions like 1Password now work in DuckDuckGo.",
+    "note": "Summary of the Next Steps List card that points to the password manager extensions DuckDuckGo supports. 1Password is a product name and must not be translated."
+  },
+  "nextStepsList_passwordManagerDiscover_actionText": {
+    "title": "View Extensions",
+    "note": "Button text of the Next Steps List card that opens the browser's Extensions settings"
+  },
+  "nextStepsList_passwordManagerInstall_title": {
+    "title": "You used {extensionName} in {browserName}",
+    "note": "Title of the Next Steps List card shown when a password manager extension was found in another browser. {extensionName} is the extension name, e.g. 1Password. {browserName} is the browser name, e.g. Chrome."
+  },
+  "nextStepsList_passwordManagerInstall_summary": {
+    "title": "Want to install it here too?",
+    "note": "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser"
+  },
+  "nextStepsList_passwordManagerInstall_actionText": {
+    "title": "Add Extension",
+    "note": "Button text of the Next Steps List card that opens the password manager extension's store page"
+  },
   "nextSteps_sectionTitle": {
     "title": "Next Steps",
     "note": "Text that goes in the Next Steps bubble above the first card"
