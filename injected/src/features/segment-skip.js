@@ -427,6 +427,9 @@ export class SegmentSkip extends ContentFeature {
         const undoSeek = this.#undoSeekPending && video?.currentTime === this.#undoPlayback?.start;
         this.#undoSeekPending = false;
         if (undoSeek) return;
+        // Any seek but our auto skip's own (landing on the offer's end, clamped to the clip) withdraws the undo offer.
+        const undo = this.#undoSegment;
+        if (undo && video?.currentTime !== Math.min(undo.end, video?.duration ?? Infinity)) this.clearUndo();
         this.#undoPlayback = null;
         this.#seekedInto = video ? (segmentAt(this.validSegments(video.duration), video.currentTime)?.uuid ?? null) : null;
     }
@@ -812,7 +815,9 @@ export class SegmentSkip extends ContentFeature {
         }
         if (this.#skipSegment?.uuid !== this.#seekedInto) this.#seekedInto = null;
         let autoSkipped = false;
-        if (video && this.#skipSegment && this.#skipMode === 'auto' && !this.#seekedInto && !this.#undoPlayback) {
+        // A seek in flight may be the user's: wait for its seeking event to mark it, as YouTube's controls can trigger
+        // this (via the class observer) before that event fires.
+        if (video && !video.seeking && this.#skipSegment && this.#skipMode === 'auto' && !this.#seekedInto && !this.#undoPlayback) {
             const end = this.skipTo(video, this.#skipSegment);
             this.offerUndo({ start: this.#skipSegment.start, end });
             // Playback is past the segment now; fall through to show the undo button.

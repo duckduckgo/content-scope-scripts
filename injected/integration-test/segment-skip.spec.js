@@ -667,6 +667,41 @@ test.describe('SegmentSkip', () => {
         expect(await currentTime(page)).toBeCloseTo(5, 1);
     });
 
+    test('auto mode: a seek back into a skipped segment shows the button while Undo Skip is offered', async ({ page }, testInfo) => {
+        await loadPlayer(page, testInfo, { responses: { getConfig: CONFIG_AUTO } });
+        await expect(page.locator(MARKER)).toHaveCount(1);
+        await seekTo(page, 1.5);
+        await play(page);
+        await expect.poll(() => currentTime(page), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
+        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+
+        // YouTube changes the player's classes in the same task as the seek when a drag is released; the class observer
+        // then re-checks before the seeking event marks the seek as the user's.
+        await page.evaluate(() => {
+            /** @type {HTMLVideoElement} */ (document.querySelector('video')).currentTime = 3;
+            document.querySelector('#movie_player')?.classList.toggle('ytp-drag-ended');
+        });
+        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+        await page.waitForTimeout(300);
+        expect(await currentTime(page)).toBeLessThan(5);
+
+        await page.locator(SKIP_BUTTON).click();
+        await expect.poll(() => currentTime(page)).toBeGreaterThanOrEqual(5);
+    });
+
+    test('auto mode: a seek outside any segment withdraws Undo Skip', async ({ page }, testInfo) => {
+        await loadPlayer(page, testInfo, { responses: { getConfig: CONFIG_AUTO } });
+        await expect(page.locator(MARKER)).toHaveCount(1);
+        await seekTo(page, 1.5);
+        await play(page);
+        await expect.poll(() => currentTime(page), { timeout: 2500 }).toBeGreaterThanOrEqual(5);
+        await expect(page.locator(SKIP_BUTTON)).toBeVisible();
+
+        await seekTo(page, 10);
+        await expect(page.locator(SKIP_BUTTON)).toHaveCount(0);
+        expect(await currentTime(page)).toBeGreaterThanOrEqual(10);
+    });
+
     test('auto mode: skips touching segments in one jump', async ({ page }, testInfo) => {
         // Landing at 5 would enter the second segment by a seek, which shows its button instead of skipping it.
         const segments = [
