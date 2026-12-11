@@ -200,17 +200,27 @@ function ThemeRow({ updateSystemValue, ...props }) {
     const { step } = useGlobalState();
     const initialThemeVariant = (step.id === 'customize' && step.themeVariant) || 'default';
     const [themeVariant, setThemeVariant] = useState(initialThemeVariant);
-    const { item } = props;
+    const { item, dispatch } = props;
+
+    /** @param {import('../../types').ThemeVariant} variant */
+    const preview = (variant) => {
+        if (variant === themeVariant) return;
+        setThemeVariant(variant);
+        dispatch({ kind: 'preview-theme', themeVariant: variant });
+    };
 
     return (
         <SettingListItem
             {...props}
-            updateSystemValue={(id, payload, current) => updateSystemValue(id, { ...payload, themeVariant }, current)}
+            updateSystemValue={(id, payload, current) => {
+                const needsRevert = !payload.enabled && themeVariant !== initialThemeVariant;
+                updateSystemValue(id, needsRevert ? { ...payload, themeVariant: initialThemeVariant } : payload, current);
+            }}
             picker={
                 <ThemePicker
                     labelledBy={`row-title-${item.data.id}`}
                     value={themeVariant}
-                    onChange={setThemeVariant}
+                    onChange={preview}
                     disabled={item.pending || item.isExiting}
                 />
             }

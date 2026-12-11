@@ -915,7 +915,7 @@ test.describe('onboarding v4', () => {
     });
 
     test.describe('Given native lists the theme row on the customize step', () => {
-        test('When I pick a colour and press Next, then the browser gets that colour', async ({ page }, workerInfo) => {
+        test('When I pick colours and press Next, then the browser previews each one and keeps the last', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             await onboarding.goToThemeRow({ themeVariant: 'violet' });
 
@@ -923,12 +923,15 @@ test.describe('onboarding v4', () => {
             await onboarding.themeIsSelected('Violet');
 
             await page.getByRole('radio', { name: 'Green' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
             await page.getByRole('button', { name: 'Next' }).click();
 
-            await onboarding.didSetThemeVariant('green');
+            // ▶️ Each new pick is sent once, and Next sends nothing more
+            await onboarding.didSetThemeVariants(['green', 'rose']);
         });
 
-        test('When I skip the theme row, then the colour stays as it was', async ({ page }, workerInfo) => {
+        test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             await onboarding.goToThemeRow();
 
@@ -947,7 +950,16 @@ test.describe('onboarding v4', () => {
                 { name: 'row_shown', value: 'theme' },
                 { name: 'row_skipped', value: 'theme' },
             ]);
-            await onboarding.didSetThemeVariant(null);
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+        });
+
+        test('When I skip without picking, then nothing is sent', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'green' });
+
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants([]);
         });
     });
 

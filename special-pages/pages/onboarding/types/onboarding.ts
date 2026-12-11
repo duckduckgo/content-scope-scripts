@@ -196,7 +196,7 @@ export interface SetThemeVariantNotification {
   params: SetThemeVariant;
 }
 /**
- * Sent when the user picks a colour theme on the customize step and presses Next. Native applies it as the NTP customizer does, without changing light or dark mode.
+ * Sent each time the user picks a colour on the customize step's theme row, so the browser previews it straight away. When the user skips the row after changing the colour, it is sent once more with the colour the row started on. Native applies each one as the NTP customizer does, without changing light or dark mode.
  */
 export interface SetThemeVariant {
   themeVariant: ThemeVariant;

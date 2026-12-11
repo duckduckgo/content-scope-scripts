@@ -139,7 +139,8 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  *   | RequestChromeExtensionEvent
  *   | SetOnboardingInstallOptionsEvent
  *   | SubmitQueryEvent
- *   | AddFavoritesEvent} GlobalEvents
+ *   | AddFavoritesEvent
+ *   | PreviewThemeEvent} GlobalEvents
  *  All the events that the UI can dispatch
  * @typedef {{ kind: "enqueue-next"; }} NextEvent
  * @typedef {{ kind: "advance" }} AdvanceEvent
@@ -160,6 +161,7 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @typedef {{ kind: "set-onboarding-install-options"; payload: import('../types/onboarding.ts').OnboardingInstallOptions }} SetOnboardingInstallOptionsEvent
  * @typedef {{ kind: "submit-query"; params: SubmitQueryParams }} SubmitQueryEvent
  * @typedef {{ kind: "add-favorites"; params: AddFavoritesParams }} AddFavoritesEvent
+ * @typedef {{ kind: "preview-theme"; themeVariant: ThemeVariant }} PreviewThemeEvent
  */
 
 /**

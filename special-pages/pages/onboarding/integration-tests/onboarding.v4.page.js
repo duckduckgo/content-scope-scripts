@@ -254,25 +254,14 @@ export class OnboardingV4Page extends OnboardingPage {
     }
 
     /**
-     * @param {string|null} themeVariant - null when nothing should have been sent
+     * Waits for the theme row to finish, then checks every colour it sent.
+     *
+     * @param {string[]} themeVariants - every colour sent, in order
      */
-    async didSetThemeVariant(themeVariant) {
-        if (themeVariant === null) {
-            const calls = await this.mocks.outgoing({ names: ['setThemeVariant'] });
-            expect(calls).toHaveLength(0);
-            return;
-        }
-        const calls = await this.mocks.waitForCallCount({ method: 'setThemeVariant', count: 1 });
-        expect(calls).toMatchObject([
-            {
-                payload: {
-                    context: 'specialPages',
-                    featureName: 'onboarding',
-                    method: 'setThemeVariant',
-                    params: { themeVariant },
-                },
-            },
-        ]);
+    async didSetThemeVariants(themeVariants) {
+        await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor({ state: 'detached' });
+        const calls = await this.mocks.outgoing({ names: ['setThemeVariant'] });
+        expect(calls.map((call) => call.payload.params)).toStrictEqual(themeVariants.map((themeVariant) => ({ themeVariant })));
     }
 
     async didNotAddFavorites() {

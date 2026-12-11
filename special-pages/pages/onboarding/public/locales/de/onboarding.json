@@ -627,5 +627,37 @@
   "topSitesPicker_subtitle" : {
     "title" : "Ich halte sie auf deinem Startbildschirm nur einen Klick entfernt.",
     "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+  },
+  "theme_variant_default" : {
+    "title" : "Standard",
+    "note" : "Label for the default theme variant"
+  },
+  "theme_variant_coolGray" : {
+    "title" : "Kühles Grau",
+    "note" : "Label for the cool grey theme variant"
+  },
+  "theme_variant_slateBlue" : {
+    "title" : "Schiefer",
+    "note" : "Label for the slate blue theme variant"
+  },
+  "theme_variant_green" : {
+    "title" : "Grün",
+    "note" : "Label for the green theme variant"
+  },
+  "theme_variant_violet" : {
+    "title" : "Violett",
+    "note" : "Label for the violet theme variant"
+  },
+  "theme_variant_rose" : {
+    "title" : "Rosa",
+    "note" : "Label for the rose theme variant"
+  },
+  "theme_variant_orange" : {
+    "title" : "Orange",
+    "note" : "Label for the orange theme variant"
+  },
+  "theme_variant_desert" : {
+    "title" : "Wüste",
+    "note" : "Label for the desert theme variant"
   }
 }
