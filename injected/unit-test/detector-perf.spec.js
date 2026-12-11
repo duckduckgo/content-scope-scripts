@@ -658,7 +658,7 @@ describe('DetectorPerf', () => {
             expect(Object.keys(stats?.detectors ?? {})).toEqual(['captcha.slow', 'captcha.poll', 'adwalls.edge']);
         });
 
-        it('keeps the 10 slowest detectors by default and counts every detector that ran', () => {
+        it('keeps the 5 slowest detectors by default and counts every detector that ran', () => {
             const { feature } = createFeature();
             for (let i = 1; i <= 15; i++) {
                 feature.record('adwalls', 10 * i, `adwalls.d${i}`);
@@ -671,11 +671,6 @@ describe('DetectorPerf', () => {
                 'adwalls.d13',
                 'adwalls.d12',
                 'adwalls.d11',
-                'adwalls.d10',
-                'adwalls.d9',
-                'adwalls.d8',
-                'adwalls.d7',
-                'adwalls.d6',
             ]);
         });
 
@@ -694,16 +689,21 @@ describe('DetectorPerf', () => {
         });
 
         it('falls back to the defaults for invalid settings', () => {
-            const { feature } = createFeature({ breakageReportMaxDetectors: -1, breakageReportMinTotalMs: 'fast' });
-            for (let i = 1; i <= 12; i++) {
-                feature.record('adwalls', i === 1 ? 5 : 10 * i, `adwalls.d${i}`);
+            const invalid = { breakageReportMaxDetectors: -1, breakageReportMinTotalMs: 'fast' };
+
+            const { feature: capped } = createFeature(invalid);
+            for (let i = 1; i <= 8; i++) {
+                capped.record('adwalls', 10 * i, `adwalls.d${i}`);
             }
-            const keys = Object.keys(feature.getBreakageReportStats()?.detectors ?? {});
-            expect(keys.length).toBe(10);
-            expect(keys).not.toContain('adwalls.d1');
+            expect(Object.keys(capped.getBreakageReportStats()?.detectors ?? {}).length).toBe(5);
+
+            const { feature: filtered } = createFeature(invalid);
+            filtered.record('adwalls', 5, 'adwalls.fast');
+            filtered.record('adwalls', 20, 'adwalls.slow');
+            expect(Object.keys(filtered.getBreakageReportStats()?.detectors ?? {})).toEqual(['adwalls.slow']);
         });
 
-        it('stays under 1,500 URL-encoded bytes however many detectors run', () => {
+        it('stays under 800 URL-encoded bytes however many detectors run', () => {
             const { feature } = createFeature();
             for (let i = 0; i < 200; i++) {
                 const id = `styleBreakage.missing_styles_or_fonts_${i}`.padEnd(48, 'x');
@@ -712,7 +712,7 @@ describe('DetectorPerf', () => {
                 }
             }
             const encoded = encodeURIComponent(JSON.stringify(feature.getBreakageReportStats()));
-            expect(encoded.length).toBeLessThanOrEqual(1500);
+            expect(encoded.length).toBeLessThanOrEqual(800);
         });
     });
 

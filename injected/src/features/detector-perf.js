@@ -28,7 +28,7 @@ const DEFAULT_MAX_SEVERE_PER_PAGE = 10;
  * up to the cap. Remote config can change both; a cap of 0 leaves detector
  * timing out of breakage reports.
  */
-const DEFAULT_BREAKAGE_REPORT_MAX_DETECTORS = 10;
+const DEFAULT_BREAKAGE_REPORT_MAX_DETECTORS = 5;
 const DEFAULT_BREAKAGE_REPORT_MIN_TOTAL_MS = 8;
 
 /**
