@@ -1,1 +1,2 @@
-- Add an admiralStub feature (#3311)
+- Onboarding: add the segmented onboarding message schemas, types and mocks (#3313)
+- build(deps-dev): bump @duckduckgo/design-tokens from v1.2.0 to v1.3.0 (#3310)

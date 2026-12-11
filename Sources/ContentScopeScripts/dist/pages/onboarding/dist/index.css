@@ -1,4 +1,4 @@
-/* node_modules/@duckduckgo/design-tokens/build/embedded-fe/tokens.css */
+/* ../node_modules/@duckduckgo/design-tokens/build/embedded-fe/tokens.css */
 :root,
 :host {
   --ds-font-family-display:
@@ -1595,7 +1595,7 @@ h2 {
   font-display: swap;
 }
 
-/* node_modules/@duckduckgo/design-tokens/build/embedded-fe/onboarding.css */
+/* ../node_modules/@duckduckgo/design-tokens/build/embedded-fe/onboarding.css */
 .theme-light {
   --ds-surface-backdrop: #ffffff;
   --ds-surface-primary: #ecebe7;

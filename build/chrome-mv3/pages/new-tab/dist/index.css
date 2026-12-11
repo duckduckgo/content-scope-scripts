@@ -1,4 +1,4 @@
-/* node_modules/@duckduckgo/design-tokens/build/embedded-fe/tokens.css */
+/* ../node_modules/@duckduckgo/design-tokens/build/embedded-fe/tokens.css */
 :root,
 :host {
   --ds-font-family-display:
@@ -2484,7 +2484,7 @@ body[data-rebrand=true]:not([data-background-kind=default]) .themeContext[data-t
   --ds-color-theme-container-border-secondary: var(--ds-color-theme-ntp-on-custom-background-dark-container-border-secondary);
 }
 
-/* node_modules/@duckduckgo/design-tokens/build/embedded-fe/ntp.css */
+/* ../node_modules/@duckduckgo/design-tokens/build/embedded-fe/ntp.css */
 :root,
 :host {
   --ds-color-theme-ntp-on-custom-background-dark-container-border-secondary: rgba(255, 255, 255, 0.12);

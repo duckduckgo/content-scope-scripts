@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AI Search Settings",
+  "description": "Current settings requested before aiSearchSettings, including the applied noAI defaults.",
+  "type": "object",
+  "required": ["searchAssist", "hideAIImages"],
+  "properties": {
+    "searchAssist": {
+      "type": "boolean"
+    },
+    "hideAIImages": {
+      "type": "boolean"
+    }
+  }
+}

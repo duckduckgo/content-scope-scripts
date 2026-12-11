@@ -23283,6 +23283,49 @@
 
   // pages/onboarding/src/mock-transport.js
   var url = new URL(window.location.href);
+  var segmentedInit = {
+    steps: ["welcome", "getStarted", "downloadReason"],
+    paths: {
+      downloadReason: {
+        browserPrivately: {
+          steps: ["makeDefaultSingle", "systemSettings", "customize", "topSitesPicker", "addressBarMode", "searchOrChat"]
+        },
+        privateAIChat: { steps: ["makeDefaultSingle", "aiModel", "systemSettings", "customize", "newTabMode", "searchOrChat"] },
+        noAI: {
+          steps: [
+            "makeDefaultSingle",
+            "aiSearchSettings",
+            "systemSettings",
+            "customize",
+            "topSitesPicker",
+            "keepDuckAI",
+            "searchOrChat"
+          ]
+        },
+        blockAds: {
+          steps: [
+            "makeDefaultSingle",
+            "adBlocking",
+            "systemSettings",
+            "customize",
+            "topSitesPicker",
+            "addressBarMode",
+            "searchOrChat"
+          ]
+        }
+      }
+    }
+  };
+  var aiModels = {
+    models: [
+      { id: "chatgpt", name: "ChatGPT" },
+      { id: "claude", name: "Claude" },
+      { id: "gemma", name: "Gemma" }
+    ]
+  };
+  var aiSearchSettings = { searchAssist: false, hideAIImages: true };
+  var adBlockingSettings = { youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false };
+  var searchOrChatMode = { mode: "both" };
   function mockTransport() {
     if (typeof window !== "undefined" && window.__playwright_01) {
       window.__playwright_01.publishSubscriptionEvent = (evt) => {
@@ -23299,7 +23342,15 @@
         switch (msg.method) {
           case "setOnboardingInstallOptions":
           case "submitQuery":
-          case "addFavorites": {
+          case "addFavorites":
+          case "setDownloadReason":
+          case "setAiModel":
+          case "setSearchAssist":
+          case "setHideAIImages":
+          case "setCookiePopUpProtection":
+          case "setAcceptSomeCookies":
+          case "setDuckAiEnabled":
+          case "setNewTabOpensDuckAi": {
             break;
           }
           default: {
@@ -23371,7 +23422,8 @@
               stepDefinitions: stepDefinitions2,
               exclude: [],
               locale: "en",
-              env: "development"
+              env: "development",
+              ...url.searchParams.get("segmented") === "true" ? segmentedInit : {}
             });
           }
           case "shouldShowTopSitesPicker": {
@@ -23384,6 +23436,14 @@
               ...existingFavorites ? { existingFavorites: existingFavorites.split(",") } : {}
             });
           }
+          case "requestAIModels":
+            return Promise.resolve(aiModels);
+          case "requestAISearchSettings":
+            return Promise.resolve(aiSearchSettings);
+          case "requestAdBlockingSettings":
+            return Promise.resolve(adBlockingSettings);
+          case "requestSearchOrChatMode":
+            return Promise.resolve(searchOrChatMode);
           case "requestImport":
           case "requestSetAsDefault":
           case "requestDockOptIn": {
