@@ -18,10 +18,32 @@ const segmentedInit = {
     steps: ['welcome', 'getStarted', 'downloadReason'],
     paths: {
         downloadReason: {
-            browserPrivately: { steps: ['makeDefaultSingle', 'systemSettings', 'customize', 'addressBarMode', 'searchOrChat'] },
+            browserPrivately: {
+                steps: ['makeDefaultSingle', 'systemSettings', 'customize', 'topSitesPicker', 'addressBarMode', 'searchOrChat'],
+            },
             privateAIChat: { steps: ['makeDefaultSingle', 'aiModel', 'systemSettings', 'customize', 'newTabMode', 'searchOrChat'] },
-            noAI: { steps: ['makeDefaultSingle', 'aiSearchSettings', 'systemSettings', 'customize', 'keepDuckAI', 'searchOrChat'] },
-            blockAds: { steps: ['makeDefaultSingle', 'adBlocking', 'systemSettings', 'customize', 'addressBarMode', 'searchOrChat'] },
+            noAI: {
+                steps: [
+                    'makeDefaultSingle',
+                    'aiSearchSettings',
+                    'systemSettings',
+                    'customize',
+                    'topSitesPicker',
+                    'keepDuckAI',
+                    'searchOrChat',
+                ],
+            },
+            blockAds: {
+                steps: [
+                    'makeDefaultSingle',
+                    'adBlocking',
+                    'systemSettings',
+                    'customize',
+                    'topSitesPicker',
+                    'addressBarMode',
+                    'searchOrChat',
+                ],
+            },
         },
     },
 };
