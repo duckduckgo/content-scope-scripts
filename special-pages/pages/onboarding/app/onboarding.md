@@ -44,6 +44,19 @@ Each entry in `stepDefinitions` is merged over the page's default definition for
 
 In the segmented flow, the progress counter counts only the chosen path's steps. The reason screen and `searchOrChat` show no counter. `resume` isn't read yet.
 
+The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, and the row starts on it. Without it, the row starts on `default`.
+
+```json
+{
+  "stepDefinitions": {
+    "customize": {
+      "rows": ["bookmarks", "session-restore", "theme"],
+      "themeVariant": "slateBlue"
+    }
+  }
+}
+```
+
 Every field is optional. Without `stepDefinitions` the page uses its default step definitions, and without `locale` it stays on English unless the `locale` URL param overrides it.
 
 ### `requestDockOptIn`
@@ -158,6 +171,17 @@ Sent once, when the user moves into a reason's path, before `stepCompleted` and 
 ```json
 {
   "reason": "noAI"
+}
+```
+
+### `setThemeVariant`
+{@link "Onboarding Messages".SetThemeVariantNotification}
+
+Sent each time the user picks a colour on the theme row, so the browser previews it straight away. Next sends nothing more, because the browser already shows the colour the user kept. When the user skips the row after changing the colour, the page sends the colour the row started on, to put the browser back how it was. Native applies each colour as the NTP customizer does, without changing light or dark mode.
+
+```json
+{
+  "themeVariant": "green"
 }
 ```
 

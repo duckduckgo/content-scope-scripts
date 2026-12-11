@@ -126,6 +126,7 @@ export function reducer(state, action) {
             }
             switch (action.kind) {
                 case 'telemetry':
+                case 'preview-theme':
                     return state;
                 case 'title-complete': {
                     return { ...state, activeStepVisible: true };
@@ -338,6 +339,9 @@ export function GlobalProvider({
             if (msg.kind === 'add-favorites') {
                 messaging.addFavorites(msg.params);
             }
+            if (msg.kind === 'preview-theme') {
+                messaging.setThemeVariant({ themeVariant: msg.themeVariant });
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }
@@ -468,7 +472,8 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
             return payload;
         }
         case 'theme': {
-            if (payload.enabled && payload.themeVariant) {
+            // Each pick was already sent as a preview, so Next sends nothing. Skip carries the starting colour only when it needs putting back.
+            if (!payload.enabled && payload.themeVariant) {
                 messaging.setThemeVariant({ themeVariant: payload.themeVariant });
             }
             return payload;
