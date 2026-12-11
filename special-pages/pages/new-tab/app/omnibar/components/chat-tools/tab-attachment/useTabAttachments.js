@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hoo
 import { usePlatformName } from '../../../../settings.provider';
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
-import { OpenTabsContext } from './OpenTabsProvider';
 
 const { useStateWithLocalPersistence } = TabAttachments;
 
@@ -16,19 +15,12 @@ const { useStateWithLocalPersistence } = TabAttachments;
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const removeClosedTabs = usePlatformName() === 'windows';
-    const { refetchTabs } = useContext(OpenTabsContext);
-    const { getTabContent } = useContext(OmnibarContext);
+    const { getOpenTabs, getTabContent } = useContext(OmnibarContext);
     const [attachedTabs, setAttachedTabs] = useStateWithLocalPersistence(tabId);
     const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<PageContext | null> }>} */ (new Map()));
     const selection = useRef({ version: 0 }).current;
     const [pendingCount, setPendingCount] = useState(0);
     const [tabReadError, setTabReadError] = useState(/** @type {object | null} */ (null));
-
-    useEffect(() => {
-        if (!tabReadError) return;
-        const timer = setTimeout(() => setTabReadError(null), 6000);
-        return () => clearTimeout(timer);
-    }, [tabReadError]);
 
     useEffect(() => {
         const reads = pending.current;
@@ -39,16 +31,21 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     }, [selection]);
 
     const refreshOpenTabIds = useCallback(async () => {
-        const tabs = await refetchTabs();
-        if (!tabs) return;
-        const openIds = new Set(tabs.map((tab) => tab.tabId));
+        let response;
+        try {
+            response = await getOpenTabs();
+        } catch (err) {
+            console.error('omnibar_getOpenTabs failed', err);
+            return;
+        }
+        const openIds = new Set((response.tabs ?? []).map((tab) => tab.tabId));
         for (const id of pending.current.keys()) {
             if (!openIds.has(id)) pending.current.delete(id);
         }
         setPendingCount(pending.current.size);
         setAttachedTabs((prev) => (prev.every((tab) => openIds.has(tab.tabId)) ? prev : prev.filter((tab) => openIds.has(tab.tabId))));
         return openIds;
-    }, [refetchTabs, setAttachedTabs]);
+    }, [getOpenTabs, setAttachedTabs]);
 
     const shouldTrackOpenTabs = removeClosedTabs && (attachedTabs.length > 0 || pendingCount > 0);
     useEffect(() => {
@@ -131,7 +128,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         const openIds = validateOpenTabs ? await refreshOpenTabIds() : undefined;
         if (version !== selection.version) return null;
         if (validateOpenTabs && !openIds) {
-            setTabReadError({});
+            setTabReadError({ id: 'pageRead' });
             return null;
         }
 
