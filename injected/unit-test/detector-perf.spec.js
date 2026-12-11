@@ -658,6 +658,13 @@ describe('DetectorPerf', () => {
             expect(Object.keys(stats?.detectors ?? {})).toEqual(['captcha.slow', 'captcha.poll', 'adwalls.edge']);
         });
 
+        it('orders detectors with equal totals by name, not by when they first ran', () => {
+            const { feature } = createFeature();
+            feature.record('adwalls', 20, 'adwalls.b');
+            feature.record('adwalls', 20, 'adwalls.a');
+            expect(Object.keys(feature.getBreakageReportStats()?.detectors ?? {})).toEqual(['adwalls.a', 'adwalls.b']);
+        });
+
         it('keeps the 5 slowest detectors by default and counts every detector that ran', () => {
             const { feature } = createFeature();
             for (let i = 1; i <= 15; i++) {
