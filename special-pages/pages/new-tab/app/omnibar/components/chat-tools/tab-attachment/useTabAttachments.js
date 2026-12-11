@@ -1,4 +1,5 @@
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { usePlatformName } from '../../../../settings.provider';
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
 
@@ -13,7 +14,8 @@ const { useStateWithLocalPersistence } = TabAttachments;
 
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
-    const { getTabContent } = useContext(OmnibarContext);
+    const removeClosedTabs = usePlatformName() === 'windows';
+    const { getOpenTabs, getTabContent } = useContext(OmnibarContext);
     const [attachedTabs, setAttachedTabs] = useStateWithLocalPersistence(tabId);
     const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<PageContext | null> }>} */ (new Map()));
     const selection = useRef({ version: 0 }).current;
@@ -27,6 +29,38 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             selection.version++;
         };
     }, [selection]);
+
+    const refreshOpenTabIds = useCallback(async () => {
+        let response;
+        try {
+            response = await getOpenTabs();
+        } catch (err) {
+            console.error('omnibar_getOpenTabs failed', err);
+            return;
+        }
+        const openIds = new Set((response.tabs ?? []).map((tab) => tab.tabId));
+        for (const id of pending.current.keys()) {
+            if (!openIds.has(id)) pending.current.delete(id);
+        }
+        setPendingCount(pending.current.size);
+        setAttachedTabs((prev) => (prev.every((tab) => openIds.has(tab.tabId)) ? prev : prev.filter((tab) => openIds.has(tab.tabId))));
+        return openIds;
+    }, [getOpenTabs, setAttachedTabs]);
+
+    const shouldTrackOpenTabs = removeClosedTabs && (attachedTabs.length > 0 || pendingCount > 0);
+    useEffect(() => {
+        if (!shouldTrackOpenTabs) return;
+        let active = true;
+        const refresh = async () => {
+            if (document.visibilityState === 'visible') await refreshOpenTabIds();
+            if (active) timer = setTimeout(refresh, 1000);
+        };
+        let timer = setTimeout(refresh, 1000);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [shouldTrackOpenTabs, refreshOpenTabIds]);
 
     /** @param {string} id */
     const isAttached = (id) => pending.current.has(id) || attachedTabs.some((tab) => tab.tabId === id);
@@ -88,13 +122,22 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
      */
     const getTabsForSubmission = async () => {
         const version = selection.version;
-        const reads = [...pending.current.values()].map((entry) => entry.promise);
-        const results = reads.length > 0 ? await Promise.all(reads) : [];
-        if (version !== selection.version || results.some((context) => context === null)) return null;
-        if (attachedTabs.length + results.length > maxTabs) return null;
+        const reads = [...pending.current.entries()];
+        const results = reads.length ? await Promise.all(reads.map(async ([id, { promise }]) => ({ id, context: await promise }))) : [];
+        const validateOpenTabs = removeClosedTabs && (attachedTabs.length > 0 || reads.length > 0);
+        const openIds = validateOpenTabs ? await refreshOpenTabIds() : undefined;
+        if (version !== selection.version) return null;
+        if (validateOpenTabs && !openIds) {
+            setTabReadError({ id: 'pageRead' });
+            return null;
+        }
+
+        const ready = attachedTabs.filter((tab) => !openIds || openIds.has(tab.tabId));
+        const completed = results.filter(({ id }) => !openIds || openIds.has(id));
+        if (completed.some(({ context }) => context === null) || ready.length + completed.length > maxTabs) return null;
 
         return {
-            pageContext: [...attachedTabs.map((tab) => tab.pageContext), ...results.filter((context) => context !== null)],
+            pageContext: [...ready.map((tab) => tab.pageContext), ...completed.flatMap(({ context }) => (context ? [context] : []))],
         };
     };
 
