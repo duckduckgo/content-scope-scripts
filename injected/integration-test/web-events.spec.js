@@ -7,6 +7,17 @@ const CONFIG_EXCEPTION = './integration-test/test-pages/web-detection/config/web
 const FIRE_EVENT_PAGE = '/web-detection/pages/fire-event.html';
 
 /**
+ * Install a paused clock. An installed clock keeps running, so the detectors' 50ms timer could
+ * fire during a slow load, before the page has its text; paused, it fires on `fastForward`.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+async function installPausedClock(page) {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
+}
+
+/**
  * @param {import('@playwright/test').Page} page
  * @param {Record<string, any>} projectUse
  * @param {string} configPath
@@ -14,7 +25,7 @@ const FIRE_EVENT_PAGE = '/web-detection/pages/fire-event.html';
 async function setupWithAutoRun(page, projectUse, configPath) {
     const collector = ResultsCollector.create(page, projectUse);
     collector.withMockResponse({ webDetectionAutoRun: null });
-    await page.clock.install();
+    await installPausedClock(page);
     await collector.load(FIRE_EVENT_PAGE, configPath);
     return collector;
 }
@@ -63,7 +74,7 @@ test.describe('WebEvents message flow', () => {
     test('does not send webEvent message when detector does not match', async ({ page }, testInfo) => {
         const collector = ResultsCollector.create(page, testInfo.project.use);
         collector.withMockResponse({ webDetectionAutoRun: null });
-        await page.clock.install();
+        await installPausedClock(page);
         await collector.load('/web-detection/pages/no-detection.html', CONFIG_ENABLED);
 
         await page.clock.fastForward(100);

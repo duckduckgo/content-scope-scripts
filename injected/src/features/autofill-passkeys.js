@@ -16,6 +16,8 @@ const MEDIATION_CONDITIONAL = 'conditional';
 const CREDENTIAL_TYPE_PUBLIC_KEY = 'public-key';
 
 export default class AutofillPasskeys extends ContentFeature {
+    initImmediately = true;
+
     /** @type {(() => void) | null} */
     #cancelPending = null;
 

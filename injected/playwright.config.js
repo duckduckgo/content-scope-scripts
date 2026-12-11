@@ -67,6 +67,7 @@ export default defineConfig({
                 'integration-test/webcompat.spec.js',
                 'integration-test/message-bridge-apple.spec.js',
                 'integration-test/tracker-protection.spec.js',
+                'integration-test/blank-frame-init.spec.js',
                 'integration-test/web-detection-main-world.spec.js',
                 'integration-test/admiral-stub.spec.js',
             ],
