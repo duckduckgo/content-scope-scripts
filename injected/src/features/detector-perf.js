@@ -22,6 +22,15 @@ const DEFAULT_COMBINED_THRESHOLDS_MS = [100, 250, 500];
 const DEFAULT_MAX_SEVERE_PER_PAGE = 10;
 
 /**
+ * Breakage reports travel as a URL, so the report snapshot keeps only
+ * detectors whose per-page total reached REPORT_MIN_TOTAL_MS, and at most
+ * the REPORT_MAX_DETECTORS slowest of those. `combinedTotalMs` still covers
+ * every detector.
+ */
+const REPORT_MIN_TOTAL_MS = 8;
+const REPORT_MAX_DETECTORS = 10;
+
+/**
  * Detector group and detailed identities use alphanumeric segments separated
  * by `.`, `_` or `-`. Group names appear in periodic event names, while exact
  * config IDs appear in breakage reports and single-run severe-event data.
@@ -362,15 +371,29 @@ export default class DetectorPerf extends ContentFeature {
      * events, values are exact and keyed by exact attribution (config IDs
      * such as `adwalls.generic_en` rather than the `adwalls` group).
      * Durations are rounded to 0.1ms to keep the payload compact —
-     * finer precision is below timer granularity anyway.
+     * finer precision is below timer granularity anyway. Only detectors with
+     * a total of at least REPORT_MIN_TOTAL_MS are listed, slowest first, up
+     * to REPORT_MAX_DETECTORS.
      *
      * @returns {{ combinedTotalMs: number, detectors: Record<string, DetectorStats> } | undefined}
      */
     getStats() {
         if (!this.#active) return undefined;
+        const slowest = [...this.#detectorsDetailed]
+            .filter(([, stats]) => stats.totalMs >= REPORT_MIN_TOTAL_MS)
+            .sort(([, a], [, b]) => b.totalMs - a.totalMs)
+            .slice(0, REPORT_MAX_DETECTORS);
+        return this._snapshot(slowest);
+    }
+
+    /**
+     * @param {Iterable<[string, DetectorStats]>} entries
+     * @returns {{ combinedTotalMs: number, detectors: Record<string, DetectorStats> }}
+     */
+    _snapshot(entries) {
         /** @type {Record<string, DetectorStats>} */
         const detectors = {};
-        for (const [name, stats] of this.#detectorsDetailed) {
+        for (const [name, stats] of entries) {
             detectors[name] = {
                 runs: stats.runs,
                 totalMs: roundMs(stats.totalMs),
@@ -460,10 +483,10 @@ export default class DetectorPerf extends ContentFeature {
     _debugBroadcast(lastRun) {
         if (!this.isDebug) return;
         try {
-            const stats = this.getStats();
-            if (!stats) return;
+            // Test pages want every detector, not the capped report list.
+            if (!this.#active) return;
             const payload = {
-                ...stats,
+                ...this._snapshot(this.#detectorsDetailed),
                 severe: this.#severeDebugLog,
                 lastRun,
             };

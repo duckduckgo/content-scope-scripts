@@ -70,6 +70,8 @@ User-initiated breakage reports include the reporting frame's exact accumulated 
 
 These values are rounded to 0.1 ms. Unlike periodic telemetry, config-driven detectors retain their exact IDs in breakage reports.
 
+Breakage reports are sent as a URL, so the report lists only detectors whose total duration is at least 8 ms, and at most the 10 slowest of those. The combined duration still covers every instrumented detector.
+
 ## Debug test-page event
 
 When the platform debug flag is enabled, the feature dispatches a page-observable `detectorPerfDebugStats` `CustomEvent` after each recorded run. Production builds must never enable this flag on user pages.

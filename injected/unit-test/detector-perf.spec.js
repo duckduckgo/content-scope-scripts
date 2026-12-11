@@ -551,9 +551,10 @@ describe('DetectorPerf', () => {
         it('counts zero-duration runs (coarsened timers) as runs', async () => {
             const { feature, captured } = createFeature();
             feature.record('bot', 0);
+            feature.record('bot', 10);
             await settle();
             expect(captured).toContain('detectorPerf_bot_ran');
-            expect(feature.getStats()?.detectors.bot).toEqual({ runs: 1, totalMs: 0, worstMs: 0 });
+            expect(feature.getStats()?.detectors.bot).toEqual({ runs: 2, totalMs: 10, worstMs: 10 });
         });
     });
 
@@ -599,12 +600,12 @@ describe('DetectorPerf', () => {
             const { feature } = createFeature();
             feature.record('adwalls', 10, 'adwalls.generic_en');
             feature.record('adwalls', 20, 'adwalls.generic_en');
-            feature.record('captcha', 5, 'captcha.recaptcha');
+            feature.record('captcha', 8, 'captcha.recaptcha');
             expect(feature.getStats()).toEqual({
-                combinedTotalMs: 35,
+                combinedTotalMs: 38,
                 detectors: {
                     'adwalls.generic_en': { runs: 2, totalMs: 30, worstMs: 20 },
-                    'captcha.recaptcha': { runs: 1, totalMs: 5, worstMs: 5 },
+                    'captcha.recaptcha': { runs: 1, totalMs: 8, worstMs: 8 },
                 },
             });
         });
@@ -619,14 +620,48 @@ describe('DetectorPerf', () => {
 
         it('rounds durations to 0.1ms', () => {
             const { feature } = createFeature();
-            feature.record('bot', 1.23456);
-            feature.record('bot', 2.34567);
+            feature.record('bot', 4.23456);
+            feature.record('bot', 5.34567);
             expect(feature.getStats()).toEqual({
-                combinedTotalMs: 3.6,
+                combinedTotalMs: 9.6,
                 detectors: {
-                    bot: { runs: 2, totalMs: 3.6, worstMs: 2.3 },
+                    bot: { runs: 2, totalMs: 9.6, worstMs: 5.3 },
                 },
             });
+        });
+
+        it('omits detectors whose total is under 8ms but counts them in the combined total', () => {
+            const { feature } = createFeature();
+            feature.record('bot', 7.9);
+            feature.record('fraud', 3);
+            feature.record('fraud', 5);
+            expect(feature.getStats()).toEqual({
+                combinedTotalMs: 15.9,
+                detectors: {
+                    fraud: { runs: 2, totalMs: 8, worstMs: 5 },
+                },
+            });
+        });
+
+        it('lists at most the 10 slowest detectors, slowest first', () => {
+            const { feature } = createFeature();
+            for (let i = 1; i <= 15; i++) {
+                feature.record('adwalls', 10 + i, `adwalls.d${i}`);
+            }
+            const stats = feature.getStats();
+            expect(Object.keys(stats?.detectors ?? {})).toEqual([
+                'adwalls.d15',
+                'adwalls.d14',
+                'adwalls.d13',
+                'adwalls.d12',
+                'adwalls.d11',
+                'adwalls.d10',
+                'adwalls.d9',
+                'adwalls.d8',
+                'adwalls.d7',
+                'adwalls.d6',
+            ]);
+            expect(stats?.combinedTotalMs).toBe(270);
         });
     });
 
@@ -635,18 +670,19 @@ describe('DetectorPerf', () => {
         // integration suite (Node's globalThis is not an EventTarget, so the
         // captured dispatchEvent is undefined here). These tests cover the
         // debug-flag gating: the broadcast path builds its payload from
-        // getStats(), so a getStats call marks the gate as open.
+        // _snapshot(), so a _snapshot call marks the gate as open. It lists
+        // every detector, unlike the capped getStats() report snapshot.
 
         it('never builds a broadcast payload without the debug flag', () => {
             const { feature } = createFeature();
-            const statsSpy = spyOn(feature, 'getStats').and.callThrough();
+            const statsSpy = spyOn(feature, '_snapshot').and.callThrough();
             feature.record('bot', 40);
             expect(statsSpy).not.toHaveBeenCalled();
         });
 
         it('builds a broadcast payload per recorded run with the debug flag', () => {
             const { feature } = createFeature({}, { debug: true });
-            const statsSpy = spyOn(feature, 'getStats').and.callThrough();
+            const statsSpy = spyOn(feature, '_snapshot').and.callThrough();
             feature.record('bot', 40);
             feature.record('fraud', 5);
             expect(statsSpy).toHaveBeenCalledTimes(2);
@@ -654,7 +690,7 @@ describe('DetectorPerf', () => {
 
         it('does not let broadcast failures affect recording', async () => {
             const { feature, captured } = createFeature({}, { debug: true });
-            spyOn(feature, 'getStats').and.throwError('boom');
+            spyOn(feature, '_snapshot').and.throwError('boom');
             expect(() => feature.record('bot', 40)).not.toThrow();
             // the run was still recorded and its events still emitted
             await settle();

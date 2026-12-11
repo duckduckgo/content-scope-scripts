@@ -39,11 +39,22 @@ function buildConfig() {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {Record<string, any>} projectUse
+ * @param {{ msPerNowCall?: number }} [options] - advance the fake clock's
+ *   performance.now by this much on every call, so each timed detector run
+ *   lasts at least that long. Must be registered before the injected script,
+ *   which captures performance.now at load.
  */
-async function setup(page, projectUse) {
+async function setup(page, projectUse, { msPerNowCall } = {}) {
     const collector = ResultsCollector.create(page, projectUse);
     collector.withMockResponse({ webDetectionAutoRun: null, webEvent: null, breakageReportResult: null });
     await page.clock.install();
+    if (msPerNowCall) {
+        await page.addInitScript((step) => {
+            const now = performance.now.bind(performance);
+            let skew = 0;
+            performance.now = () => now() + (skew += step);
+        }, msPerNowCall);
+    }
     await collector.load('/web-detection/index.html', buildConfig());
     return collector;
 }
@@ -182,8 +193,20 @@ test.describe('DetectorPerf Feature', () => {
         });
     });
 
-    test('breakage reports carry exact per-detector timing stats', async ({ page }, testInfo) => {
+    test('breakage reports omit detectors that ran in under 8ms', async ({ page }, testInfo) => {
+        // The fake clock does not advance during a synchronous detector run.
         const collector = await setup(page, testInfo.project.use);
+        await navigateTo(page, '/web-detection/pages/no-detection.html');
+
+        await collector.simulateSubscriptionMessage('breakageReporting', 'getBreakageReportValues', {});
+        const [reportCall] = await collector.waitForMessage('breakageReportResult');
+        const params = /** @type {Record<string, any>} */ (reportCall.payload).params;
+        const perf = JSON.parse(decodeURIComponent(String(params.breakageData))).detectorPerf;
+        expect(perf).toEqual({ combinedTotalMs: 0, detectors: {} });
+    });
+
+    test('breakage reports carry exact per-detector timing stats', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo.project.use, { msPerNowCall: 10 });
         await navigateTo(page, '/web-detection/pages/no-detection.html');
 
         await collector.simulateSubscriptionMessage('breakageReporting', 'getBreakageReportValues', {});
