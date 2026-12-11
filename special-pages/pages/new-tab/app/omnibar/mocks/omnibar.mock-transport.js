@@ -719,6 +719,9 @@ export function omnibarMockTransport() {
                 case 'omnibar_getTabContent': {
                     const delay = Number(url.searchParams.get('omnibar.tabReadDelay') ?? 150);
                     await new Promise((resolve) => setTimeout(resolve, delay));
+                    if (url.searchParams.get('omnibar.oversizedTab') === msg.params.tabId) {
+                        return { pageContext: null, error: 'fileTooLarge' };
+                    }
                     const unreadable = url.searchParams.get('omnibar.unreadableTab') === msg.params.tabId;
                     return { pageContext: unreadable ? null : getMockTabContent(msg.params.tabId) };
                 }

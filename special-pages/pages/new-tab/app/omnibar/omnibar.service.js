@@ -356,13 +356,13 @@ export class OmnibarService {
     }
 
     /**
-     * Requests extracted page content for a tab; resolves `null` if the tab can't be read.
+     * Requests extracted page content and any failure reason native supplied.
      * @param {string} tabId
-     * @returns {Promise<PageContext | null>}
+     * @returns {Promise<import('../../types/new-tab.js').GetTabContentResponse>}
      */
     async getTabContent(tabId) {
         const response = await this.ntp.messaging.request('omnibar_getTabContent', { tabId });
-        return response?.pageContext ?? null;
+        return { pageContext: response?.pageContext ?? null, ...(response?.error && { error: response.error }) };
     }
 
     /**

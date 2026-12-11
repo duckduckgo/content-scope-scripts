@@ -86,7 +86,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
                 currentPromptLength > maxPromptCharacters &&
                 (!pastedTextEnabled || currentPromptLength <= generalPromptLimit),
         },
-        { id: 'pageRead', active: canAttachTabs && tabAttachments.tabReadError },
+        { id: tabAttachments.tabReadError?.id ?? 'pageRead', active: canAttachTabs && tabAttachments.tabReadError },
         { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
         { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
         { id: 'fileUnreadable', active: fileState.fileErrors.fileUnreadable ?? null },

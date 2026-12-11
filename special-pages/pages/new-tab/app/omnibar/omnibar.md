@@ -130,7 +130,8 @@ Without the flag (older native), the pick is shared through `omnibar_setConfig` 
 - {@link "NewTab Messages".OmnibarGetTabContentRequest}
 - Extracts page content for a specific tab. Called when the user picks a tab from the picker.
 - requires `tabId` (returned by `omnibar_getOpenTabs`).
-- Returns `{ pageContext: null }` when the tab has any issue (closed, restricted page, extraction failure, etc) — the UI handles this by silently dropping the chip.
+- A null `pageContext` rejects the attachment and shows the page-read error. If native supplies `error: "fileTooLarge"`, the drawer shows the file-size error instead.
+- Send uses the content from the attachment read. If that read is pending, Send waits. A failed read leaves the draft in the composer.
 - returns {@link "NewTab Messages".GetTabContentResponse}
 ```json
 {
