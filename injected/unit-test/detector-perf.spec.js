@@ -92,6 +92,7 @@ describe('DetectorPerf', () => {
                 dispatchThresholdsMs: [30],
                 detectorOverrides: {
                     adwalls: { singleRunThresholdsMs: [7] },
+                    captcha: { sliceThresholdsMs: [9] },
                 },
             };
             const detectorGroups = ['adwalls', 'captcha'];
@@ -106,6 +107,7 @@ describe('DetectorPerf', () => {
                 'detectorPerf_captcha_failed',
                 'detectorPerf_captcha_over5ms',
                 'detectorPerf_captcha_total_over10ms',
+                'detectorPerf_captcha_slice_over9ms',
                 'detectorPerf_combined_over20ms',
                 'detectorPerf_dispatch_over30ms',
             ];
@@ -690,6 +692,18 @@ describe('DetectorPerf', () => {
             });
         });
 
+        it('marks a slice that resumes a run, and a wait miss', () => {
+            const { feature } = createFeature();
+            feature.record('captcha', 1, 'captcha.a', false, 1, 'miss');
+            feature.record('captcha', 2, 'captcha.b', false, 1, 'continue');
+            feature.record('captcha', 3, 'captcha.c', false, 1, 'start');
+            expect(feature.getStats()?.worstDispatch?.slices).toEqual([
+                { detector: 'captcha.a', ms: 1, miss: true },
+                { detector: 'captcha.b', ms: 2, resume: true },
+                { detector: 'captcha.c', ms: 3 },
+            ]);
+        });
+
         it('rounds each slice to 0.1ms', () => {
             const { feature } = createFeature();
             feature.record('adwalls', 1.234, 'adwalls.x', false, 1);
@@ -903,6 +917,149 @@ describe('DetectorPerf', () => {
                     { detector: 'adwalls.y', ms: 3 },
                 ],
             });
+        });
+    });
+
+    describe('slices of a run that suspends', () => {
+        // A run that starts (S1), misses twice (M1, M2) and resumes (S2)
+        function pageEventWithWait(feature) {
+            feature.record('unresponsive', 4, 'unresponsive.s', false, 1, 'start');
+            feature.record('unresponsive', 1, 'unresponsive.s', false, 2, 'miss');
+            feature.record('unresponsive', 2, 'unresponsive.s', false, 3, 'miss');
+            feature.record('unresponsive', 5, 'unresponsive.s', false, 4, 'continue');
+        }
+
+        it('counts the run once, with its total across the slices that move it forward', () => {
+            const { feature } = createFeature();
+            pageEventWithWait(feature);
+            expect(feature.getStats()?.detectors['unresponsive.s']).toEqual({
+                runs: 1,
+                totalMs: 12,
+                worstMs: 9,
+                worstSliceMs: 5,
+                waitMisses: 2,
+                waitMissMs: 3,
+            });
+        });
+
+        it('adds wait misses to the accumulated totals', () => {
+            const { feature } = createFeature();
+            pageEventWithWait(feature);
+            expect(feature.getStats()?.combinedTotalMs).toBe(12);
+        });
+
+        it('leaves the slice fields out for a detector whose runs never suspended', () => {
+            const { feature } = createFeature();
+            feature.record('adwalls', 4, 'adwalls.x');
+            expect(feature.getStats()?.detectors['adwalls.x']).toEqual({ runs: 1, totalMs: 4, worstMs: 4 });
+        });
+
+        it('fires a single-run edge at the slice whose run total crosses it, and `ran` once', async () => {
+            const { feature, captured } = createFeature();
+            feature.record('unresponsive', 6, 'unresponsive.s', false, 1, 'start');
+            await settle();
+            expect(captured).not.toContain('detectorPerf_unresponsive_over8ms');
+            feature.record('unresponsive', 6, 'unresponsive.s', false, 2, 'miss');
+            await settle();
+            expect(captured).not.toContain('detectorPerf_unresponsive_over8ms');
+            feature.record('unresponsive', 3, 'unresponsive.s', false, 3, 'continue');
+            await settle();
+            expect(captured).toContain('detectorPerf_unresponsive_over8ms');
+            expect(captured.filter((type) => type === 'detectorPerf_unresponsive_ran').length).toBe(1);
+        });
+
+        it('starts a new run total at each first slice', () => {
+            const { feature } = createFeature();
+            feature.record('unresponsive', 5, 'unresponsive.s', false, 1, 'start');
+            feature.record('unresponsive', 5, 'unresponsive.s', false, 2, 'continue');
+            feature.record('unresponsive', 3, 'unresponsive.s', false, 3, 'start');
+            feature.record('unresponsive', 3, 'unresponsive.s', false, 4, 'continue');
+            expect(feature.getStats()?.detectors['unresponsive.s']?.worstMs).toBe(10);
+        });
+
+        /**
+         * @param {string[]} captured
+         */
+        function sliceEvents(captured) {
+            return captured.filter((type) => type.includes('_slice_'));
+        }
+
+        /**
+         * @param {Array<{type: string, data?: Record<string, unknown>}>} capturedEvents
+         */
+        function sliceSevere(capturedEvents) {
+            return capturedEvents
+                .filter((event) => event.type === 'detectorPerf_severe' && event.data?.kind === 'slice')
+                .map((event) => event.data);
+        }
+
+        it('has no slice edges unless configured', async () => {
+            const { feature, capturedEvents } = createFeature();
+            feature.record('unresponsive', 400, 'unresponsive.s', false, 1, 'start');
+            feature.record('unresponsive', 400, 'unresponsive.s', false, 2, 'continue');
+            await settle();
+            expect(sliceEvents(capturedEvents.map((event) => event.type))).toEqual([]);
+            expect(sliceSevere(capturedEvents)).toEqual([]);
+        });
+
+        it('emits every slice edge a single slice crosses, wait misses included', async () => {
+            const { feature, captured } = createFeature({ defaults: { sliceThresholdsMs: [4, 8, 16] } });
+            feature.record('unresponsive', 3, 'unresponsive.s', false, 1, 'start');
+            feature.record('unresponsive', 3, 'unresponsive.s', false, 2, 'continue');
+            await settle();
+            // The run total is 6, but no slice went past 4
+            expect(sliceEvents(captured)).toEqual([]);
+            feature.record('unresponsive', 10, 'unresponsive.s', false, 3, 'miss');
+            await settle();
+            expect(sliceEvents(captured)).toEqual(['detectorPerf_unresponsive_slice_over4ms', 'detectorPerf_unresponsive_slice_over8ms']);
+        });
+
+        it('applies per-group slice edges only to the named group', async () => {
+            const { feature, captured } = createFeature({ detectorOverrides: { unresponsive: { sliceThresholdsMs: [4] } } });
+            feature.record('unresponsive', 5, 'unresponsive.s', false, 1, 'start');
+            feature.record('adwalls', 5, 'adwalls.x', false, 2, 'start');
+            await settle();
+            expect(sliceEvents(captured)).toEqual(['detectorPerf_unresponsive_slice_over4ms']);
+        });
+
+        it('fires severe for every crossed slice edge at or above the configured cutoff, against the exact detector', async () => {
+            const { feature, capturedEvents } = createFeature({
+                defaults: { sliceThresholdsMs: [4, 8, 16] },
+                sliceSevereThresholdMs: 8,
+            });
+            feature.record('unresponsive', 3, 'unresponsive.s', false, 1, 'start');
+            feature.record('unresponsive', 20, 'unresponsive.s', false, 2, 'continue');
+            await settle();
+            expect(sliceSevere(capturedEvents)).toEqual([
+                { kind: 'slice', detector: 'unresponsive.s', thresholdMs: 16 },
+                { kind: 'slice', detector: 'unresponsive.s', thresholdMs: 8 },
+            ]);
+        });
+
+        it('falls back to the highest slice edge when the slice cutoff is invalid', async () => {
+            const { feature, capturedEvents } = createFeature({
+                detectorOverrides: { unresponsive: { sliceThresholdsMs: [4, 8] } },
+                sliceSevereThresholdMs: 'nope',
+            });
+            feature.record('unresponsive', 10, 'unresponsive.s', false, 1, 'start');
+            await settle();
+            expect(sliceSevere(capturedEvents)).toEqual([{ kind: 'slice', detector: 'unresponsive.s', thresholdMs: 8 }]);
+        });
+
+        it('fires no slice severe for a group without slice edges', async () => {
+            const { feature, capturedEvents } = createFeature({
+                detectorOverrides: { unresponsive: { sliceThresholdsMs: [4] } },
+                sliceSevereThresholdMs: 4,
+            });
+            feature.record('adwalls', 10, 'adwalls.x', false, 1, 'start');
+            await settle();
+            expect(sliceSevere(capturedEvents)).toEqual([]);
+        });
+
+        it('ignores an unknown slice kind', () => {
+            const { feature } = createFeature();
+            feature.record('unresponsive', 5, 'unresponsive.s', false, 1, /** @type {any} */ ('other'));
+            expect(feature.getStats()?.detectors).toEqual({});
         });
     });
 
