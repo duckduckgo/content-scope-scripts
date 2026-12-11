@@ -232,9 +232,11 @@ export class OnboardingV4Page extends OnboardingPage {
     async goToThemeRow({ themeVariant } = {}) {
         this.withInitData({
             stepDefinitions: {
-                customize: { rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'] },
+                customize: {
+                    rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'],
+                    ...(themeVariant ? { themeVariant } : {}),
+                },
             },
-            ...(themeVariant ? { themeVariant } : {}),
         });
         await this.reducedMotion();
         await this.openPage({ env: 'app', page: 'customize' });

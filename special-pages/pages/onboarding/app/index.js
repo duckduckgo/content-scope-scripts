@@ -51,8 +51,7 @@ export async function init(onboarding, baseEnvironment) {
         .withExcludedScreens(init.exclude)
         .withExcludedScreens(environment.urlParams.getAll('exclude'))
         .withFirst(environment.urlParams.get('page'))
-        .withTypingEffect(environment.urlParams.get('typingEffect'))
-        .withThemeVariant(init.themeVariant);
+        .withTypingEffect(environment.urlParams.get('typingEffect'));
 
     const root = document.querySelector('#app');
     if (!root) throw new Error('could not render, root element missing');
@@ -62,11 +61,7 @@ export async function init(onboarding, baseEnvironment) {
             <EnvironmentProvider debugState={environment.debugState} injectName={environment.injectName} willThrow={environment.willThrow}>
                 <UpdateEnvironment search={window.location.search} />
                 <TranslationProvider translationObject={strings} fallback={enStrings} textLength={environment.textLength}>
-                    <SettingsProvider
-                        platform={settings.platform}
-                        typingEffect={settings.typingEffect}
-                        themeVariant={settings.themeVariant}
-                    >
+                    <SettingsProvider platform={settings.platform} typingEffect={settings.typingEffect}>
                         <GlobalProvider
                             messaging={onboarding}
                             order={settings.order}

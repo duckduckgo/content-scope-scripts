@@ -96,14 +96,12 @@ export function mockTransport() {
                             id: 'customize',
                             kind: 'settings',
                             rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'],
+                            ...(url.searchParams.has('themeVariant') ? { themeVariant: url.searchParams.get('themeVariant') } : {}),
                         };
                     }
 
-                    const themeVariant = url.searchParams.get('themeVariant');
-
                     return Promise.resolve({
                         stepDefinitions,
-                        ...(themeVariant ? { themeVariant } : {}),
                         exclude: [],
                         locale: 'en',
                         env: 'development',

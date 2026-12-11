@@ -298,7 +298,6 @@ export interface InitResponse {
    * The OS region as an ISO 3166-1 alpha-2 code (e.g. "GB"). The Top Sites picker uses it to look up each site's urlByRegion entry. A site keeps its url when the region is missing or has no entry.
    */
   region?: string;
-  themeVariant?: ThemeVariant;
   platform?: {
     name: "macos" | "windows" | "android" | "ios";
   };
@@ -307,8 +306,19 @@ export interface InitResponse {
  * Per-step overrides keyed by step ID, for example `{ "systemSettings": { "rows": ["dock", "import"] } }`. Each entry is merged over the page's default definition for that step. Entries for steps that aren't in the running order are ignored.
  */
 export interface StepDefinitions {
+  customize?: CustomizeStep;
   topSitesPicker?: TopSitesPickerStep;
   [k: string]: unknown;
+}
+/**
+ * Overrides for the customize step. Each field is merged over the page's default. themeVariant is the browser's current colour theme, and the theme row starts on it. A missing themeVariant means default.
+ */
+export interface CustomizeStep {
+  /**
+   * The rows to show, in order. The theme row shows only when this lists "theme".
+   */
+  rows?: string[];
+  themeVariant?: ThemeVariant;
 }
 /**
  * Overrides for the topSitesPicker step. Each field replaces the page's default as a whole.

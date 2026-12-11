@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import cn from 'classnames';
 import { useGlobalDispatch, useGlobalState } from '../../global';
 import { useTypedTranslation } from '../../types';
-import { useInitialThemeVariant, usePlatformName } from '../../shared/components/SettingsProvider';
+import { usePlatformName } from '../../shared/components/SettingsProvider';
 import { BounceIn, FadeIn, Launch } from '../../shared/components/Icons';
 import { Switch } from '../../../../../shared/components/Switch/Switch.js';
 import { useEnv } from '../../../../../shared/components/EnvironmentProvider.js';
@@ -197,7 +197,8 @@ function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransi
  * @param {Parameters<typeof SettingListItem>[0]} props
  */
 function ThemeRow({ updateSystemValue, ...props }) {
-    const initialThemeVariant = useInitialThemeVariant();
+    const { step } = useGlobalState();
+    const initialThemeVariant = (step.id === 'customize' && step.themeVariant) || 'default';
     const [themeVariant, setThemeVariant] = useState(initialThemeVariant);
     const { item } = props;
 

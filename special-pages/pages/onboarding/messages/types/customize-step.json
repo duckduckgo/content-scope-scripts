@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CustomizeStep",
+  "description": "Overrides for the customize step. Each field is merged over the page's default. themeVariant is the browser's current colour theme, and the theme row starts on it. A missing themeVariant means default.",
+  "type": "object",
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The rows to show, in order. The theme row shows only when this lists \"theme\"."
+    },
+    "themeVariant": {
+      "$ref": "./theme-variant.json"
+    }
+  }
+}
