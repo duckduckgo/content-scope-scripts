@@ -1,5 +1,5 @@
 /**
- * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
+ * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'characterLimit' | 'messageTooLong' | 'fileTooManyPages' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
  * @typedef {{ id: AttachmentErrorId, active: boolean | object | null }} AttachmentErrorCondition
  * @typedef {AttachmentErrorCondition & { expiresAt: number }} RankedAttachmentError
  */

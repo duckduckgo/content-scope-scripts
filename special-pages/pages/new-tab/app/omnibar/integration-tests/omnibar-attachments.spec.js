@@ -1,5 +1,6 @@
 /* global Buffer */
 import { expect, test } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 import { NewtabPage } from '../../../integration-tests/new-tab.page.js';
 import { OmnibarPage } from './omnibar.page.js';
 
@@ -720,7 +721,7 @@ test.describe('omnibar file attachment', () => {
         // A third file exceeds the configured cap of two → warning, and it names the configured limit.
         await omnibar.fileInput().setInputFiles({ name: 'c.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
         await expect(omnibar.fileChip()).toHaveCount(3);
-        await expect(omnibar.context().getByText('You can only attach 2 files at a time.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only attach 2 files per conversation.')).toBeVisible();
     });
 
     test('a file larger than the configured maxFileSizeMB is rejected with an error', async ({ page }, workerInfo) => {
@@ -749,7 +750,63 @@ test.describe('omnibar file attachment', () => {
         await expect(omnibar.fileTooLargeWarning()).toHaveCount(0);
     });
 
-    test('switching to a model without file support clears attached files', async ({ page }, workerInfo) => {
+    for (const [kind, expected] of [
+        ['unsupported', 'This file type is not supported.'],
+        ['unreadable', "We can't read one of the files attached. Please check that it isn't corrupted and try again."],
+        ['tooManyPages', 'One of the files attached has more pages than we support. Please upload files with 1 pages or fewer.'],
+    ]) {
+        test(`reports a ${kind} file while retaining a readable PDF from the same selection`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.openPage({
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.fileMaxPagesPerFile': '1',
+                },
+            });
+            await omnibar.ready();
+            const pdf = await PDFDocument.create();
+            pdf.addPage();
+            pdf.addPage();
+            const rejected =
+                kind === 'unsupported'
+                    ? { name: 'unsupported.zip', mimeType: 'application/zip', buffer: Buffer.from('data') }
+                    : {
+                          name: 'rejected.pdf',
+                          mimeType: 'application/pdf',
+                          buffer: kind === 'unreadable' ? Buffer.from('corrupt PDF') : Buffer.from(await pdf.save()),
+                      };
+            await omnibar.fileInput().setInputFiles([{ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES }, rejected]);
+            await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(expected);
+            await expect(omnibar.fileChip()).toHaveCount(1);
+
+            await omnibar.types({ mode: 'ai', value: 'summarize this file' });
+            await omnibar.submitChat();
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.files?.map((file) => file.fileName)).toEqual(['report.pdf']);
+        });
+    }
+
+    test('reports when the server cannot accept file attachments', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileAttachmentsUnavailable': 'true',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+            'Attachments are temporarily unavailable. Please try again later.',
+        );
+        await expect(omnibar.fileChip()).toHaveCount(0);
+    });
+
+    test('switching to a model without file support keeps the file and blocks Send', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
         await ntp.openPage({
@@ -763,8 +820,12 @@ test.describe('omnibar file attachment', () => {
         await omnibar.modelSelectorButton().click();
         await omnibar.modelOption('GPT-4o mini').click();
 
-        // GPT-4o mini declares no supportedFileTypes → the chip is dropped
-        await expect(omnibar.attachmentChips()).toHaveCount(0);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
+        await omnibar.types({ mode: 'ai', value: 'Summarize' });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.removeFileButton('q3-report.pdf').click();
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
     });
 });
 

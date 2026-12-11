@@ -43,6 +43,7 @@
     "@rive-app/canvas-single": "^2.40.1",
     "classnames": "^2.5.1",
     "lottie-web": "^5.13.0",
+    "pdf-lib": "1.17.1",
     "preact": "^10.29.8"
   }
 }

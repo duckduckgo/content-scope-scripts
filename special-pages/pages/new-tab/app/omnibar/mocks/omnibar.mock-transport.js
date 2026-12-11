@@ -577,6 +577,9 @@ export function omnibarMockTransport() {
                         const fileMaxFileSizeMB = parseInt(url.searchParams.get('omnibar.fileMaxFileSizeMB') ?? '', 10);
                         if (fileMaxFileSizeMB > 0 && config.attachmentLimits.files)
                             config.attachmentLimits.files.maxFileSizeMB = fileMaxFileSizeMB;
+                        const fileMaxPages = Number(url.searchParams.get('omnibar.fileMaxPagesPerFile'));
+                        if (fileMaxPages > 0 && config.attachmentLimits.files) config.attachmentLimits.files.maxPagesPerFile = fileMaxPages;
+                        if (url.searchParams.get('omnibar.fileAttachmentsUnavailable') === 'true') config.fileAttachmentsUnavailable = true;
                         const tabMaxAttached = parseInt(url.searchParams.get('omnibar.tabMaxAttached') ?? '', 10);
                         if (tabMaxAttached > 0 && config.attachmentLimits.tabs) config.attachmentLimits.tabs.maxAttached = tabMaxAttached;
                     }

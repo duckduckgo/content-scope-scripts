@@ -665,7 +665,9 @@ export class OmnibarPage {
     }
 
     promptTooLongWarning() {
-        return this.context().getByRole('alert').filter({ hasText: 'Your message is too long' });
+        return this.context()
+            .getByRole('alert')
+            .filter({ hasText: /shorter message|characters over the limit|too long to send with attachments/ });
     }
 
     tabLimitWarning() {
@@ -673,11 +675,11 @@ export class OmnibarPage {
     }
 
     fileLimitWarning() {
-        return this.context().getByText(/You can only attach \d+ files at a time/);
+        return this.context().getByText(/You can only attach \d+ files per conversation/);
     }
 
     fileTooLargeWarning() {
-        return this.context().getByText(/File is too large/);
+        return this.context().getByText(/This file is too large/);
     }
 
     imageLimitWarning() {

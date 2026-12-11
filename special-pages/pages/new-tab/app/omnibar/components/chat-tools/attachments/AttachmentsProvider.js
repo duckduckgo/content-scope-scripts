@@ -41,16 +41,19 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
     const { selectedModel } = useSelectedModel();
     const attachmentLimits = state.config?.attachmentLimits;
     const imageState = useImageAttachments({ tabId, maxImages: attachmentLimits?.images?.maxPerTurn });
+    const { imageGenerationActive } = useActiveTools();
+    const attachmentsUnavailable = state.config?.fileAttachmentsUnavailable === true;
     const fileState = useFileAttachments({
-        supportedFileTypes: selectedModel?.supportedFileTypes,
+        supportedFileTypes: imageGenerationActive ? [] : selectedModel?.supportedFileTypes,
         tabId,
         maxFiles: attachmentLimits?.files?.maxPerConversation,
         maxFileSizeMB: attachmentLimits?.files?.maxFileSizeMB,
+        maxPagesPerFile: attachmentLimits?.files?.maxPagesPerFile,
+        attachmentsUnavailable,
     });
     const textPastedState = useTextPasted({ tabId });
 
     const screenshotCapture = useScreenshotCapture({ imageState });
-    const { imageGenerationActive } = useActiveTools();
     const canAttachImages = selectedModel?.supportsImageUpload || imageGenerationActive;
     const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
     const canAttachTabs = enableAttachTabs && !imageGenerationActive;
@@ -59,17 +62,45 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
     const hasAttachment =
         (canAttachImages && imageState.attachedImages.length > 0) || (canAttachFiles && fileState.attachedFiles.length > 0);
     const currentPromptLength = promptLength(query, pastes);
+    const generalPromptLimit = resolvePastedTextLimits(state.config?.pastedTextLimits).maxCharacters;
     const maxPromptCharacters = promptCharacterLimit({
-        maxCharacters: resolvePastedTextLimits(state.config?.pastedTextLimits).maxCharacters,
+        maxCharacters: generalPromptLimit,
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
         { id: 'fileLimit', active: canAttachFiles && fileState.fileLimitExceeded },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
-        { id: 'promptLength', active: pastedTextEnabled && currentPromptLength > maxPromptCharacters },
+        {
+            id: 'promptLength',
+            active: pastedTextEnabled && currentPromptLength > generalPromptLimit && pastes.length === 0 && !hasAttachment,
+        },
+        {
+            id: 'characterLimit',
+            active: pastedTextEnabled && currentPromptLength > generalPromptLimit && (pastes.length > 0 || hasAttachment),
+        },
+        {
+            id: 'messageTooLong',
+            active:
+                maxPromptCharacters < generalPromptLimit &&
+                currentPromptLength > maxPromptCharacters &&
+                (!pastedTextEnabled || currentPromptLength <= generalPromptLimit),
+        },
         { id: 'pageRead', active: canAttachTabs && tabAttachments.tabReadError },
-        { id: 'fileTooLarge', active: canAttachFiles && fileState.fileError },
+        { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
+        { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
+        { id: 'fileUnreadable', active: fileState.fileErrors.fileUnreadable ?? null },
+        {
+            id: 'fileUnsupported',
+            active: (!imageGenerationActive && fileState.hasUnsupportedFiles) || fileState.fileErrors.fileUnsupported || null,
+        },
+        {
+            id: 'attachmentsUnavailable',
+            active:
+                (!imageGenerationActive && attachmentsUnavailable && fileState.attachedFiles.length > 0) ||
+                fileState.fileErrors.attachmentsUnavailable ||
+                null,
+        },
         { id: 'imageRead', active: canAttachImages && imageState.imageError },
         { id: 'screenshot', active: screenshotCapture.captureError },
     ]);
