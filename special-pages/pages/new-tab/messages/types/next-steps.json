@@ -32,7 +32,9 @@
                                     "addAppToDockMac",
                                     "pinAppToTaskbarWindows",
                                     "subscription",
-                                    "youtubeAdBlocking"
+                                    "youtubeAdBlocking",
+                                    "passwordManagerDiscover",
+                                    "passwordManagerInstall"
                                 ]
                             },
                             "replacements": {

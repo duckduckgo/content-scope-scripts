@@ -340,7 +340,9 @@ export type NextStepsCardTypes =
   | "addAppToDockMac"
   | "pinAppToTaskbarWindows"
   | "subscription"
-  | "youtubeAdBlocking";
+  | "youtubeAdBlocking"
+  | "passwordManagerDiscover"
+  | "passwordManagerInstall";
 export type NextStepsCards = {
   id: NextStepsCardTypes;
   /**
