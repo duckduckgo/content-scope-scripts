@@ -343,6 +343,16 @@ export type NextStepsCardTypes =
   | "youtubeAdBlocking";
 export type NextStepsCards = {
   id: NextStepsCardTypes;
+  /**
+   * Values for the placeholders in the card's copy
+   */
+  replacements?: {
+    [k: string]: string;
+  };
+  /**
+   * An image to show in place of the card's own illustration
+   */
+  iconUri?: string;
 }[];
 /**
  * Canonical AI chat model identifiers Duck.ai treats specially.

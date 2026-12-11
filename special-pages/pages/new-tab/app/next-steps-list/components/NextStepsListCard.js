@@ -18,6 +18,8 @@ import styles from './NextStepsListCard.module.css';
  * @property {string} primaryButtonText
  * @property {string} secondaryButtonText
  * @property {string} [imageSrc]
+ * @property {string} [fallbackImageSrc] - Shown when imageSrc fails to load
+ * @property {number} [imageSize] - Square size in px; otherwise the image keeps its own size
  * @property {() => void} [onPrimaryClick]
  * @property {() => void} [onSecondaryClick]
  */
@@ -26,7 +28,17 @@ import styles from './NextStepsListCard.module.css';
  * The inner content of a card (image, text, buttons)
  * @param {CardBodyProps} props
  */
-function CardBody({ title, description, primaryButtonText, secondaryButtonText, imageSrc, onPrimaryClick, onSecondaryClick }) {
+function CardBody({
+    title,
+    description,
+    primaryButtonText,
+    secondaryButtonText,
+    imageSrc,
+    fallbackImageSrc,
+    imageSize,
+    onPrimaryClick,
+    onSecondaryClick,
+}) {
     const platformName = usePlatformName();
     const primaryButton = (
         <Button className={cn(styles.actionButton, styles.primaryButton)} variant="accentBrand" size="lg" onClick={onPrimaryClick}>
@@ -40,7 +52,9 @@ function CardBody({ title, description, primaryButtonText, secondaryButtonText, 
     );
     return (
         <Fragment>
-            <div class={styles.imageContainer}>{imageSrc && <img src={imageSrc} alt="" class={styles.image} />}</div>
+            <div class={styles.imageContainer}>
+                {imageSrc && <CardImage key={imageSrc} src={imageSrc} fallbackSrc={fallbackImageSrc} size={imageSize} />}
+            </div>
             <div class={styles.content}>
                 <h3 class={styles.title}>{title}</h3>
                 <p class={styles.description}>{description}</p>
@@ -59,6 +73,21 @@ function CardBody({ title, description, primaryButtonText, secondaryButtonText, 
                 </div>
             </div>
         </Fragment>
+    );
+}
+
+/**
+ * @param {object} props
+ * @param {string} props.src
+ * @param {string} [props.fallbackSrc]
+ * @param {number} [props.size]
+ */
+function CardImage({ src, fallbackSrc, size }) {
+    const [failed, setFailed] = useState(false);
+    // A set size wins over the deck's image cap, so a larger image overflows its column evenly instead of shrinking
+    const style = size ? { width: size, height: size, maxWidth: 'none', maxHeight: 'none' } : undefined;
+    return (
+        <img src={failed && fallbackSrc ? fallbackSrc : src} alt="" class={styles.image} style={style} onError={() => setFailed(true)} />
     );
 }
 
@@ -98,6 +127,8 @@ function NextStepsListBubbleHeader() {
  * @property {string} primaryButtonText
  * @property {string} secondaryButtonText
  * @property {string} [imageSrc]
+ * @property {string} [fallbackImageSrc]
+ * @property {number} [imageSize] - Square size in px; otherwise the image keeps its own size
  */
 
 /**
@@ -108,6 +139,8 @@ function NextStepsListBubbleHeader() {
  * @property {string} primaryButtonText - Text for the primary action button
  * @property {string} secondaryButtonText - Text for the secondary button
  * @property {string} [imageSrc] - Optional image source
+ * @property {string} [fallbackImageSrc] - Shown when imageSrc fails to load
+ * @property {number} [imageSize] - Square size in px; otherwise the image keeps its own size
  * @property {CardContent | null} [nextCard] - Next card used for the peek shell + promote-on-dismiss animation
  * @property {() => void} [onPrimaryAction] - Handler for primary button click
  * @property {() => void} [onSecondaryAction] - Handler for secondary button click
@@ -124,6 +157,8 @@ export function NextStepsListCard({
     primaryButtonText,
     secondaryButtonText,
     imageSrc,
+    fallbackImageSrc,
+    imageSize,
     nextCard,
     onPrimaryAction,
     onSecondaryAction,
@@ -152,6 +187,8 @@ export function NextStepsListCard({
             primaryButtonText,
             secondaryButtonText,
             imageSrc,
+            fallbackImageSrc,
+            imageSize,
         });
         // Store next card for the "promoting to front" animation
         if (nextCard) {
@@ -182,6 +219,8 @@ export function NextStepsListCard({
                                 primaryButtonText={nextCard.primaryButtonText}
                                 secondaryButtonText={nextCard.secondaryButtonText}
                                 imageSrc={nextCard.imageSrc}
+                                fallbackImageSrc={nextCard.fallbackImageSrc}
+                                imageSize={nextCard.imageSize}
                             />
                         </div>
                     ))}
@@ -194,6 +233,8 @@ export function NextStepsListCard({
                             primaryButtonText={promotingCard.primaryButtonText}
                             secondaryButtonText={promotingCard.secondaryButtonText}
                             imageSrc={promotingCard.imageSrc}
+                            fallbackImageSrc={promotingCard.fallbackImageSrc}
+                            imageSize={promotingCard.imageSize}
                         />
                     </div>
                 )}
@@ -206,6 +247,8 @@ export function NextStepsListCard({
                             primaryButtonText={dismissingCard.primaryButtonText}
                             secondaryButtonText={dismissingCard.secondaryButtonText}
                             imageSrc={dismissingCard.imageSrc}
+                            fallbackImageSrc={dismissingCard.fallbackImageSrc}
+                            imageSize={dismissingCard.imageSize}
                         />
                     </div>
                 )}
@@ -223,6 +266,8 @@ export function NextStepsListCard({
                         primaryButtonText={primaryButtonText}
                         secondaryButtonText={secondaryButtonText}
                         imageSrc={imageSrc}
+                        fallbackImageSrc={fallbackImageSrc}
+                        imageSize={imageSize}
                         onPrimaryClick={isTransitioning ? undefined : onPrimaryAction}
                         onSecondaryClick={isTransitioning ? undefined : handleSecondaryAction}
                     />

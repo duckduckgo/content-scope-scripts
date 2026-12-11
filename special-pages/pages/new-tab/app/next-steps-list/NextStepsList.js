@@ -51,22 +51,29 @@ export function NextStepsListConsumer() {
         // If no known items, don't render
         if (items.length === 0) return null;
 
+        // A card's own replacements fill the placeholders in its copy
+        /** @param {typeof items[number]} item */
+        const translatorFor = (item) => (/** @type {keyof enStrings} */ id) => t(id, item.replacements);
+
         const displayedItemId = items[0].id;
-        const { title, summary, actionText, icon } = variants[displayedItemId](t);
+        const { title, summary, actionText, icon, imageSize } = variants[displayedItemId](translatorFor(items[0]));
         const iconPath = getIconPath(icon, theme, useRebrandAssets);
 
         // Get the next card data if there is one (for the stacked card behind)
         let nextCard = null;
         if (items.length > 1) {
             const nextItemId = items[1].id;
-            const nextVariant = variants[nextItemId](t);
+            const nextVariant = variants[nextItemId](translatorFor(items[1]));
+            const nextIconPath = getIconPath(nextVariant.icon, theme, useRebrandAssets);
             nextCard = {
                 itemId: nextItemId,
                 title: nextVariant.title,
                 description: nextVariant.summary,
                 primaryButtonText: nextVariant.actionText,
                 secondaryButtonText: t('nextStepsList_maybeLater'),
-                imageSrc: getIconPath(nextVariant.icon, theme, useRebrandAssets),
+                imageSrc: items[1].iconUri || nextIconPath,
+                fallbackImageSrc: nextIconPath,
+                imageSize: nextVariant.imageSize,
             };
         }
 
@@ -77,7 +84,9 @@ export function NextStepsListConsumer() {
                 description={summary}
                 primaryButtonText={actionText}
                 secondaryButtonText={t('nextStepsList_maybeLater')}
-                imageSrc={iconPath}
+                imageSrc={items[0].iconUri || iconPath}
+                fallbackImageSrc={iconPath}
+                imageSize={imageSize}
                 nextCard={nextCard}
                 onPrimaryAction={() => action(displayedItemId)}
                 onSecondaryAction={() => dismiss(displayedItemId)}
