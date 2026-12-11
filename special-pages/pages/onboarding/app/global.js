@@ -1,6 +1,7 @@
 import { createContext, h } from 'preact';
 import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
+import { prepareNextStep, stepRequestFor } from './step-requests.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -36,14 +37,20 @@ export function reducer(state, action) {
             }
         }
         let nextOrder = state.order;
+        let nextReasonPaths = state.reasonPaths;
         if (action.exclude) {
+            const exclude = action.exclude;
             // Keep the active step so advancing from it still finds the next one
-            nextOrder = state.order.filter((id) => id === state.activeStep || !action.exclude?.includes(id));
+            nextOrder = state.order.filter((id) => id === state.activeStep || !exclude.includes(id));
+            nextReasonPaths = Object.fromEntries(
+                Object.entries(state.reasonPaths).map(([reason, steps]) => [reason, steps.filter((id) => !exclude.includes(id))]),
+            );
         }
         return {
             ...state,
             stepDefinitions: nextStepDefs,
             order: nextOrder,
+            reasonPaths: nextReasonPaths,
             step: nextStepDefs[state.activeStep] ?? state.step,
         };
     }
@@ -51,8 +58,14 @@ export function reducer(state, action) {
         case 'idle': {
             switch (action.kind) {
                 case 'update-system-value':
-                case 'top-sites-picker-ask': {
+                case 'prepare-next': {
                     return { ...state, status: { kind: 'executing', action } };
+                }
+                case 'choose-download-reason': {
+                    const path = state.reasonPaths[action.reason];
+                    if (state.activeStep !== 'downloadReason' || !path) return state;
+                    const order = [...state.order.slice(0, state.order.indexOf('downloadReason') + 1), ...path];
+                    return { ...state, order, nextStep: path[0], downloadReason: action.reason };
                 }
                 case 'error-boundary': {
                     return { ...state, status: { kind: 'fatal', action } };
@@ -103,9 +116,9 @@ export function reducer(state, action) {
             }
         }
         case 'executing': {
-            if (state.status.action.kind === 'top-sites-picker-ask') {
-                if (action.kind !== 'top-sites-picker-answer') return state;
-                return { ...applyTopSitesPickerAnswer(state, action), status: { kind: 'idle' } };
+            if (state.status.action.kind === 'prepare-next') {
+                if (action.kind !== 'next-prepared') return state;
+                return { ...applyPreparedNext(state, action), status: { kind: 'idle' } };
             }
             switch (action.kind) {
                 case 'telemetry':
@@ -187,22 +200,24 @@ export function reducer(state, action) {
 }
 
 /**
+ * Drops the steps whose request skipped them, and keeps the answer for the step about to show.
+ *
  * @param {GlobalState} state
- * @param {import('./types').TopSitesPickerAnswerEvent} action
+ * @param {import('./types').NextPreparedEvent} action
  * @return {GlobalState}
  */
-function applyTopSitesPickerAnswer(state, action) {
-    if (!action.show) {
-        return { ...state, order: state.order.filter((id) => id !== 'topSitesPicker') };
-    }
-    const topSitesPicker = state.stepDefinitions.topSitesPicker;
-    if (!action.existingFavorites || topSitesPicker?.id !== 'topSitesPicker') return state;
-    return {
+function applyPreparedNext(state, action) {
+    const next = {
         ...state,
-        stepDefinitions: {
-            ...state.stepDefinitions,
-            topSitesPicker: { ...topSitesPicker, existingFavorites: action.existingFavorites },
-        },
+        order: state.order.filter((id) => !action.skipped.includes(id)),
+        stepData: { ...state.stepData, ...action.data },
+    };
+    const existingFavorites = action.data.topSitesPicker?.existingFavorites;
+    const topSitesPicker = state.stepDefinitions.topSitesPicker;
+    if (!existingFavorites || topSitesPicker?.id !== 'topSitesPicker') return next;
+    return {
+        ...next,
+        stepDefinitions: { ...state.stepDefinitions, topSitesPicker: { ...topSitesPicker, existingFavorites } },
     };
 }
 
@@ -214,8 +229,18 @@ function applyTopSitesPickerAnswer(state, action) {
  * @param {import('./types').StepDefinitions} props.stepDefinitions -
  * @param {import("../src/index.js").OnboardingPage} props.messaging - The messaging object used for communication.
  * @param {import('./types').Step['id']} [props.firstPage]
+ * @param {GlobalState['reasonPaths']} [props.reasonPaths]
+ * @param {GlobalState['downloadReason']} [props.downloadReason]
  */
-export function GlobalProvider({ order, children, stepDefinitions, messaging, firstPage = 'welcome' }) {
+export function GlobalProvider({
+    order,
+    children,
+    stepDefinitions,
+    messaging,
+    firstPage = 'welcome',
+    reasonPaths = {},
+    downloadReason = null,
+}) {
     const [state, dispatch] = useReducer(reducer, {
         status: { kind: 'idle' },
         order,
@@ -227,6 +252,9 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
         activeStepVisible: false,
         exiting: false,
         overlay: null,
+        reasonPaths,
+        downloadReason,
+        stepData: {},
         values: {},
         UIValues: {
             dock: 'idle',
@@ -248,23 +276,28 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
-            // Native enrolls the user in the experiment when asked, so ask only on the way into the picker
-            if (msg.kind === 'advance' && nextStepId(state.order, state.activeStep) === 'topSitesPicker') {
-                dispatch({ kind: 'top-sites-picker-ask' });
-                askTopSitesPicker(messaging)
+            if (msg.kind === 'advance' && state.downloadReason && entersPath(state)) {
+                messaging.setDownloadReason({ reason: state.downloadReason });
+            }
+
+            // A step with a request is asked before it's shown, and before the step leaving for it reports `next`
+            const segmented = state.downloadReason !== null;
+            const upcoming = nextStepId(state.order, state.activeStep);
+            if (msg.kind === 'advance' && upcoming && stepRequestFor(upcoming, segmented)) {
+                dispatch({ kind: 'prepare-next' });
+                prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging })
                     // eslint-disable-next-line promise/prefer-await-to-then
-                    .then((answer) => {
-                        const nextOrder = answer.show ? state.order : state.order.filter((id) => id !== 'topSitesPicker');
-                        dispatch({ kind: 'top-sites-picker-answer', ...answer });
-                        if (nextStepId(nextOrder, state.activeStep) === null) {
+                    .then((prepared) => {
+                        dispatch({ kind: 'next-prepared', ...prepared });
+                        if (prepared.next === null) {
                             messaging.dismissToAddressBar();
                             return;
                         }
                         dispatch({ kind: 'advance' });
-                        reportStepCompleted(state, nextOrder, messaging);
+                        reportStepCompleted(state, /** @type {import('./types').Step['id']} */ (prepared.next), messaging);
                     })
                     // eslint-disable-next-line promise/prefer-await-to-then
-                    .catch((e) => console.warn('handling the picker answer failed', e));
+                    .catch((e) => console.warn('preparing the next step failed', e));
                 return;
             }
 
@@ -277,7 +310,7 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
              * Side effects that don't impact global state (advance to non-customize step, or other message kinds).
              */
             if (msg.kind === 'advance') {
-                reportStepCompleted(state, state.order, messaging);
+                reportStepCompleted(state, upcoming, messaging);
             }
             if (msg.kind === 'show-overlay' && msg.overlay === 'dock-instructions') {
                 messaging.telemetryEvent({ attributes: { name: 'dock_instructions_shown' } });
@@ -380,12 +413,23 @@ function nextStepId(order, activeStep) {
 }
 
 /**
+ * True on the step whose Next enters the reason's path: the reason screen, or with a single reason,
+ * the step before where the reason screen would have been.
+ *
  * @param {GlobalState} state
- * @param {import('./types').Step['id'][]} order
+ */
+function entersPath(state) {
+    const path = state.downloadReason ? (state.reasonPaths[state.downloadReason] ?? []) : [];
+    const beforePath = state.order.filter((id) => !path.includes(id));
+    return beforePath[beforePath.length - 1] === state.activeStep;
+}
+
+/**
+ * @param {GlobalState} state
+ * @param {import('./types').Step['id'] | null} next
  * @param {import("../src/index.js").OnboardingPage} messaging
  */
-function reportStepCompleted(state, order, messaging) {
-    const next = nextStepId(order, state.activeStep);
+function reportStepCompleted(state, next, messaging) {
     messaging.stepCompleted({ id: state.activeStep, next });
     // Fire row_shown for the first row of the incoming settings step
     if (next) {
@@ -393,35 +437,6 @@ function reportStepCompleted(state, order, messaging) {
         if (nextStepDef?.kind === 'settings' && nextStepDef.rows[0]) {
             messaging.telemetryEvent({ attributes: { name: 'row_shown', value: nextStepDef.rows[0] } });
         }
-    }
-}
-
-const PICKER_ANSWER_TIMEOUT_MS = 2000;
-
-/**
- * @param {import("../src/index.js").OnboardingPage} messaging
- * @param {number} [timeoutMs]
- * @returns {Promise<Omit<import('./types').TopSitesPickerAnswerEvent, 'kind'>>}
- */
-async function askTopSitesPicker(messaging, timeoutMs = PICKER_ANSWER_TIMEOUT_MS) {
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
-    let timer;
-    const timeout = new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), timeoutMs);
-    });
-    try {
-        const answer = await Promise.race([messaging.shouldShowTopSitesPicker(), timeout]);
-        if (answer === null) console.warn(`shouldShowTopSitesPicker got no answer within ${timeoutMs}ms, skipping the picker`);
-        if (answer?.show !== true) return { show: false };
-        return {
-            show: true,
-            existingFavorites: Array.isArray(answer.existingFavorites) ? answer.existingFavorites : undefined,
-        };
-    } catch (e) {
-        console.warn('shouldShowTopSitesPicker failed, skipping the picker', e);
-        return { show: false };
-    } finally {
-        clearTimeout(timer);
     }
 }
 

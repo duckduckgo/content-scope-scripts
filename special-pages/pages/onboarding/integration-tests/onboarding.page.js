@@ -31,6 +31,8 @@ export class OnboardingPage {
             requestDockOptIn: {},
             requestImport: { enabled: true },
             shouldShowTopSitesPicker: { show: true },
+            requestSearchOrChatMode: { mode: 'both' },
+            setDownloadReason: {},
             stepCompleted: {},
             telemetryEvent: {},
             setAdBlocking: {},
