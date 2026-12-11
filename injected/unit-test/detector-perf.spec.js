@@ -637,33 +637,25 @@ describe('DetectorPerf', () => {
             expect(feature.getBreakageReportStats()).toBeUndefined();
         });
 
-        it('lists only detectors whose worst run reached 8ms, slowest first', () => {
+        it('lists only detectors whose total reached 8ms, slowest first', () => {
             const { feature } = createFeature();
             feature.record('adwalls', 7.9, 'adwalls.fast');
             feature.record('adwalls', 8, 'adwalls.edge');
-            feature.record('captcha', 2, 'captcha.slow');
+            feature.record('captcha', 3, 'captcha.poll');
+            feature.record('captcha', 3, 'captcha.poll');
+            feature.record('captcha', 3, 'captcha.poll');
             feature.record('captcha', 30, 'captcha.slow');
             const stats = feature.getBreakageReportStats();
             expect(stats).toEqual({
-                combinedTotalMs: 47.9,
-                detectorsRan: 3,
+                combinedTotalMs: 54.9,
+                detectorsRan: 4,
                 detectors: {
-                    'captcha.slow': { runs: 2, totalMs: 32, worstMs: 30 },
+                    'captcha.slow': { runs: 1, totalMs: 30, worstMs: 30 },
+                    'captcha.poll': { runs: 3, totalMs: 9, worstMs: 3 },
                     'adwalls.edge': { runs: 1, totalMs: 8, worstMs: 8 },
                 },
             });
-            expect(Object.keys(stats?.detectors ?? {})).toEqual(['captcha.slow', 'adwalls.edge']);
-        });
-
-        it('lists failed detectors first, with their failure count, even when fast', () => {
-            const { feature } = createFeature();
-            feature.record('adwalls', 50, 'adwalls.slow');
-            feature.record('adwalls', 1, 'adwalls.broken', true);
-            feature.record('adwalls', 1, 'adwalls.broken', true);
-            const stats = feature.getBreakageReportStats();
-            expect(Object.keys(stats?.detectors ?? {})).toEqual(['adwalls.broken', 'adwalls.slow']);
-            expect(stats?.detectors['adwalls.broken']).toEqual({ runs: 2, totalMs: 2, worstMs: 1, failures: 2 });
-            expect(stats?.detectors['adwalls.slow']).toEqual({ runs: 1, totalMs: 50, worstMs: 50 });
+            expect(Object.keys(stats?.detectors ?? {})).toEqual(['captcha.slow', 'captcha.poll', 'adwalls.edge']);
         });
 
         it('keeps the 10 slowest detectors by default and counts every detector that ran', () => {
@@ -688,7 +680,7 @@ describe('DetectorPerf', () => {
         });
 
         it('applies the configured cap and minimum', () => {
-            const { feature } = createFeature({ breakageReportMaxDetectors: 2, breakageReportMinWorstMs: 0 });
+            const { feature } = createFeature({ breakageReportMaxDetectors: 2, breakageReportMinTotalMs: 0 });
             feature.record('adwalls', 1, 'adwalls.a');
             feature.record('adwalls', 3, 'adwalls.b');
             feature.record('adwalls', 2, 'adwalls.c');
@@ -697,12 +689,12 @@ describe('DetectorPerf', () => {
 
         it('leaves timing out of the report when the cap is 0', () => {
             const { feature } = createFeature({ breakageReportMaxDetectors: 0 });
-            feature.record('adwalls', 200, 'adwalls.slow', true);
+            feature.record('adwalls', 200, 'adwalls.slow');
             expect(feature.getBreakageReportStats()).toBeUndefined();
         });
 
         it('falls back to the defaults for invalid settings', () => {
-            const { feature } = createFeature({ breakageReportMaxDetectors: -1, breakageReportMinWorstMs: 'fast' });
+            const { feature } = createFeature({ breakageReportMaxDetectors: -1, breakageReportMinTotalMs: 'fast' });
             for (let i = 1; i <= 12; i++) {
                 feature.record('adwalls', i === 1 ? 5 : 10 * i, `adwalls.d${i}`);
             }
@@ -711,16 +703,16 @@ describe('DetectorPerf', () => {
             expect(keys).not.toContain('adwalls.d1');
         });
 
-        it('stays under 1,800 URL-encoded bytes however many detectors run', () => {
+        it('stays under 1,500 URL-encoded bytes however many detectors run', () => {
             const { feature } = createFeature();
             for (let i = 0; i < 200; i++) {
                 const id = `styleBreakage.missing_styles_or_fonts_${i}`.padEnd(48, 'x');
                 for (let run = 0; run < 50; run++) {
-                    feature.record('styleBreakage', 1234.56, id, true);
+                    feature.record('styleBreakage', 1234.56, id);
                 }
             }
             const encoded = encodeURIComponent(JSON.stringify(feature.getBreakageReportStats()));
-            expect(encoded.length).toBeLessThanOrEqual(1800);
+            expect(encoded.length).toBeLessThanOrEqual(1500);
         });
     });
 

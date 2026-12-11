@@ -23,7 +23,7 @@ The on-demand bot and fraud detectors are not instrumented because their request
 - `detectorOverrides` can replace the single-run or accumulated edges for one detector group.
 - `maxSeverePerPage` caps immediate severe events in each frame. It likewise retains its original name for config compatibility.
 - `breakageReportMaxDetectors` caps the detectors listed in a breakage report (default 10). `0` leaves detector timing out of breakage reports.
-- `breakageReportMinWorstMs` is the worst single run, in ms, a detector needs to be listed in a breakage report unless it failed (default 8).
+- `breakageReportMinTotalMs` is the total time in the frame, in ms, a detector needs to be listed in a breakage report (default 8).
 
 Invalid threshold lists fall back to C-S-S defaults. Threshold lists are normalized to ascending, unique, positive finite values. An absent or invalid severe cutoff retains the previous behavior of emitting only at the highest edge.
 
@@ -67,9 +67,9 @@ User-initiated breakage reports include the reporting frame's exact accumulated 
 
 - `combinedTotalMs`: combined duration across instrumented detectors
 - `detectorsRan`: the number of detectors that ran
-- `detectors`: run count, total duration and worst duration for each listed detector, plus `failures` for a detector with failed runs
+- `detectors`: run count, total duration and worst duration for each listed detector
 
-Breakage reports are sent in a URL of limited length, so a report lists only detectors that failed or whose worst run reached `breakageReportMinWorstMs`. Failed detectors come first, then the slowest, up to `breakageReportMaxDetectors`. With the defaults, detector timing adds at most about 1.8 KB to the URL-encoded `breakageData`.
+Breakage reports are sent in a URL of limited length, so a report lists only detectors whose total time reached `breakageReportMinTotalMs`, slowest first, up to `breakageReportMaxDetectors`. With the defaults, detector timing adds at most about 1.5 KB to the URL-encoded `breakageData`.
 
 Durations are rounded to 0.1 ms. Unlike periodic telemetry, config-driven detectors retain their exact IDs in breakage reports.
 

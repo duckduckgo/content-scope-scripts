@@ -39,12 +39,22 @@ function buildConfig() {
 /**
  * @param {import('@playwright/test').Page} page
  * @param {Record<string, any>} projectUse
- * @param {any} [config] - a config from buildConfig
+ * @param {{ config?: any, msPerNowCall?: number }} [options] - `config` replaces buildConfig().
+ *   `msPerNowCall` advances the fake clock's performance.now by this much on every call, so
+ *   each timed detector run lasts at least that long. It must be registered before the
+ *   injected script, which captures performance.now at load.
  */
-async function setup(page, projectUse, config = buildConfig()) {
+async function setup(page, projectUse, { config = buildConfig(), msPerNowCall } = {}) {
     const collector = ResultsCollector.create(page, projectUse);
     collector.withMockResponse({ webDetectionAutoRun: null, webEvent: null, breakageReportResult: null });
     await page.clock.install();
+    if (msPerNowCall) {
+        await page.addInitScript((step) => {
+            const now = performance.now.bind(performance);
+            let skew = 0;
+            performance.now = () => now() + (skew += step);
+        }, msPerNowCall);
+    }
     await collector.load('/web-detection/index.html', config);
     return collector;
 }
@@ -198,11 +208,11 @@ test.describe('DetectorPerf Feature', () => {
     });
 
     test('breakage reports carry exact per-detector timing stats', async ({ page }, testInfo) => {
-        // Test-page detectors are fast, so list every detector that ran
+        // Every timed run lasts at least 10ms, and the raised cap lists every detector that ran,
+        // so both reports list the same detectors
         const config = buildConfig();
-        config.features.detectorPerf.settings.breakageReportMinWorstMs = 0;
         config.features.detectorPerf.settings.breakageReportMaxDetectors = 1000;
-        const collector = await setup(page, testInfo.project.use, config);
+        const collector = await setup(page, testInfo.project.use, { config, msPerNowCall: 10 });
         await navigateTo(page, '/web-detection/pages/no-detection.html');
 
         const breakageData = await getBreakageData(collector);
@@ -227,13 +237,13 @@ test.describe('DetectorPerf Feature', () => {
         }
     });
 
-    test('breakage reports leave out detectors faster than the minimum', async ({ page }, testInfo) => {
-        const config = buildConfig();
-        config.features.detectorPerf.settings.breakageReportMinWorstMs = 100000;
-        const collector = await setup(page, testInfo.project.use, config);
+    test('breakage reports leave out detectors that ran for under 8ms in total', async ({ page }, testInfo) => {
+        // The fake clock does not advance during a synchronous detector run
+        const collector = await setup(page, testInfo.project.use);
         await navigateTo(page, '/web-detection/pages/no-detection.html');
 
         const perf = (await getBreakageData(collector)).detectorPerf;
+        expect(perf.combinedTotalMs).toBe(0);
         expect(perf.detectorsRan).toBeGreaterThan(0);
         expect(perf.detectors).toEqual({});
     });
@@ -241,7 +251,7 @@ test.describe('DetectorPerf Feature', () => {
     test('breakage reports carry no detector timing when the cap is 0', async ({ page }, testInfo) => {
         const config = buildConfig();
         config.features.detectorPerf.settings.breakageReportMaxDetectors = 0;
-        const collector = await setup(page, testInfo.project.use, config);
+        const collector = await setup(page, testInfo.project.use, { config, msPerNowCall: 10 });
         await navigateTo(page, '/web-detection/pages/no-detection.html');
 
         const breakageData = await getBreakageData(collector);
