@@ -92,7 +92,8 @@ export class OnboardingPage {
     }
 
     /**
-     * Sent when the user picks a colour theme on the customize step and presses Next
+     * Sent each time the user picks a colour on the customize step's theme row, so the browser
+     * previews it. Sent once more on Skip, with the starting colour, if the user changed it.
      *
      * @param {import('../types/onboarding.ts').SetThemeVariant} params
      */

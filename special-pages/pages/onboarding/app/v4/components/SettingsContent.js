@@ -2,7 +2,7 @@ import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import cn from 'classnames';
 import { useGlobalDispatch, useGlobalState } from '../../global';
-import { useTypedTranslation } from '../../types';
+import { THEME_VARIANTS, useTypedTranslation } from '../../types';
 import { usePlatformName } from '../../shared/components/SettingsProvider';
 import { BounceIn, FadeIn, Launch } from '../../shared/components/Icons';
 import { Switch } from '../../../../../shared/components/Switch/Switch.js';
@@ -198,7 +198,11 @@ function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransi
  */
 function ThemeRow({ updateSystemValue, ...props }) {
     const { step } = useGlobalState();
-    const initialThemeVariant = (step.id === 'customize' && step.themeVariant) || 'default';
+    // Captured once: a config update mid-row must not move the colour that Skip restores
+    const [initialThemeVariant] = useState(() => {
+        const variant = step.id === 'customize' ? step.themeVariant : undefined;
+        return variant && THEME_VARIANTS.includes(variant) ? variant : 'default';
+    });
     const [themeVariant, setThemeVariant] = useState(initialThemeVariant);
     const { item, dispatch } = props;
 
@@ -221,7 +225,7 @@ function ThemeRow({ updateSystemValue, ...props }) {
                     labelledBy={`row-title-${item.data.id}`}
                     value={themeVariant}
                     onChange={preview}
-                    disabled={item.pending || item.isExiting}
+                    disabled={item.pending || item.isExiting || item.isEntering}
                 />
             }
         />

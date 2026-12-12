@@ -1,5 +1,5 @@
 import { EVERY_PAGE_ID, ORDER_V4, STEPS_ORDER } from './types';
-import { stepDefinitions as defaultStepDefinitions } from './v4/data/data';
+import { stepDefinitions as defaultStepDefinitions, withKnownRows } from './v4/data/data';
 import { resolveSiteUrls } from './v4/data/site-urls';
 import { knownReasons, parseReasonPaths } from './paths';
 
@@ -191,7 +191,7 @@ export class Settings {
                 continue;
             }
             console.log('KV', key, value);
-            nextSteps[key] = { ...nextSteps[key], ...value };
+            nextSteps[key] = withKnownRows({ ...nextSteps[key], ...value });
         }
 
         return new Settings({
