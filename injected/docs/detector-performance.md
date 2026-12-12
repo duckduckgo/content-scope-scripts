@@ -22,6 +22,8 @@ The on-demand bot and fraud detectors are not instrumented because their request
 - `combinedSevereThresholdMs` does the same for crossed combined accumulated edges.
 - `detectorOverrides` can replace the single-run or accumulated edges for one detector group.
 - `maxSeverePerPage` caps immediate severe events in each frame. It likewise retains its original name for config compatibility.
+- `breakageReportMaxDetectors` caps the detectors listed in a breakage report (default 5). `0` leaves detector timing out of breakage reports.
+- `breakageReportMinTotalMs` is the total time in the frame, in ms, a detector needs to be listed in a breakage report (default 8).
 
 Invalid threshold lists fall back to C-S-S defaults. Threshold lists are normalized to ascending, unique, positive finite values. An absent or invalid severe cutoff retains the previous behavior of emitting only at the highest edge.
 
@@ -31,7 +33,7 @@ All detector performance event types use the reserved `detectorPerf_` prefix:
 
 - `detectorPerf_measured` — the top frame initialized the feature
 - `detectorPerf_<group>_ran` — a detector in the named group ran
-- `detectorPerf_<group>_failed` — a detector in the named group threw during evaluation
+- `detectorPerf_<group>_failed` — a detector in the named group threw during evaluation, or its run ended on a failure or an error
 - `detectorPerf_<group>_over<N>ms` — one run in the group exceeded threshold `N`
 - `detectorPerf_<group>_total_over<N>ms` — the group's accumulated time in the frame exceeded `N`
 - `detectorPerf_combined_over<N>ms` — accumulated time for all instrumented detectors in the frame exceeded `N`
@@ -63,12 +65,13 @@ Native EventHub owns page-level deduplication. Consequently, periodic counters r
 
 User-initiated breakage reports include the reporting frame's exact accumulated Web Detection values:
 
-- run count
-- total duration
-- worst duration
-- combined duration across instrumented detectors
+- `combinedTotalMs`: combined duration across instrumented detectors
+- `detectorsRan`: the number of detectors that ran
+- `detectors`: run count, total duration and worst duration for each listed detector
 
-These values are rounded to 0.1 ms. Unlike periodic telemetry, config-driven detectors retain their exact IDs in breakage reports.
+Breakage reports are sent in a URL of limited length, so a report lists only detectors whose total time reached `breakageReportMinTotalMs`, slowest first, up to `breakageReportMaxDetectors`. With the defaults, detector timing adds at most about 0.8 KB to the URL-encoded `breakageData`.
+
+Durations are rounded to 0.1 ms. Unlike periodic telemetry, config-driven detectors retain their exact IDs in breakage reports.
 
 ## Debug test-page event
 

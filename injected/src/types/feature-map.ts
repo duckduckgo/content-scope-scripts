@@ -7,6 +7,7 @@
  * @module FeatureMap
  */
 
+import type AdmiralStub from '../features/admiral-stub.js';
 import type ApiManipulation from '../features/api-manipulation.js';
 import type AutofillImport from '../features/autofill-import.js';
 import type AutofillPasskeys from '../features/autofill-passkeys.js';
@@ -51,6 +52,7 @@ import type TrackerProtection from '../features/tracker-protection.js';
 import type UaChBrands from '../features/ua-ch-brands.js';
 import type WebCompat from '../features/web-compat.js';
 import type WebDetection from '../features/web-detection.js';
+import type WebDetectionMainWorld from '../features/web-detection-main-world.js';
 import type WebEvents from '../features/web-events.js';
 import type WebInterferenceDetection from '../features/web-interference-detection.js';
 import type WebTelemetry from '../features/web-telemetry.js';
@@ -61,6 +63,7 @@ import type WindowsPermissionUsage from '../features/windows-permission-usage.js
  * Auto-generated from src/features/*.js
  */
 export interface FeatureMap {
+    admiralStub: AdmiralStub;
     apiManipulation: ApiManipulation;
     autofillImport: AutofillImport;
     autofillPasskeys: AutofillPasskeys;
@@ -105,6 +108,7 @@ export interface FeatureMap {
     uaChBrands: UaChBrands;
     webCompat: WebCompat;
     webDetection: WebDetection;
+    webDetectionMainWorld: WebDetectionMainWorld;
     webEvents: WebEvents;
     webInterferenceDetection: WebInterferenceDetection;
     webTelemetry: WebTelemetry;

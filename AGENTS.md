@@ -11,6 +11,7 @@ This is an npm workspace monorepo with four sub-projects:
 JavaScript features injected into web pages for privacy protections. Features extend `ContentFeature` (which extends `ConfigFeature`) and integrate with remote configuration for per-site enable/disable.
 
 **Features** (in `injected/src/features/`):
+- `admiral-stub` - Defines a stub `window.admiral` so Admiral's adblock wall script exits
 - `api-manipulation` - API behavior modifications
 - `autofill-import` - Credential import support
 - `autofill-passkeys` - Routes `navigator.credentials.get()` passkey requests to native autofill
@@ -41,13 +42,14 @@ JavaScript features injected into web pages for privacy protections. Features ex
 - `print` - Overrides `window.print()` so native handles printing (iOS)
 - `referrer` - Referrer protection
 - `segment-skip` - Skips sponsored YouTube segments using SponsorBlock data fetched by native
-- `selection-tools` - Reports selected text, what kind of text it is and its position for native's Duck.ai selection toolbar and context menu (Windows)
+- `selection-tools` - Reports selected text, what kind of text it is and its position for native's Duck.ai selection toolbar and context menu (Windows, macOS)
 - `tab-suspension` - Reports whether the tab can be suspended
 - `text-selection` - Reports text selection state to native
 - `tracker-protection` - In-page tracker blocking and surrogate injection
 - `ua-ch-brands` - Aligns `navigator.userAgentData.brands` with the Sec-CH-UA header
 - `web-compat` - Site compatibility fixes
 - `web-detection` - Config-driven detector framework (adwalls, video unavailability)
+- `web-detection-main-world` - The same detector framework in the Apple page world, for fixes that act on page globals
 - `web-events` - Forwards events from other features to native
 - `web-interference-detection` / `web-telemetry` - Monitoring
 - `windows-permission-usage` - Reports geolocation, camera and microphone usage (Windows)

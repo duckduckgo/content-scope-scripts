@@ -1,0 +1,11 @@
+{
+    "readme": "Test fixture for the admiralStub feature.",
+    "version": 1,
+    "features": {
+        "admiralStub": {
+            "state": "disabled",
+            "exceptions": []
+        }
+    },
+    "unprotectedTemporary": []
+}

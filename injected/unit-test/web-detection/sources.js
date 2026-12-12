@@ -75,7 +75,7 @@ describe('WebDetection sources', () => {
             expect(holds('', { api: 'document.title', is: 'Hello there' }, { head })).toBe(true);
             expect(holds('', { api: { path: 'Math.max', args: [1, { api: 'document.title.length' }] }, is: 11 }, { head })).toBe(true);
             expect(holds('', { api: 'document.title', using: 'length', is: 11 }, { head })).toBe(true);
-            expect(holds('', { only: { api: { path: 'document.title' } }, is: 'Hello there' }, { head })).toBe('error');
+            expect(holds('', { only: { api: { path: 'document.title' } }, is: 'Hello there' }, { head })).toBe('aborted');
             rejectsMatch({ api: 5 }, '`api` takes a path or an object');
             rejectsMatch({ api: '' }, 'non-empty');
         });
@@ -446,8 +446,8 @@ describe('WebDetection sources', () => {
             expect(resources({ responseStatus: { gte: 400 } })).toBe(0);
         });
 
-        it('errors on `where` over a value that is not a list', () => {
-            expect(holds('', { api: { path: 'document.title', where: { length: 0 } }, using: 'length', is: 1 })).toBe('error');
+        it('fails on `where` over a value that is not a list', () => {
+            expect(holds('', { api: { path: 'document.title', where: { length: 0 } }, using: 'length', is: 1 })).toBe('aborted');
         });
 
         it('tests items of any type with `where`', () => {
@@ -512,11 +512,11 @@ describe('WebDetection sources', () => {
             expect(count('<x-widget></x-widget><img>', images)).toBe(0);
         });
 
-        it('errors on a root that is not a selector or a node', () => {
+        it('fails on a root that is not a selector or a node', () => {
             expect(
                 holds('<p></p>', { element: { selector: 'p', root: { api: { path: 'document.title.length' } } }, using: 'length', is: 0 }),
-            ).toBe('error');
-            expect(holds('<p></p>', { element: { selector: 'p', root: [1] }, using: 'length', is: 0 })).toBe('error');
+            ).toBe('aborted');
+            expect(holds('<p></p>', { element: { selector: 'p', root: [1] }, using: 'length', is: 0 })).toBe('aborted');
         });
 
         it('scopes to the union of an array of selectors and expressions', () => {
@@ -538,6 +538,20 @@ describe('WebDetection sources', () => {
             const roots = ['#a', { api: { path: 'document.body' } }];
             expect(count(html, { element: { selector: 'img', root: roots } })).toBe(2);
             expect(count(html, { text: { pattern: 'x', root: roots } })).toBe(2);
+        });
+
+        it('queries each root only when the read reaches it', () => {
+            const queried = { count: 0 };
+            const install = (/** @type {any} */ w) => {
+                const querySelectorAll = w.Element.prototype.querySelectorAll;
+                w.Element.prototype.querySelectorAll = function (/** @type {string} */ selector) {
+                    if (selector === 'img') queried.count++;
+                    return querySelectorAll.call(this, selector);
+                };
+            };
+            const html = '<div class="r"><img></div>'.repeat(3);
+            expect(holds(html, { element: { selector: 'img', root: '.r', field: 'tagName' } }, { install })).toBe(true);
+            expect(queried.count).toBe(1);
         });
 
         it('selects no items when root matches nothing', () => {
@@ -621,10 +635,10 @@ describe('WebDetection sources', () => {
             expect(runInTask(PAGE, [counting, counting]).map((result) => result.names.get('n'))).toEqual([2, 2]);
         });
 
-        it('records an invalid expression as an error in each detector that names it', () => {
+        it('records an invalid expression as a failure in each detector that names it', () => {
             const detector = matching({ xpath: '//[', pattern: 'x' });
             const results = runInTask(PAGE, [detector, detector]);
-            expect(results.map((result) => result.match)).toEqual(['error', 'error']);
+            expect(results.map((result) => result.match)).toEqual(['aborted', 'aborted']);
             expect(results[0].failedAt).toBeDefined();
             expect(results[1].failedAt).toBe(results[0].failedAt);
         });

@@ -2,9 +2,69 @@ import { TestTransportConfig } from '@duckduckgo/messaging';
 
 /**
  * @typedef {import('../../release-notes/types/release-notes.ts').UpdateMessage} UpdateMessage
+ * @typedef {import('../types/onboarding.ts').InitResponse} InitResponse
+ * @typedef {import('../types/onboarding.ts').AIModels} AIModels
+ * @typedef {import('../types/onboarding.ts').AISearchSettings} AISearchSettings
+ * @typedef {import('../types/onboarding.ts').AdBlockingSettings} AdBlockingSettings
+ * @typedef {import('../types/onboarding.ts').SearchOrChatMode} SearchOrChatMode
  */
 
 const url = new URL(window.location.href);
+
+/**
+ * @type {Pick<InitResponse, 'steps' | 'paths'>}
+ */
+const segmentedInit = {
+    steps: ['welcome', 'getStarted', 'downloadReason'],
+    paths: {
+        downloadReason: {
+            browserPrivately: {
+                steps: ['makeDefaultSingle', 'systemSettings', 'customize', 'topSitesPicker', 'addressBarMode', 'searchOrChat'],
+            },
+            privateAIChat: { steps: ['makeDefaultSingle', 'aiModel', 'systemSettings', 'customize', 'newTabMode', 'searchOrChat'] },
+            noAI: {
+                steps: [
+                    'makeDefaultSingle',
+                    'aiSearchSettings',
+                    'systemSettings',
+                    'customize',
+                    'topSitesPicker',
+                    'keepDuckAI',
+                    'searchOrChat',
+                ],
+            },
+            blockAds: {
+                steps: [
+                    'makeDefaultSingle',
+                    'adBlocking',
+                    'systemSettings',
+                    'customize',
+                    'topSitesPicker',
+                    'addressBarMode',
+                    'searchOrChat',
+                ],
+            },
+        },
+    },
+};
+
+/** @type {AIModels} */
+const aiModels = {
+    models: [
+        { id: 'chatgpt', name: 'ChatGPT' },
+        { id: 'claude', name: 'Claude' },
+        { id: 'gemma', name: 'Gemma' },
+    ],
+};
+
+/** @type {AISearchSettings} - the noAI defaults */
+const aiSearchSettings = { searchAssist: false, hideAIImages: true };
+
+/** @type {AdBlockingSettings} - the blockAds defaults */
+const adBlockingSettings = { youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false };
+
+/** @type {SearchOrChatMode} */
+const searchOrChatMode = { mode: 'both' };
 
 export function mockTransport() {
     if (typeof window !== 'undefined' && window.__playwright_01) {
@@ -20,7 +80,16 @@ export function mockTransport() {
             const msg = /** @type {any} */ (_msg);
             switch (msg.method) {
                 case 'setOnboardingInstallOptions':
-                case 'submitQuery': {
+                case 'submitQuery':
+                case 'addFavorites':
+                case 'setDownloadReason':
+                case 'setAiModel':
+                case 'setSearchAssist':
+                case 'setHideAIImages':
+                case 'setCookiePopUpProtection':
+                case 'setAcceptSomeCookies':
+                case 'setDuckAiEnabled':
+                case 'setNewTabOpensDuckAi': {
                     break;
                 }
                 default: {
@@ -94,8 +163,27 @@ export function mockTransport() {
                         exclude: [],
                         locale: 'en',
                         env: 'development',
+                        ...(url.searchParams.get('segmented') === 'true' ? segmentedInit : {}),
                     });
                 }
+                case 'shouldShowTopSitesPicker': {
+                    if (url.searchParams.get('topSitesPicker') === 'hide') {
+                        return Promise.resolve({ show: false });
+                    }
+                    const existingFavorites = url.searchParams.get('existingFavorites');
+                    return Promise.resolve({
+                        show: true,
+                        ...(existingFavorites ? { existingFavorites: existingFavorites.split(',') } : {}),
+                    });
+                }
+                case 'requestAIModels':
+                    return Promise.resolve(aiModels);
+                case 'requestAISearchSettings':
+                    return Promise.resolve(aiSearchSettings);
+                case 'requestAdBlockingSettings':
+                    return Promise.resolve(adBlockingSettings);
+                case 'requestSearchOrChatMode':
+                    return Promise.resolve(searchOrChatMode);
                 case 'requestImport':
                 case 'requestSetAsDefault':
                 case 'requestDockOptIn': {
