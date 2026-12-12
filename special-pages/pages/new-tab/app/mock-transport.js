@@ -623,8 +623,11 @@ export function initialSetup(url) {
         settings.adBlocking = { state: 'enabled' };
     }
 
-    if (url.searchParams.get('rebrand') === 'enabled') {
+    const rebrand = url.searchParams.get('rebrand');
+    if (rebrand === 'enabled') {
         settings.newTabPageRebranding = { state: 'enabled' };
+    } else if (rebrand !== 'none') {
+        settings.newTabPageRebranding = { state: 'disabled' };
     }
 
     if (url.searchParams.has('tabs')) {
