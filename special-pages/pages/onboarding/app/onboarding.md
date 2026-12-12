@@ -140,7 +140,7 @@ Sent when the user turns a setting on or off. Each one sends a {@link "Onboardin
 ### `setThemeVariant`
 {@link "Onboarding Messages".SetThemeVariantNotification}
 
-Sent each time the user picks a colour on the theme row, so the browser previews it straight away. Next sends nothing more, because the browser already shows the colour the user kept. When the user skips the row after changing the colour, the page sends the colour the row started on, to put the browser back how it was. Native applies each colour as the NTP customizer does, without changing light or dark mode.
+Sent each time the user picks a colour on the theme row, so the browser previews it straight away. Next sends nothing more, because the browser already shows the colour the user kept. When the user skips the row after changing the colour, the page sends the colour the row started on, to put the browser back how it was. Native applies each colour as the NTP customizer does, without changing light or dark mode. If the user closes onboarding while the row is open, the last colour they previewed stays applied.
 
 ```json
 {

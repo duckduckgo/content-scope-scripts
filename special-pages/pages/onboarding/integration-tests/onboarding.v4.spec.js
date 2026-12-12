@@ -961,6 +961,50 @@ test.describe('onboarding v4', () => {
 
             await onboarding.didSetThemeVariants([]);
         });
+
+        test('When native sends a colour the page does not know, then the row starts on the default', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: /** @type {any} */ ('teal') });
+
+            await onboarding.themeIsSelected('Default');
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.skippedCurrent();
+
+            // ▶️ Skip restores a colour the schema allows
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+        });
+
+        test('When native updates the colour mid-row, then Skip still restores the starting colour', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'violet' });
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'rose' } } });
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'violet']);
+        });
+    });
+
+    test.describe('Given native lists a row this page does not know', () => {
+        test('Then the page leaves it out and shows the rest', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'future-row', 'home-shortcut'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+            ]);
+        });
     });
 
     test.describe('Given I am on the customize step', () => {

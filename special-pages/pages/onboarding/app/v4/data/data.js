@@ -388,3 +388,16 @@ export const stepDefinitions = {
         existingFavorites: [],
     },
 };
+
+/**
+ * Drops the row ids this build doesn't know, so a newer native app can list a row, such as
+ * `theme`, without breaking an older page.
+ *
+ * @template {Record<string, any>} T
+ * @param {T} definition
+ * @return {T}
+ */
+export function withKnownRows(definition) {
+    if (!Array.isArray(definition.rows)) return definition;
+    return { ...definition, rows: definition.rows.filter((id) => Object.prototype.hasOwnProperty.call(settingsRowItems, id)) };
+}

@@ -1,6 +1,7 @@
 import { createContext, h } from 'preact';
 import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
+import { withKnownRows } from './v4/data/data.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -29,7 +30,7 @@ export function reducer(state, action) {
             nextStepDefs = { ...state.stepDefinitions };
             for (const [key, value] of Object.entries(action.stepDefinitions)) {
                 if (typeof value === 'object' && value !== null && nextStepDefs[key]) {
-                    nextStepDefs[key] = { ...nextStepDefs[key], ...value };
+                    nextStepDefs[key] = withKnownRows({ ...nextStepDefs[key], ...value });
                 } else {
                     nextStepDefs[key] = value;
                 }
