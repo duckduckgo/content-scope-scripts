@@ -2,9 +2,6 @@
 injected/src/features/fingerprinting-* @duckduckgo/content-scope-scripts-owners @jonathanKingston @englehardt
 injected/src/canvas.js @duckduckgo/content-scope-scripts-owners @jonathanKingston @englehardt
 injected/src/element-hiding.js @duckduckgo/content-scope-scripts-owners @jonathanKingston @dharb
-injected/src/features/click-to-load.js @duckduckgo/content-scope-scripts-owners @kzar @ladamski @franfaccin @jonathanKingston @shakyShane
-injected/src/features/click-to-load/ @duckduckgo/content-scope-scripts-owners @kzar @ladamski @franfaccin @jonathanKingston @shakyShane
-injected/src/locales/click-to-load/ @duckduckgo/content-scope-scripts-owners @kzar @ladamski @franfaccin @jonathanKingston @shakyShane
 injected/src/features/autofill-import.js @duckduckgo/content-scope-scripts-owners @dbajpeyi
 injected/src/features/page-context.js @duckduckgo/content-scope-scripts-owners @noisysocks
 injected/src/features/web-detection.js @duckduckgo/content-scope-scripts-owners @jdorweiler @GuiltyDolphin
