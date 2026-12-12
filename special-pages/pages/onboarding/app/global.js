@@ -1,6 +1,7 @@
 import { createContext, h } from 'preact';
 import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
+import { withKnownRows } from './v4/data/data.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -29,7 +30,7 @@ export function reducer(state, action) {
             nextStepDefs = { ...state.stepDefinitions };
             for (const [key, value] of Object.entries(action.stepDefinitions)) {
                 if (typeof value === 'object' && value !== null && nextStepDefs[key]) {
-                    nextStepDefs[key] = { ...nextStepDefs[key], ...value };
+                    nextStepDefs[key] = withKnownRows({ ...nextStepDefs[key], ...value });
                 } else {
                     nextStepDefs[key] = value;
                 }
@@ -109,6 +110,7 @@ export function reducer(state, action) {
             }
             switch (action.kind) {
                 case 'telemetry':
+                case 'preview-theme':
                     return state;
                 case 'title-complete': {
                     return { ...state, activeStepVisible: true };
@@ -241,6 +243,7 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
             'address-bar-mode': 'idle',
             'dock-instructions': 'idle',
             'chrome-extension-install': 'idle',
+            theme: 'idle',
         },
     });
 
@@ -299,6 +302,9 @@ export function GlobalProvider({ order, children, stepDefinitions, messaging, fi
             }
             if (msg.kind === 'add-favorites') {
                 messaging.addFavorites(msg.params);
+            }
+            if (msg.kind === 'preview-theme') {
+                messaging.setThemeVariant({ themeVariant: msg.themeVariant });
             }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
@@ -445,6 +451,13 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
         }
         case 'home-shortcut': {
             messaging.setShowHomeButton(payload);
+            return payload;
+        }
+        case 'theme': {
+            // Each pick was already sent as a preview, so Next sends nothing. Skip carries the starting colour only when it needs putting back.
+            if (!payload.enabled && payload.themeVariant) {
+                messaging.setThemeVariant({ themeVariant: payload.themeVariant });
+            }
             return payload;
         }
         case 'placebo-ad-blocking':

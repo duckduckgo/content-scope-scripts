@@ -29,6 +29,10 @@ export type StepID =
  * Shared OnboardingDownloadReason value selected on downloadReason.
  */
 export type DownloadReason = "browserPrivately" | "privateAIChat" | "noAI" | "blockAds";
+/**
+ * A browser colour theme. The same values as the New Tab Page's theme variants.
+ */
+export type ThemeVariant = "default" | "coolGray" | "slateBlue" | "green" | "violet" | "rose" | "orange" | "desert";
 
 /**
  * Requests, Notifications and Subscriptions from the Onboarding feature
@@ -55,6 +59,7 @@ export interface OnboardingMessages {
     | SetSearchAssistNotification
     | SetSessionRestoreNotification
     | SetShowHomeButtonNotification
+    | SetThemeVariantNotification
     | StepCompletedNotification
     | SubmitQueryNotification
     | TelemetryEventNotification;
@@ -295,6 +300,19 @@ export interface SetShowHomeButtonNotification {
   params: SystemValue;
 }
 /**
+ * Generated from @see "../messages/setThemeVariant.notify.json"
+ */
+export interface SetThemeVariantNotification {
+  method: "setThemeVariant";
+  params: SetThemeVariant;
+}
+/**
+ * Sent each time the user picks a colour on the customize step's theme row, so the browser previews it straight away. When the user skips the row after changing the colour, it is sent once more with the colour the row started on. Native applies each one as the NTP customizer does, without changing light or dark mode.
+ */
+export interface SetThemeVariant {
+  themeVariant: ThemeVariant;
+}
+/**
  * Generated from @see "../messages/stepCompleted.notify.json"
  */
 export interface StepCompletedNotification {
@@ -401,8 +419,19 @@ export interface InitResponse {
  * Per-step overrides keyed by step ID, for example `{ "systemSettings": { "rows": ["dock", "import"] } }`. Each entry is merged over the page's default definition for that step. Entries for steps that aren't in the running order are ignored.
  */
 export interface StepDefinitions {
+  customize?: CustomizeStep;
   topSitesPicker?: TopSitesPickerStep;
   [k: string]: unknown;
+}
+/**
+ * Overrides for the customize step. Each field is merged over the page's default. themeVariant is the browser's current colour theme, and the theme row starts on it. A missing themeVariant means default.
+ */
+export interface CustomizeStep {
+  /**
+   * The rows to show, in order. The theme row shows only when this lists "theme".
+   */
+  rows?: string[];
+  themeVariant?: ThemeVariant;
 }
 /**
  * Overrides for the topSitesPicker step. Each field replaces the page's default as a whole.

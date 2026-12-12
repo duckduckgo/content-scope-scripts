@@ -224,6 +224,46 @@ export class OnboardingV4Page extends OnboardingPage {
         ]);
     }
 
+    /**
+     * Opens customize with the theme row listed, then skips the three rows before it.
+     *
+     * @param {{ themeVariant?: string }} [options]
+     */
+    async goToThemeRow({ themeVariant } = {}) {
+        this.withInitData({
+            stepDefinitions: {
+                customize: {
+                    rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'],
+                    ...(themeVariant ? { themeVariant } : {}),
+                },
+            },
+        });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'customize' });
+        for (let i = 0; i < 3; i++) {
+            await this.skippedCurrent();
+        }
+        await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor();
+    }
+
+    /**
+     * @param {string} name - the colour's label, such as 'Violet'
+     */
+    async themeIsSelected(name) {
+        await expect(this.page.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+    }
+
+    /**
+     * Waits for the theme row to finish, then checks every colour it sent.
+     *
+     * @param {string[]} themeVariants - every colour sent, in order
+     */
+    async didSetThemeVariants(themeVariants) {
+        await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor({ state: 'detached' });
+        const calls = await this.mocks.outgoing({ names: ['setThemeVariant'] });
+        expect(calls.map((call) => call.payload.params)).toStrictEqual(themeVariants.map((themeVariant) => ({ themeVariant })));
+    }
+
     async didNotAddFavorites() {
         const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
         expect(calls).toHaveLength(0);

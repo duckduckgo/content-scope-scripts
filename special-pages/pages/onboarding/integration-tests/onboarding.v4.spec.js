@@ -914,6 +914,99 @@ test.describe('onboarding v4', () => {
         });
     });
 
+    test.describe('Given native lists the theme row on the customize step', () => {
+        test('When I pick colours and press Next, then the browser previews each one and keeps the last', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'violet' });
+
+            // ▶️ The row starts on the browser's current colour
+            await onboarding.themeIsSelected('Violet');
+
+            await page.getByRole('radio', { name: 'Green' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            // ▶️ Each new pick is sent once, and Next sends nothing more
+            await onboarding.didSetThemeVariants(['green', 'rose']);
+        });
+
+        test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow();
+
+            // ▶️ Without a current colour, the row starts on the default
+            await onboarding.themeIsSelected('Default');
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.skippedCurrent();
+
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_skipped', value: 'theme' },
+            ]);
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+        });
+
+        test('When I skip without picking, then nothing is sent', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'green' });
+
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants([]);
+        });
+
+        test('When native sends a colour the page does not know, then the row starts on the default', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: /** @type {any} */ ('teal') });
+
+            await onboarding.themeIsSelected('Default');
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.skippedCurrent();
+
+            // ▶️ Skip restores a colour the schema allows
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+        });
+
+        test('When native updates the colour mid-row, then Skip still restores the starting colour', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'violet' });
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'rose' } } });
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'violet']);
+        });
+    });
+
+    test.describe('Given native lists a row this page does not know', () => {
+        test('Then the page leaves it out and shows the rest', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'future-row', 'home-shortcut'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+            ]);
+        });
+    });
+
     test.describe('Given I am on the customize step', () => {
         test('Then I can see additional information about the steps', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);

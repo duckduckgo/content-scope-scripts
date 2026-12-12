@@ -179,7 +179,7 @@ export const stepsConfig = {
 
 /**
  * @typedef {object} RowData
- * @property {'one-time' | 'toggle'} kind
+ * @property {'one-time' | 'toggle' | 'theme'} kind
  * @property {import('../../types').SystemValueId} id
  * @property {import('./data-types').RowIcon} icon
  * @property {string} title
@@ -240,6 +240,13 @@ export const settingsRowItems = {
         title: t('row_home-shortcut_title_v3'),
         kind: 'toggle',
         acceptText: t('row_home-shortcut_accept'),
+    }),
+    theme: (t) => ({
+        id: 'theme',
+        icon: 'v4/theme.svg',
+        title: t('row_theme_title'),
+        kind: 'theme',
+        acceptText: t('nextButton'),
     }),
     'placebo-ad-blocking': (t) => ({
         id: 'placebo-ad-blocking',
@@ -381,3 +388,16 @@ export const stepDefinitions = {
         existingFavorites: [],
     },
 };
+
+/**
+ * Drops the row ids this build doesn't know, so a newer native app can list a row, such as
+ * `theme`, without breaking an older page.
+ *
+ * @template {Record<string, any>} T
+ * @param {T} definition
+ * @return {T}
+ */
+export function withKnownRows(definition) {
+    if (!Array.isArray(definition.rows)) return definition;
+    return { ...definition, rows: definition.rows.filter((id) => Object.prototype.hasOwnProperty.call(settingsRowItems, id)) };
+}

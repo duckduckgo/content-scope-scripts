@@ -36,6 +36,19 @@ The page shows only the steps listed in `steps`, in its own order, and ignores u
 
 Each entry in `stepDefinitions` is merged over the page's default definition for that step, which is how native picks the rows of a settings step.
 
+The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, and the row starts on it. Without it, the row starts on `default`.
+
+```json
+{
+  "stepDefinitions": {
+    "customize": {
+      "rows": ["bookmarks", "session-restore", "theme"],
+      "themeVariant": "slateBlue"
+    }
+  }
+}
+```
+
 Every field is optional. Without `stepDefinitions` the page uses its default step definitions, and without `locale` it stays on English unless the `locale` URL param overrides it.
 
 ### `requestDockOptIn`
@@ -121,6 +134,17 @@ Sent when the user turns a setting on or off. Each one sends a {@link "Onboardin
 ```json
 {
   "enabled": true
+}
+```
+
+### `setThemeVariant`
+{@link "Onboarding Messages".SetThemeVariantNotification}
+
+Sent each time the user picks a colour on the theme row, so the browser previews it straight away. Next sends nothing more, because the browser already shows the colour the user kept. When the user skips the row after changing the colour, the page sends the colour the row started on, to put the browser back how it was. Native applies each colour as the NTP customizer does, without changing light or dark mode. If the user closes onboarding while the row is open, the last colour they previewed stays applied.
+
+```json
+{
+  "themeVariant": "green"
 }
 ```
 

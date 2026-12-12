@@ -627,5 +627,37 @@
   "topSitesPicker_subtitle" : {
     "title" : "Je les garderai à portée de clic sur ton écran d’accueil.",
     "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+  },
+  "theme_variant_default" : {
+    "title" : "Défaut",
+    "note" : "Label for the default theme variant"
+  },
+  "theme_variant_coolGray" : {
+    "title" : "Gris froid",
+    "note" : "Label for the cool grey theme variant"
+  },
+  "theme_variant_slateBlue" : {
+    "title" : "Ardoise",
+    "note" : "Label for the slate blue theme variant"
+  },
+  "theme_variant_green" : {
+    "title" : "Vert",
+    "note" : "Label for the green theme variant"
+  },
+  "theme_variant_violet" : {
+    "title" : "Violet",
+    "note" : "Label for the violet theme variant"
+  },
+  "theme_variant_rose" : {
+    "title" : "Rose",
+    "note" : "Label for the rose theme variant"
+  },
+  "theme_variant_orange" : {
+    "title" : "Orange",
+    "note" : "Label for the orange theme variant"
+  },
+  "theme_variant_desert" : {
+    "title" : "Désert",
+    "note" : "Label for the desert theme variant"
   }
 }
