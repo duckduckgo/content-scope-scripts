@@ -19,7 +19,12 @@ export function Stack({ children, gap = 'var(--sp-6)', className = '', animate =
     const [parent] = useAutoAnimate({ duration: isReducedMotion ? 0 : 300 });
     const classNames = [styles.stack, className].filter(Boolean).join(' ');
     return (
-        <div class={classNames} ref={animate ? parent : null} data-debug={String(debug)} style={{ gap }}>
+        <div
+            class={classNames}
+            ref={animate ? /** @type {import('preact').Ref<HTMLDivElement>} */ (parent) : null}
+            data-debug={String(debug)}
+            style={{ gap }}
+        >
             {children}
         </div>
     );
