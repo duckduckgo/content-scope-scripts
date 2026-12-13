@@ -14,6 +14,7 @@ import { OmnibarService } from '../omnibar.service.js';
  * @typedef {import('../../../types/new-tab.js').SubmitChatAction} SubmitChatAction
  * @typedef {import('../../../types/new-tab.js').GetOpenTabsResponse} GetOpenTabsResponse
  * @typedef {import('../../../types/new-tab.js').PageContext} PageContext
+ * @typedef {import('../../../types/new-tab.js').PromptSuggestionSet} PromptSuggestionSet
  * @typedef {import('../../service.hooks.js').State<null, OmnibarConfig>} State
  */
 
@@ -59,6 +60,14 @@ export const OmnibarContext = createContext({
     setSelectedReasoningEffort: () => {
         throw new Error('must implement');
     },
+    /** @type {(params: import('../../../types/new-tab.js').SelectModel) => void} */
+    selectModel: () => {
+        throw new Error('must implement');
+    },
+    /** @type {(effort: import('../../../types/new-tab.js').ReasoningEffort) => void} */
+    selectReasoningEffort: () => {
+        throw new Error('must implement');
+    },
     /** @type {(params: SubmitChatAction) => void} */
     submitChat: () => {
         throw new Error('must implement');
@@ -95,7 +104,7 @@ export const OmnibarContext = createContext({
     dismissCreateImageModelSwitch: () => {
         throw new Error('must implement');
     },
-    /** @type {(active: boolean) => void} */
+    /** @type {(active: boolean, modelId?: string) => void} */
     setImageGenerationActive: () => {
         throw new Error('must implement');
     },
@@ -104,6 +113,11 @@ export const OmnibarContext = createContext({
      * @type {import('./chat-tools/tools-menu/ToolsMenu').ToolId | null}
      */
     activeTool: null,
+    /**
+     * What native last heard when Create Image was turned on, `null` once it's off. Survives tab switches.
+     * @type {{ current: { modelId?: string } | null }}
+     */
+    announcedImageGeneration: { current: null },
     /** @type {(tool: import('./chat-tools/tools-menu/ToolsMenu').ToolId | null) => void} */
     setActiveTool: () => {
         throw new Error('must implement');
@@ -130,6 +144,14 @@ export const OmnibarContext = createContext({
     },
     /** @type {() => void} */
     dismissLauncherPromo: () => {
+        throw new Error('must implement');
+    },
+    /** @type {(set: PromptSuggestionSet) => void} */
+    contextualPromptsShown: () => {
+        throw new Error('must implement');
+    },
+    /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
+    contextualPromptClicked: () => {
         throw new Error('must implement');
     },
     /** @type {(active: boolean) => void} */
@@ -262,6 +284,22 @@ export function OmnibarProvider(props) {
         [service],
     );
 
+    /** @type {(params: import('../../../types/new-tab.js').SelectModel) => void} */
+    const selectModel = useCallback(
+        (params) => {
+            service.current?.selectModel(params);
+        },
+        [service],
+    );
+
+    /** @type {(effort: import('../../../types/new-tab.js').ReasoningEffort) => void} */
+    const selectReasoningEffort = useCallback(
+        (effort) => {
+            service.current?.selectReasoningEffort(effort);
+        },
+        [service],
+    );
+
     /** @type {(params: SubmitChatAction) => void} */
     const submitChat = useCallback(
         (params) => {
@@ -326,10 +364,12 @@ export function OmnibarProvider(props) {
 
     const [activeTool, setActiveTool] = useState(/** @type {import('./chat-tools/tools-menu/ToolsMenu').ToolId | null} */ (null));
 
-    /** @type {(active: boolean) => void} */
+    const announcedImageGeneration = useRef(/** @type {{ modelId?: string } | null} */ (null));
+
+    /** @type {(active: boolean, modelId?: string) => void} */
     const setImageGenerationActive = useCallback(
-        (active) => {
-            service.current?.setImageGenerationActive(active);
+        (active, modelId) => {
+            service.current?.setImageGenerationActive(active, modelId);
         },
         [service],
     );
@@ -372,6 +412,22 @@ export function OmnibarProvider(props) {
     const dismissLauncherPromo = useCallback(() => {
         service.current?.dismissLauncherPromo();
     }, [service]);
+
+    /** @type {(set: PromptSuggestionSet) => void} */
+    const contextualPromptsShown = useCallback(
+        (set) => {
+            service.current?.contextualPromptsShown(set);
+        },
+        [service],
+    );
+
+    /** @type {(params: { set: PromptSuggestionSet, id: string }) => void} */
+    const contextualPromptClicked = useCallback(
+        (params) => {
+            service.current?.contextualPromptClicked(params);
+        },
+        [service],
+    );
 
     /** @type {(active: boolean) => void} */
     const setCustomizeResponsesActive = useCallback(
@@ -449,6 +505,8 @@ export function OmnibarProvider(props) {
                 setShowCustomizePopover,
                 setSelectedModelId,
                 setSelectedReasoningEffort,
+                selectModel,
+                selectReasoningEffort,
                 getSuggestions,
                 onSuggestions,
                 openSuggestion,
@@ -464,6 +522,7 @@ export function OmnibarProvider(props) {
                 dismissCreateImageModelSwitch,
                 setImageGenerationActive,
                 activeTool,
+                announcedImageGeneration,
                 setActiveTool,
                 attachmentPrivacyDisclaimerShown,
                 openAttachmentPrivacyLearnMore,
@@ -471,6 +530,8 @@ export function OmnibarProvider(props) {
                 launcherPromoShown,
                 selectLauncherPromoCta,
                 dismissLauncherPromo,
+                contextualPromptsShown,
+                contextualPromptClicked,
                 setCustomizeResponsesActive,
                 showUpsell,
                 getOpenTabs,

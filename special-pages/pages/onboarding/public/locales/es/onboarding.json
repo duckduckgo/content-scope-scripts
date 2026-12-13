@@ -571,5 +571,61 @@
   "getStarted_launchOnStartup_label" : {
     "title" : "Abre DuckDuckGo cuando arranque tu ordenador",
     "note" : "Windows onboarding checkbox for opening the browser at Windows sign-in."
+  },
+  "topSitesPicker_title" : {
+    "title" : "¿Quieres añadir algunos sitios populares a tus favoritos?",
+    "note" : "Title of the onboarding step where the user picks popular sites to add to their favorites."
+  },
+  "topSitesPicker_section_email" : {
+    "title" : "Añade tu correo electrónico",
+    "note" : "Heading above the email provider options on the Top Sites picker step. The user can pick several."
+  },
+  "topSitesPicker_section_email_description" : {
+    "title" : "DuckDuckGo bloquea los rastreadores en los sitios web que visitas desde tus correos electrónicos.",
+    "note" : "Line under the email heading on the Top Sites picker step."
+  },
+  "topSitesPicker_section_popular" : {
+    "title" : "Añadir sitios populares",
+    "note" : "Heading above the popular site options on the Top Sites picker step."
+  },
+  "topSitesPicker_section_popular_description" : {
+    "title" : "Así es como DuckDuckGo te ayuda en cada sitio.",
+    "note" : "Line under the popular sites heading on the Top Sites picker step. Each site's card then says what DuckDuckGo does on that site."
+  },
+  "topSitesPicker_site_youtube" : {
+    "title" : "El bloqueo gratuito de anuncios de vídeo viene integrado en DuckDuckGo.",
+    "note" : "Line on the YouTube card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_reddit" : {
+    "title" : "Bloquea los rastreadores en los sitios que abres desde Reddit.",
+    "note" : "Line on the Reddit card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_amazon" : {
+    "title" : "Limita lo que Amazon aprende sobre ti en otros sitios.",
+    "note" : "Line on the Amazon card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_facebook" : {
+    "title" : "Ve menos anuncios personalizados en tu feed.",
+    "note" : "Line on the Facebook card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_netflix" : {
+    "title" : "Netflix funciona igual que en otros navegadores.",
+    "note" : "Line on the Netflix card of the Top Sites picker step."
+  },
+  "topSitesPicker_site_wikipedia" : {
+    "title" : "Abre las fuentes de un artículo con menos rastreo en esos sitios.",
+    "note" : "Line on the Wikipedia card of the Top Sites picker step."
+  },
+  "topSitesPicker_add" : {
+    "title" : "Añadir a favoritos",
+    "note" : "Button on the Top Sites picker step that adds the picked sites to the user's favorites and moves on."
+  },
+  "topSitesPicker_skip" : {
+    "title" : "Omitir",
+    "note" : "Button on the Top Sites picker step that moves on without adding any favorites."
+  },
+  "topSitesPicker_subtitle" : {
+    "title" : "Los mantendré a un clic en la pantalla de inicio.",
+    "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
   }
 }

@@ -1,0 +1,37 @@
+{
+    "readme": "Config for segmentSkip integration tests: selectors that match nothing, one error event flag false and one missing.",
+    "version": 1,
+    "features": {
+        "segmentSkip": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {
+                "progressBarSelectors": [
+                    ".does-not-exist"
+                ],
+                "skipButtonHostSelectors": [
+                    ".does-not-exist"
+                ]
+            }
+        },
+        "webEvents": {
+            "state": "enabled",
+            "exceptions": []
+        },
+        "webInterferenceDetection": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {
+                "interferenceTypes": {
+                    "segmentSkip": {
+                        "state": "enabled",
+                        "fireDetectionEvents": {
+                            "buttonPlacementError": false
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "unprotectedTemporary": []
+}
