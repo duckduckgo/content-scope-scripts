@@ -1,0 +1,21 @@
+.illustration {
+    align-self: stretch;
+    overflow: hidden;
+    border-radius: var(--sp-5); /* 20px */
+}
+
+.buttons {
+    composes: buttonRow from './ButtonRow.module.css';
+    display: flex;
+    align-self: stretch;
+    gap: var(--sp-2); /* 8px */
+}
+
+.decline {
+    flex: 1;
+}
+
+.accept {
+    flex-shrink: 0;
+    padding-inline: var(--sp-14); /* 56px */
+}

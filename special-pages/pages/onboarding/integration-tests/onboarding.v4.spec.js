@@ -693,6 +693,96 @@ test.describe('onboarding v4', () => {
         });
     });
 
+    const choiceSteps = [
+        {
+            id: 'keepDuckAI',
+            reason: 'noAI',
+            title: 'Want the option to chat privately with popular AIs?',
+            method: 'setDuckAiEnabled',
+            buttons: /** @type {const} */ ([
+                ['Keep Duck.ai Off', false],
+                ['Turn Duck.ai On', true],
+            ]),
+        },
+        {
+            id: 'newTabMode',
+            reason: 'privateAIChat',
+            title: 'Want new tabs to open with AI chat?',
+            method: 'setNewTabOpensDuckAi',
+            buttons: /** @type {const} */ ([
+                ['Not Now', false],
+                ['Open tabs with AI chat', true],
+            ]),
+        },
+    ];
+
+    for (const step of choiceSteps) {
+        test.describe(`Given the ${step.id} step`, () => {
+            /** @param {OnboardingV4Page} onboarding */
+            async function goToStep(onboarding) {
+                onboarding.withResponse('requestAISearchSettings', { searchAssist: false, hideAIImages: true });
+                // listed out of order: the page puts aiSearchSettings first, then this step, then searchOrChat
+                await onboarding.goToGetStartedWithReasons({ [step.reason]: { steps: ['searchOrChat', step.id, 'aiSearchSettings'] } });
+                await onboarding.page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await onboarding.page.getByRole('heading', { name: 'Search without AI' }).waitFor({ timeout: 1000 });
+                await onboarding.page.getByRole('button', { name: 'Next' }).click();
+                await onboarding.page.getByRole('heading', { name: step.title }).waitFor({ timeout: 1000 });
+            }
+
+            test('The counter shows its place in the path', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToStep(onboarding);
+                await expect(page.getByText('2 of 2')).toBeVisible();
+            });
+
+            for (const [label, enabled] of step.buttons) {
+                test(`“${label}” sends ${step.method} with enabled: ${enabled}, then moves on`, async ({ page }, workerInfo) => {
+                    const onboarding = OnboardingV4Page.create(page, workerInfo);
+                    await goToStep(onboarding);
+                    await page.getByRole('button', { name: label }).click();
+
+                    await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 1000 });
+                    const sent = await onboarding.sentMessages([step.method, 'stepCompleted']);
+                    expect(sent.slice(-2)).toEqual([
+                        { method: step.method, params: { enabled } },
+                        { method: 'stepCompleted', params: { id: step.id, next: 'searchOrChat' } },
+                    ]);
+                });
+            }
+
+            test('A double click sends one message', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToStep(onboarding);
+                await page.getByRole('button', { name: step.buttons[1][0] }).dblclick();
+
+                await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 1000 });
+                expect(await onboarding.sentMessages([step.method])).toEqual([{ method: step.method, params: { enabled: true } }]);
+                const completed = await onboarding.sentMessages(['stepCompleted']);
+                expect(completed.filter((call) => call.params.id === step.id)).toHaveLength(1);
+            });
+        });
+    }
+
+    test('Without steps, customize leads to addressBarMode, the last step, and neither Duck.ai question shows', async ({
+        page,
+    }, workerInfo) => {
+        const onboarding = OnboardingV4Page.create(page, workerInfo);
+        onboarding.withInitData({ stepDefinitions: null });
+        await onboarding.reducedMotion();
+        await onboarding.openPage({ env: 'app', page: 'customize' });
+        await onboarding.skippedBookmarksBar();
+        await onboarding.skippedSessionRestore();
+        await onboarding.skippedShowHomeButton();
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+        await onboarding.startBrowsing();
+
+        const completed = await onboarding.sentMessages(['stepCompleted']);
+        expect(completed.map((call) => call.params.next)).not.toContain('newTabMode');
+        expect(completed.map((call) => call.params.next)).not.toContain('keepDuckAI');
+        expect(await onboarding.sentMessages(['setDuckAiEnabled', 'setNewTabOpensDuckAi'])).toEqual([]);
+    });
+
     test('Without steps, makeDefaultSingle goes straight to systemSettings and asks for no settings', async ({ page }, workerInfo) => {
         const onboarding = OnboardingV4Page.create(page, workerInfo);
         onboarding.withInitData({ stepDefinitions: null });

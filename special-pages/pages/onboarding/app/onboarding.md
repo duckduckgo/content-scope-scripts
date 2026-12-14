@@ -167,6 +167,18 @@ Sent from the `aiSearchSettings` step each time the user flips the matching swit
 
 Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone. "Accept some cookies" shows only while "Reject optional cookies" is on. Turning "Reject optional cookies" off also turns it off on the page, with no `setAcceptSomeCookies` sent: native clears that setting itself when protection goes off.
 
+### `setDuckAiEnabled`, `setNewTabOpensDuckAi`
+- {@link "Onboarding Messages".SetDuckAiEnabledNotification}
+- {@link "Onboarding Messages".SetNewTabOpensDuckAiNotification}
+
+Sent once when the user presses one of the two buttons on the `keepDuckAI` step (`setDuckAiEnabled`) or the `newTabMode` step (`setNewTabOpensDuckAi`), just before that step's `stepCompleted`. "Keep Duck.ai Off" and "Not Now" send `false`. "Turn Duck.ai On" and "Open tabs with AI chat" send `true`. The page asks native nothing before showing either step.
+
+```json
+{
+  "enabled": true
+}
+```
+
 ### `setDownloadReason`
 {@link "Onboarding Messages".SetDownloadReasonNotification}
 

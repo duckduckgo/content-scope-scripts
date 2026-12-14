@@ -274,6 +274,24 @@ export class OnboardingPage {
     }
 
     /**
+     * Sent when the user presses a button on the keepDuckAI step: false for "Keep Duck.ai Off", true for "Turn Duck.ai On".
+     *
+     * @param {import('../types/onboarding.ts').SystemValue} params
+     */
+    setDuckAiEnabled(params) {
+        this.messaging.notify('setDuckAiEnabled', params);
+    }
+
+    /**
+     * Sent when the user presses a button on the newTabMode step: false for "Not Now", true for "Open tabs with AI chat".
+     *
+     * @param {import('../types/onboarding.ts').SystemValue} params
+     */
+    setNewTabOpensDuckAi(params) {
+        this.messaging.notify('setNewTabOpensDuckAi', params);
+    }
+
+    /**
      * Sent when the user selects their Address Bar Mode preference -- Search only or Search & Duck.ai
      *
      * @param {import('../types/onboarding.ts').SystemValue} params
