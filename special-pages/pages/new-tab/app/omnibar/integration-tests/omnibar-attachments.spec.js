@@ -45,7 +45,7 @@ test.describe('omnibar tab attachment', () => {
             await omnibar.submitChat();
 
             if (unreadable) {
-                await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+                await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
                 await expect(omnibar.tabChip()).toHaveCount(0);
                 await expect(omnibar.chatInput()).toHaveValue('summarize this page');
                 expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
@@ -310,7 +310,7 @@ test.describe('omnibar tab attachment', () => {
         await omnibar.chatInput().pressSequentially('@macbook');
         await omnibar.mentionOption('MacBook Neo - Apple').click();
         await expect(omnibar.tabChip()).toHaveCount(2);
-        await expect(omnibar.context().getByText('You can only attach 1 tabs at a time.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 1 tabs at a time.')).toBeVisible();
         await omnibar.types({ mode: 'ai', value: 'summarize these' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
 
@@ -381,7 +381,7 @@ test.describe('omnibar tab attachment', () => {
 
         await omnibar.attachTab('Starbucks Coffee Company');
         await omnibar.attachTab('Tab That Fails to Extract');
-        await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+        await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
         await expect(omnibar.tabChip()).toHaveCount(1);
 
         await omnibar.types({ mode: 'ai', value: 'summarize' });
@@ -720,7 +720,7 @@ test.describe('omnibar file attachment', () => {
         // A third file exceeds the configured cap of two → warning, and it names the configured limit.
         await omnibar.fileInput().setInputFiles({ name: 'c.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
         await expect(omnibar.fileChip()).toHaveCount(3);
-        await expect(omnibar.context().getByText('You can only attach 2 files at a time.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 2 files at a time.')).toBeVisible();
     });
 
     test('a file larger than the configured maxFileSizeMB is rejected with an error', async ({ page }, workerInfo) => {
