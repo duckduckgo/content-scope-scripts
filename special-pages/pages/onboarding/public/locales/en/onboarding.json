@@ -645,6 +645,10 @@
     "title": "Hide AI-generated images",
     "note": "Switch on the AI search settings step that hides AI-generated images from image search results."
   },
+  "aiSearchSettings_hideAIImages_subtitle": {
+    "title": "Filter out known AI spam sites from image search results",
+    "note": "Line under the Hide AI-generated images switch on the AI search settings step."
+  },
   "adBlocking_title": {
     "title": "Internet, without the noise",
     "note": "Title of the step where the user picks how ads and cookie pop-ups are handled."

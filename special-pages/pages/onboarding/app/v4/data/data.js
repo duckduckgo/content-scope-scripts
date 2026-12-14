@@ -82,6 +82,7 @@ export const stepsConfig = {
                                 id: 'hideAIImages',
                                 icon: 'v4/hide-ai-images.svg',
                                 title: t('aiSearchSettings_hideAIImages_title'),
+                                subtitle: t('aiSearchSettings_hideAIImages_subtitle'),
                                 initial: values.hideAIImages,
                                 onChange: (enabled) => setSetting('setHideAIImages', enabled),
                             },
