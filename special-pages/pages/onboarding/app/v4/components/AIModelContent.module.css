@@ -1,0 +1,95 @@
+.models {
+    --ai-model-border: var(--color-black-at-12); /* Figma's container tertiary border, not in the token set */
+    --ai-model-radio-stroke: rgba(0, 0, 0, 0.3);
+    --ai-model-icon-filter: none;
+
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    gap: var(--sp-3); /* 12px */
+    padding: var(--sp-2) var(--sp-1); /* 8px 4px */
+
+    :global(.theme-dark) & {
+        --ai-model-border: var(--color-white-at-12);
+        --ai-model-radio-stroke: var(--color-white-at-30);
+        --ai-model-icon-filter: invert(1);
+    }
+}
+
+.model {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3); /* 12px */
+    padding: var(--sp-3) var(--sp-4); /* 12px 16px */
+    border: 1px solid var(--ai-model-border);
+    border-radius: var(--sp-4); /* 16px */
+    cursor: pointer;
+
+    &:has(.input:checked) {
+        border-color: var(--ds-accent-primary);
+        background: var(--ds-accent-alt-glow-primary);
+    }
+
+    &:has(.input:focus-visible) {
+        outline: 2px solid var(--ds-accent-primary);
+        outline-offset: 2px;
+    }
+}
+
+/* Hidden, but still the focusable radio that gives the group its keyboard behaviour */
+.input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.icon {
+    width: var(--sp-6); /* 24px */
+    height: var(--sp-6); /* 24px */
+    flex-shrink: 0;
+    filter: var(--ai-model-icon-filter);
+}
+
+.name {
+    flex: 1;
+    font-family: var(--font-product);
+    font-size: calc(16 * var(--px-in-rem));
+    line-height: calc(20 * var(--px-in-rem));
+    color: var(--ds-text-primary);
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+}
+
+/* The design's 16px gap before the radio, where the icon and name are 12px apart */
+.radio {
+    flex-shrink: 0;
+    margin-left: var(--sp-1); /* 4px */
+}
+
+.radioOff {
+    fill: var(--ds-control-primary-background-color);
+    stroke: var(--ai-model-radio-stroke);
+}
+
+.radioOn {
+    display: none;
+    fill: var(--ds-accent-primary);
+    fill-rule: evenodd;
+}
+
+.model:has(.input:checked) {
+    .radioOff {
+        display: none;
+    }
+
+    .radioOn {
+        display: inline;
+    }
+}
+
+.next {
+    padding-inline: var(--sp-14); /* 56px */
+}

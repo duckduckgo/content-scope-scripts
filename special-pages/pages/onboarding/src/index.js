@@ -294,6 +294,15 @@ export class OnboardingPage {
     }
 
     /**
+     * Sent when the user presses Next on the aiModel step, with the starting pick too.
+     *
+     * @param {import('../types/onboarding.ts').SetAIModel} params
+     */
+    setAiModel(params) {
+        this.messaging.notify('setAiModel', params);
+    }
+
+    /**
      * Sent when the user selects their Address Bar Mode preference -- Search only or Search & Duck.ai
      *
      * @param {import('../types/onboarding.ts').SystemValue} params

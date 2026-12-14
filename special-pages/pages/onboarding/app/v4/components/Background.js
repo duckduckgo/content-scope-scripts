@@ -16,6 +16,7 @@ const backgroundForStep = {
     getStarted: 'background-01',
     downloadReason: 'background-01',
     makeDefaultSingle: 'background-01',
+    aiModel: 'background-04',
     aiSearchSettings: 'background-02',
     adBlocking: 'background-02',
     systemSettings: 'background-02',

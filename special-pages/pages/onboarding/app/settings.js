@@ -100,8 +100,10 @@ export class Settings {
      * @return {Settings}
      */
     withPaths(paths) {
+        // aiModel shows the models from requestAIModels, which only the segmented flow sends, so it's left out without one
+        const withoutAIModel = this.order.filter((id) => id !== 'aiModel');
         const at = this.order.indexOf('downloadReason');
-        if (at === -1) return this;
+        if (at === -1) return new Settings({ ...this, order: withoutAIModel });
         const before = this.order.slice(0, at);
         const reasonPaths = parseReasonPaths(paths?.downloadReason, {
             order: STEPS_ORDER.slice(STEPS_ORDER.indexOf('downloadReason') + 1),
@@ -109,7 +111,7 @@ export class Settings {
         });
         const reasons = knownReasons(reasonPaths);
         if (reasons.length === 0) {
-            return new Settings({ ...this, order: this.order.filter((id) => id !== 'downloadReason') });
+            return new Settings({ ...this, order: withoutAIModel.filter((id) => id !== 'downloadReason') });
         }
         if (reasons.length === 1) {
             const [reason] = reasons;
