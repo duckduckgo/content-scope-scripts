@@ -1,4 +1,5 @@
 import { h } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import styles from './App.module.css';
 import { useGlobalDispatch, useGlobalState } from '../global';
 import { useEnv } from '../../../../shared/components/EnvironmentProvider';
@@ -7,6 +8,7 @@ import { ErrorBoundary } from '../../../../shared/components/ErrorBoundary';
 import { Fallback } from '../shared/components/Fallback';
 import { Background } from './components/Background.js';
 import { SingleStep } from './components/SingleStep';
+import { THEME_VARIANTS } from '../types';
 
 /**
  * @param {object} props
@@ -18,6 +20,18 @@ export function App({ children }) {
     const globalState = useGlobalState();
     const dispatch = useGlobalDispatch();
 
+    // Captured once, so a config update mid-flow can't undo the colour the user picked
+    const [startVariant] = useState(() => {
+        const customize = globalState.stepDefinitions.customize;
+        const variant = customize?.id === 'customize' ? customize.themeVariant : undefined;
+        return variant && THEME_VARIANTS.includes(variant) ? variant : undefined;
+    });
+
+    // Starts the page on the browser's colour; the theme row's picks change it from there
+    useEffect(() => {
+        if (startVariant) document.body.dataset.themeVariant = startVariant;
+    }, [startVariant]);
+
     const { activeStep, exiting } = globalState;
 
     const didCatch = ({ error }) => {
@@ -26,7 +40,7 @@ export function App({ children }) {
     };
 
     return (
-        <main class={isDarkMode ? 'theme-dark' : 'theme-light'} data-platform-name={platformName || 'macos'} data-app-version="v4">
+        <main class={isDarkMode ? 'theme-dark' : 'theme-light'} data-theme={isDarkMode ? 'dark' : 'light'} data-platform-name={platformName || 'macos'} data-app-version="v4">
             <Background />
             {debugState && <Debug state={globalState} />}
             <div class={styles.container} data-current={activeStep} data-exiting={String(exiting)}>

@@ -342,6 +342,8 @@ export function GlobalProvider({
             }
             if (msg.kind === 'preview-theme') {
                 messaging.setThemeVariant({ themeVariant: msg.themeVariant });
+                // Themes the page with the picked colour, as the NTP does
+                document.body.dataset.themeVariant = msg.themeVariant;
             }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
@@ -476,6 +478,7 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
             // Each pick was already sent as a preview, so Next sends nothing. Skip carries the starting colour only when it needs putting back.
             if (!payload.enabled && payload.themeVariant) {
                 messaging.setThemeVariant({ themeVariant: payload.themeVariant });
+                document.body.dataset.themeVariant = payload.themeVariant;
             }
             return payload;
         }

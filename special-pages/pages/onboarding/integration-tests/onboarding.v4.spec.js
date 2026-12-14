@@ -1065,8 +1065,9 @@ test.describe('onboarding v4', () => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             await onboarding.goToThemeRow({ themeVariant: 'violet' });
 
-            // ▶️ The row starts on the browser's current colour
+            // ▶️ The row and the page start on the browser's current colour
             await onboarding.themeIsSelected('Violet');
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'violet');
 
             await page.getByRole('radio', { name: 'Green' }).click();
             await page.getByRole('radio', { name: 'Rose' }).click();
@@ -1075,6 +1076,7 @@ test.describe('onboarding v4', () => {
 
             // ▶️ Each new pick is sent once, and Next sends nothing more
             await onboarding.didSetThemeVariants(['green', 'rose']);
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
         });
 
         test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
@@ -1085,7 +1087,9 @@ test.describe('onboarding v4', () => {
             await onboarding.themeIsSelected('Default');
 
             await page.getByRole('radio', { name: 'Rose' }).click();
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
             await onboarding.skippedCurrent();
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'default');
 
             await onboarding.didFireTelemetryEvents([
                 { name: 'row_skipped', value: 'bookmarks' },
