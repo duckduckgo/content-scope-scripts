@@ -671,7 +671,7 @@ export class OmnibarPage {
     }
 
     tabLimitWarning() {
-        return this.context().getByText(/You can only attach \d+ tabs at a time/);
+        return this.context().getByText(/You can only add \d+ tabs at a time/);
     }
 
     fileLimitWarning() {
@@ -683,7 +683,7 @@ export class OmnibarPage {
     }
 
     imageLimitWarning() {
-        return this.context().getByText(/You can only attach \d+ images at a time/);
+        return this.context().getByText(/You can only add \d+ images at a time/);
     }
 
     mentionPicker() {

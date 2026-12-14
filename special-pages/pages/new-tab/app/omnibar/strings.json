@@ -100,8 +100,8 @@
     "description": "Accessible label for the AI model selector dropdown."
   },
   "omnibar_imageAttachmentLimitWarning": {
-    "title": "You can only attach {limit} images at a time.",
-    "description": "Warning shown when user attaches more images than the allowed maximum."
+    "title": "You can only add {limit} images at a time.",
+    "note": "Warning shown when the user adds too many images. {limit} is the maximum number of images allowed at a time."
   },
   "omnibar_attachmentFileLimit": {
     "title": "You can only attach {limit} files per conversation.",
@@ -140,12 +140,12 @@
     "description": "Shown when the message exceeds the character limit, with characters used and total allowed."
   },
   "omnibar_tabReadError": {
-    "title": "This page can't be read. Try attaching it again.",
-    "description": "Error shown when an open tab could not be attached."
+    "title": "This page can't be read. Try adding it again.",
+    "note": "Error shown when the contents of an open tab cannot be read while adding the page to a Duck.ai message."
   },
   "omnibar_tabAttachmentLimitWarning": {
-    "title": "You can only attach {limit} tabs at a time.",
-    "description": "Warning shown when user attaches more open tabs than the allowed maximum."
+    "title": "You can only add {limit} tabs at a time.",
+    "note": "Warning shown when the user adds too many open tabs. {limit} is the maximum number of tabs allowed at a time."
   },
   "omnibar_imageTooLargeError": {
     "title": "Image is too large. Please use an image smaller than 10000×10000 pixels.",

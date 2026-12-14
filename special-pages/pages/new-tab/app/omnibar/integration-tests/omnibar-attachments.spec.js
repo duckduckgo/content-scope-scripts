@@ -63,7 +63,7 @@ test.describe('attachment error color', () => {
                     await omnibar.attachTab('Tab That Fails to Extract');
                     const alert = page.getByTestId('notice-drawer').getByRole('alert');
                     await expect(alert.locator('xpath=ancestor::*[@data-theme][1]')).toHaveAttribute('data-theme', colorScheme);
-                    const message = alert.getByText("This page can't be read. Try attaching it again.");
+                    const message = alert.getByText("This page can't be read. Try adding it again.");
                     await expect(message).toBeVisible();
                     const destructiveColor = await alert.evaluate((row, theme) => {
                         const sample = document.createElement('span');
@@ -104,7 +104,7 @@ test.describe('omnibar tab attachment', () => {
             await omnibar.submitChat();
 
             if (unreadable) {
-                await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+                await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
                 await expect(omnibar.tabChip()).toHaveCount(0);
                 await expect(omnibar.chatInput()).toHaveValue('summarize this page');
                 expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
@@ -369,7 +369,7 @@ test.describe('omnibar tab attachment', () => {
         await omnibar.chatInput().pressSequentially('@macbook');
         await omnibar.mentionOption('MacBook Neo - Apple').click();
         await expect(omnibar.tabChip()).toHaveCount(2);
-        await expect(omnibar.context().getByText('You can only attach 1 tabs at a time.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 1 tabs at a time.')).toBeVisible();
         await omnibar.types({ mode: 'ai', value: 'summarize these' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
 
@@ -440,7 +440,7 @@ test.describe('omnibar tab attachment', () => {
 
         await omnibar.attachTab('Starbucks Coffee Company');
         await omnibar.attachTab('Tab That Fails to Extract');
-        await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+        await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
         await expect(omnibar.tabChip()).toHaveCount(1);
 
         await omnibar.types({ mode: 'ai', value: 'summarize' });
