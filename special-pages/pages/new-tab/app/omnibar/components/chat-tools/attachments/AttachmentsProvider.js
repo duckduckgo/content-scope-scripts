@@ -9,11 +9,13 @@ import { useScreenshotCapture } from '../image-attachment/useScreenshotCapture';
 import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from '../text-pasted/textPasted';
 import { useAttachmentErrors } from './useAttachmentErrors';
 import { useTextPasted } from '../text-pasted/useTextPasted';
+import { getSupportedAttachmentTypeLabels } from '../tab-attachment/fileChannels';
 
 /**
  * @typedef {{
  *   imageState: ReturnType<typeof useImageAttachments>,
  *   fileState: ReturnType<typeof useFileAttachments>,
+ *   supportedAttachmentTypeLabels: string[],
  *   textPastedState: ReturnType<typeof useTextPasted>,
  *   tabAttachments: ReturnType<typeof import('../tab-attachment/useTabAttachments').useTabAttachments>,
  *   screenshotCapture: ReturnType<typeof useScreenshotCapture>,
@@ -43,8 +45,9 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
     const imageState = useImageAttachments({ tabId, maxImages: attachmentLimits?.images?.maxPerTurn });
     const { imageGenerationActive } = useActiveTools();
     const attachmentsUnavailable = state.config?.fileAttachmentsUnavailable === true;
+    const supportedFileTypes = imageGenerationActive ? [] : (selectedModel?.supportedFileTypes ?? []);
     const fileState = useFileAttachments({
-        supportedFileTypes: imageGenerationActive ? [] : selectedModel?.supportedFileTypes,
+        supportedFileTypes,
         tabId,
         maxFiles: attachmentLimits?.files?.maxPerConversation,
         maxFileSizeMB: attachmentLimits?.files?.maxFileSizeMB,
@@ -55,7 +58,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
 
     const screenshotCapture = useScreenshotCapture({ imageState });
     const canAttachImages = selectedModel?.supportsImageUpload || imageGenerationActive;
-    const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
+    const canAttachFiles = supportedFileTypes.length > 0;
     const canAttachTabs = enableAttachTabs && !imageGenerationActive;
     const pastedTextEnabled = state.config?.enablePastedText === true;
     const pastes = pastedTextEnabled && !imageGenerationActive ? textPastedState.attachedTextPasted : [];
@@ -110,6 +113,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
             value={{
                 imageState,
                 fileState,
+                supportedAttachmentTypeLabels: getSupportedAttachmentTypeLabels(canAttachImages, supportedFileTypes),
                 textPastedState,
                 tabAttachments,
                 screenshotCapture,

@@ -675,7 +675,7 @@ export class OmnibarPage {
     }
 
     fileLimitWarning() {
-        return this.context().getByText(/You can only attach \d+ files per conversation/);
+        return this.context().getByText(/You can only add \d+ files per conversation/);
     }
 
     fileTooLargeWarning() {

@@ -779,7 +779,7 @@ test.describe('omnibar file attachment', () => {
         // A third file exceeds the configured cap of two → warning, and it names the configured limit.
         await omnibar.fileInput().setInputFiles({ name: 'c.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
         await expect(omnibar.fileChip()).toHaveCount(3);
-        await expect(omnibar.context().getByText('You can only attach 2 files per conversation.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 2 files per conversation.')).toBeVisible();
     });
 
     test('a file larger than the configured maxFileSizeMB is rejected with an error', async ({ page }, workerInfo) => {
@@ -809,9 +809,9 @@ test.describe('omnibar file attachment', () => {
     });
 
     for (const [kind, expected] of [
-        ['unsupported', 'This file type is not supported.'],
+        ['unsupported', 'The file type is not supported. Please add a PNG, JPG, WebP or PDF.'],
         ['unreadable', "We can't read one of the files attached. Please check that it isn't corrupted and try again."],
-        ['tooManyPages', 'One of the files attached has more pages than we support. Please upload files with 1 pages or fewer.'],
+        ['tooManyPages', 'One of the files added has more pages than we support. Please add files with 1 pages or fewer.'],
     ]) {
         test(`reports a ${kind} file while retaining a readable PDF from the same selection`, async ({ page }, workerInfo) => {
             const { ntp, omnibar } = setup(page, workerInfo);
@@ -879,7 +879,9 @@ test.describe('omnibar file attachment', () => {
         await omnibar.modelOption('GPT-4o mini').click();
 
         await expect(omnibar.fileChip()).toHaveCount(1);
-        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+            'The file type is not supported. Please add a PNG, JPG or WebP.',
+        );
         await omnibar.types({ mode: 'ai', value: 'Summarize' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
         await omnibar.removeFileButton('q3-report.pdf').click();

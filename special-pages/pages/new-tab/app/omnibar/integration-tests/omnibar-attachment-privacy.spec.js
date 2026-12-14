@@ -284,7 +284,7 @@ test.describe('omnibar attachment privacy disclaimer', () => {
         await omnibar.chatInput().pressSequentially('@macbook');
         await omnibar.mentionOption('MacBook Neo - Apple').click();
         await expect(omnibar.tabChip()).toHaveCount(2);
-        await expect(error).toContainText('You can only attach 1 tabs at a time.');
+        await expect(error).toContainText('You can only add 1 tabs at a time.');
         await expect(terms).toHaveCount(0);
         await expect(privacy).toHaveCount(0);
         await expect(omnibar.context().getByRole('button', { name: 'Ask' })).toBeDisabled();
