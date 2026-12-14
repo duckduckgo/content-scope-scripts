@@ -40,7 +40,12 @@ export function App({ children }) {
     };
 
     return (
-        <main class={isDarkMode ? 'theme-dark' : 'theme-light'} data-theme={isDarkMode ? 'dark' : 'light'} data-platform-name={platformName || 'macos'} data-app-version="v4">
+        <main
+            class={isDarkMode ? 'theme-dark' : 'theme-light'}
+            data-theme={isDarkMode ? 'dark' : 'light'}
+            data-platform-name={platformName || 'macos'}
+            data-app-version="v4"
+        >
             <Background />
             {debugState && <Debug state={globalState} />}
             <div class={styles.container} data-current={activeStep} data-exiting={String(exiting)}>
