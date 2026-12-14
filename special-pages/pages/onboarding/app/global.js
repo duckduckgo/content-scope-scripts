@@ -2,7 +2,7 @@ import { createContext, h } from 'preact';
 import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
 import { prepareNextStep, stepRequestFor } from './step-requests.js';
-import { withKnownRows } from './v4/data/data.js';
+import { mergeStepDefinition } from './v4/data/row-items.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -31,7 +31,7 @@ export function reducer(state, action) {
             nextStepDefs = { ...state.stepDefinitions };
             for (const [key, value] of Object.entries(action.stepDefinitions)) {
                 if (typeof value === 'object' && value !== null && nextStepDefs[key]) {
-                    nextStepDefs[key] = withKnownRows({ ...nextStepDefs[key], ...value });
+                    nextStepDefs[key] = mergeStepDefinition(nextStepDefs[key], value);
                 } else {
                     nextStepDefs[key] = value;
                 }

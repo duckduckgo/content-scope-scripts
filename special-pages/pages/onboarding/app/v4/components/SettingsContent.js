@@ -7,7 +7,7 @@ import { usePlatformName } from '../../shared/components/SettingsProvider';
 import { BounceIn, FadeIn, Launch } from '../../shared/components/Icons';
 import { Switch } from '../../../../../shared/components/Switch/Switch.js';
 import { useEnv } from '../../../../../shared/components/EnvironmentProvider.js';
-import { settingsRowItems } from '../data/data';
+import { settingsRowItems } from '../data/row-items';
 import { Button } from './Button';
 import { Container } from './Container';
 import { ThemePicker } from './ThemePicker';
@@ -107,7 +107,7 @@ export function SettingsContent({ advance, dismiss, updateSystemValue }) {
  *    pending: boolean;
  *    id: import('../../types').SystemValueId;
  *    systemValue: import('../../types').SystemValue | null;
- *    data: import('../data/data').RowData;
+ *    data: import('../data/row-items').RowData;
  *    uiValue: import('../../types').UIValue;
  * }} SettingRowItem
  */

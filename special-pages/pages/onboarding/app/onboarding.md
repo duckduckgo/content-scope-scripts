@@ -50,7 +50,7 @@ The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Na
 {
   "stepDefinitions": {
     "customize": {
-      "rows": ["bookmarks", "session-restore", "theme"],
+      "rows": ["bookmarks", "session-restore", "home-shortcut", "theme"],
       "themeVariant": "slateBlue"
     }
   }
