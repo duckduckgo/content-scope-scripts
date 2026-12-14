@@ -11,7 +11,7 @@ const { useStateWithLocalPersistence } = OpenTabsList;
  */
 
 export const OpenTabsContext = createContext(
-    /** @type {OpenTabsValue} */ ({ openTabs: [], isLoadingTabs: false, refetchTabs: async () => undefined }),
+    /** @type {OpenTabsValue} */ ({ openTabs: [], isLoadingTabs: false, refetchTabs: () => Promise.resolve(undefined) }),
 );
 
 /**
