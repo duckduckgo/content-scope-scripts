@@ -336,6 +336,9 @@ export function GlobalProvider({
             if (msg.kind === 'set-setting') {
                 messaging[msg.method]({ enabled: msg.enabled });
             }
+            if (msg.kind === 'set-ai-model') {
+                messaging.setAiModel({ model: msg.model });
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }

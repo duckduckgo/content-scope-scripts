@@ -95,7 +95,9 @@ When the request fails, times out or the answer isn't usable:
 - `requestAISearchSettings` and `requestAdBlockingSettings`: the page shows the step with the design's starting values.
 - `requestSearchOrChatMode`: the page uses `search`.
 
-Outside the segmented flow, the page doesn't send these requests. If `steps` lists `aiSearchSettings` or `adBlocking` there, those steps start from the design's values.
+Outside the segmented flow, the page doesn't send these requests. If `steps` lists `aiSearchSettings` or `adBlocking` there, those steps start from the design's values. If it lists `aiModel` there, the page leaves it out, because it has no models to show.
+
+`aiModel` shows one card per model whose `id` is `chatgpt`, `claude` or `gemma`, in the order native sent them, and leaves out any other model. When none is left, the page skips the step. It picks `chatgpt` to start, or else the first model. Next sends `setAiModel` with the picked `id`, even when the user kept the starting pick.
 
 ### `requestSetAsDefault`
 {@link "Onboarding Messages".RequestSetAsDefaultRequest}

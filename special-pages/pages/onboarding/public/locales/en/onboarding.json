@@ -629,6 +629,14 @@
     "title": "I’ll keep them a click away on your home screen.",
     "note": "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
   },
+  "aiModel_title": {
+    "title": "Pick an AI to try first",
+    "note": "Title of the onboarding step where the user picks which AI model to try first in Duck.ai (DuckDuckGo's private AI chat). Also the accessible name of the list of models."
+  },
+  "aiModel_subtitle": {
+    "title": "With <u>Duck.ai</u>, you can swap anytime.",
+    "note": "Line under the title of the AI model step: the user can change the model later in Duck.ai. Duck.ai is DuckDuckGo's private AI chat and should not be translated. Keep the <u> tags around it; they underline it."
+  },
   "aiSearchSettings_title": {
     "title": "Search without AI",
     "note": "Title of the step where the user picks which AI features to keep in search results."
