@@ -24,7 +24,7 @@ const backgroundForStep = {
     newTabMode: 'background-04',
     topSitesPicker: 'background-04',
     addressBarMode: 'background-04',
-    keepDuckAI: 'background-04',
+    keepDuckAI: 'background-05',
     searchOrChat: 'background-02',
 };
 
