@@ -137,6 +137,22 @@
     min-width: 0;
 }
 
+.error {
+    color: var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-light-destructive-text-primary));
+
+    [data-main-scroller][data-theme='dark'] & {
+        color: var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-dark-destructive-text-primary));
+    }
+
+    .message {
+        color: inherit;
+    }
+
+    .alertTriangle {
+        fill: currentColor;
+    }
+}
+
 .primary {
     font-weight: 400;
 }
