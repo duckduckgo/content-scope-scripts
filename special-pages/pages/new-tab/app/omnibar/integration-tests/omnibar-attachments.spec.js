@@ -63,7 +63,7 @@ test.describe('attachment error color', () => {
                     await omnibar.attachTab('Tab That Fails to Extract');
                     const alert = page.getByTestId('notice-drawer').getByRole('alert');
                     await expect(alert.locator('xpath=ancestor::*[@data-theme][1]')).toHaveAttribute('data-theme', colorScheme);
-                    const message = alert.getByText("This page can't be read. Try attaching it again.");
+                    const message = alert.getByText("This page can't be read. Try adding it again.");
                     await expect(message).toBeVisible();
                     const destructiveColor = await alert.evaluate((row, theme) => {
                         const sample = document.createElement('span');
@@ -104,7 +104,7 @@ test.describe('omnibar tab attachment', () => {
             await omnibar.submitChat();
 
             if (unreadable) {
-                await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+                await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
                 await expect(omnibar.tabChip()).toHaveCount(0);
                 await expect(omnibar.chatInput()).toHaveValue('summarize this page');
                 expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
@@ -388,7 +388,7 @@ test.describe('omnibar tab attachment', () => {
         await omnibar.chatInput().pressSequentially('@macbook');
         await omnibar.mentionOption('MacBook Neo - Apple').click();
         await expect(omnibar.tabChip()).toHaveCount(2);
-        await expect(omnibar.context().getByText('You can only attach 1 tabs at a time.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 1 tabs at a time.')).toBeVisible();
         await omnibar.types({ mode: 'ai', value: 'summarize these' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
 
@@ -459,7 +459,7 @@ test.describe('omnibar tab attachment', () => {
 
         await omnibar.attachTab('Starbucks Coffee Company');
         await omnibar.attachTab('Tab That Fails to Extract');
-        await expect(omnibar.context().getByText("This page can't be read. Try attaching it again.")).toBeVisible();
+        await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
         await expect(omnibar.tabChip()).toHaveCount(1);
 
         await omnibar.types({ mode: 'ai', value: 'summarize' });
@@ -798,7 +798,7 @@ test.describe('omnibar file attachment', () => {
         // A third file exceeds the configured cap of two → warning, and it names the configured limit.
         await omnibar.fileInput().setInputFiles({ name: 'c.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
         await expect(omnibar.fileChip()).toHaveCount(3);
-        await expect(omnibar.context().getByText('You can only attach 2 files per conversation.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 2 files per conversation.')).toBeVisible();
     });
 
     test('a file larger than the configured maxFileSizeMB is rejected with an error', async ({ page }, workerInfo) => {
@@ -828,9 +828,9 @@ test.describe('omnibar file attachment', () => {
     });
 
     for (const [kind, expected] of [
-        ['unsupported', 'This file type is not supported.'],
+        ['unsupported', 'The file type is not supported. Please add a PNG, JPG, WebP or PDF.'],
         ['unreadable', "We can't read one of the files attached. Please check that it isn't corrupted and try again."],
-        ['tooManyPages', 'One of the files attached has more pages than we support. Please upload files with 1 pages or fewer.'],
+        ['tooManyPages', 'One of the files added has more pages than we support. Please add files with 1 pages or fewer.'],
     ]) {
         test(`reports a ${kind} file while retaining a readable PDF from the same selection`, async ({ page }, workerInfo) => {
             const { ntp, omnibar } = setup(page, workerInfo);
@@ -898,7 +898,9 @@ test.describe('omnibar file attachment', () => {
         await omnibar.modelOption('GPT-4o mini').click();
 
         await expect(omnibar.fileChip()).toHaveCount(1);
-        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+            'The file type is not supported. Please add a PNG, JPG or WebP.',
+        );
         await omnibar.types({ mode: 'ai', value: 'Summarize' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
         await omnibar.removeFileButton('q3-report.pdf').click();

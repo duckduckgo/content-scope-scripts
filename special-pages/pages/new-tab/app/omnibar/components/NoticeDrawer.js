@@ -345,9 +345,25 @@ function NoticeRow({ presentation }) {
  */
 export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = false, launcherPromoVisibleRef }) {
     const termsDisclaimer = useTermsDisclaimerNotice();
-    const { errors, hasBlockingError, fileState, tabAttachments, imageState, maxPromptCharacters, currentPromptLength } =
-        useAttachmentsContext();
+    const {
+        errors,
+        hasBlockingError,
+        fileState,
+        supportedAttachmentTypeLabels,
+        tabAttachments,
+        imageState,
+        maxPromptCharacters,
+        currentPromptLength,
+    } = useAttachmentsContext();
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
+    const lastSupportedType = supportedAttachmentTypeLabels[supportedAttachmentTypeLabels.length - 1];
+    const supportedTypes =
+        supportedAttachmentTypeLabels.length > 1 && lastSupportedType
+            ? t('omnibar_attachmentFileSupportedTypes', {
+                  types: supportedAttachmentTypeLabels.slice(0, -1).join(', '),
+                  last: lastSupportedType,
+              })
+            : lastSupportedType;
     const { state } = useContext(OmnibarContext);
     const attachmentPrivacy = useAttachmentPrivacyNotice(hasBlockingError);
     const usageLimits = useUsageLimitsDrawer();
@@ -374,7 +390,9 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
         messageTooLong: t('omnibar_attachmentMessageTooLong'),
         fileTooManyPages: t('omnibar_attachmentFileTooManyPages', { limit: String(fileState.maxPagesPerFile) }),
         fileUnreadable: t('omnibar_attachmentFileUnreadable'),
-        fileUnsupported: t('omnibar_attachmentFileUnsupported'),
+        fileUnsupported: supportedTypes
+            ? t('omnibar_attachmentFileUnsupported', { types: supportedTypes })
+            : t('omnibar_attachmentFileUnsupportedGeneric'),
         attachmentsUnavailable: t('omnibar_attachmentsUnavailable'),
     };
     /** @type {NoticePresentation[]} */

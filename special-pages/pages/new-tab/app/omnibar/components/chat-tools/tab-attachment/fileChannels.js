@@ -5,21 +5,38 @@
  * @typedef {{ label: string, accept: string, disabled: boolean, onChange: (event: Event) => Promise<void> }} ResolvedFileInput
  */
 
-const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
+const IMAGE_TYPES = {
+    'image/png': 'PNG',
+    'image/jpeg': 'JPG',
+    'image/webp': 'WebP',
+};
+const IMAGE_ACCEPT = Object.keys(IMAGE_TYPES).join(',');
 
 /**
- * @type {Record<string, string[]>}
+ * @type {Record<string, {label: string, extensions: string[]}>}
  */
-const FILE_EXTENSIONS = {
-    'application/pdf': ['.pdf'],
+const FILE_TYPES = {
+    'application/pdf': { label: 'PDF', extensions: ['.pdf'] },
 };
+
+/**
+ * @param {boolean} acceptsImages
+ * @param {string[]} fileMimeTypes
+ * @returns {string[]}
+ */
+export function getSupportedAttachmentTypeLabels(acceptsImages, fileMimeTypes) {
+    return [
+        ...(acceptsImages ? Object.values(IMAGE_TYPES) : []),
+        ...new Set(fileMimeTypes.flatMap((mime) => (FILE_TYPES[mime] ? [FILE_TYPES[mime].label] : []))),
+    ];
+}
 
 /**
  * @param {string[]} mimeTypes
  * @returns {string}
  */
 function buildFileAccept(mimeTypes) {
-    return mimeTypes.flatMap((mime) => [mime, ...(FILE_EXTENSIONS[mime] ?? [])]).join(',');
+    return mimeTypes.flatMap((mime) => [mime, ...(FILE_TYPES[mime]?.extensions ?? [])]).join(',');
 }
 
 /**
@@ -34,7 +51,7 @@ export function resolveFileMimeType(file, allowList) {
 
     const lowerName = file.name.toLowerCase();
     for (const mime of allowList) {
-        if ((FILE_EXTENSIONS[mime] ?? []).some((ext) => lowerName.endsWith(ext))) return mime;
+        if ((FILE_TYPES[mime]?.extensions ?? []).some((ext) => lowerName.endsWith(ext))) return mime;
     }
     return null;
 }
