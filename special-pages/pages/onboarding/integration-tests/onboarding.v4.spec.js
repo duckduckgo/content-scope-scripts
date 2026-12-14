@@ -631,8 +631,8 @@ test.describe('onboarding v4', () => {
             await goToAdBlocking(onboarding);
 
             await page.getByRole('switch', { name: 'Block video ads on YouTube' }).click();
-            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
             await page.getByRole('switch', { name: 'Accept some cookies' }).click();
+            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
 
             await page.getByRole('button', { name: 'Next' }).click();
             await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
@@ -641,10 +641,45 @@ test.describe('onboarding v4', () => {
             ).toEqual([
                 { method: 'stepCompleted', params: { id: 'getStarted', next: 'adBlocking' } },
                 { method: 'setAdBlocking', params: { enabled: false } },
-                { method: 'setCookiePopUpProtection', params: { enabled: false } },
                 { method: 'setAcceptSomeCookies', params: { enabled: true } },
+                { method: 'setCookiePopUpProtection', params: { enabled: false } },
                 { method: 'stepCompleted', params: { id: 'adBlocking', next: 'systemSettings' } },
             ]);
+        });
+
+        test('Accept some cookies shows only while Reject optional cookies is on, and turns off with it', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {
+                youTubeAdBlocking: true,
+                cookiePopUpProtection: true,
+                acceptSomeCookies: true,
+            });
+            await goToAdBlocking(onboarding);
+            const accept = page.getByRole('switch', { name: 'Accept some cookies' });
+            await expect(accept).toBeChecked();
+
+            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
+            await expect(accept).toHaveCount(0);
+
+            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
+            await expect(accept).not.toBeChecked();
+            expect(await onboarding.sentMessages(['setCookiePopUpProtection', 'setAcceptSomeCookies'])).toEqual([
+                { method: 'setCookiePopUpProtection', params: { enabled: false } },
+                { method: 'setCookiePopUpProtection', params: { enabled: true } },
+            ]);
+        });
+
+        test('When Reject optional cookies starts off, Accept some cookies is hidden', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {
+                youTubeAdBlocking: true,
+                cookiePopUpProtection: false,
+                acceptSomeCookies: false,
+            });
+            await goToAdBlocking(onboarding);
+
+            await expect(page.getByRole('switch', { name: 'Reject optional cookies' })).not.toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Accept some cookies' })).toHaveCount(0);
         });
 
         test('When the answer isn’t usable, it starts from the blockAds defaults', async ({ page }, workerInfo) => {

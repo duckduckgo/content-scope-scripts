@@ -16,6 +16,8 @@ import styles from './ToggleListContent.module.css';
  * @property {string} [subtitle]
  * @property {boolean} initial - the value the switch starts at
  * @property {(enabled: boolean) => void} onChange - called on every flip, with the new value
+ * @property {string} [dependsOn] - id of the row this one sits under: shown only while that row is on, and turned off with it
+ *   (native clears the dependent setting itself, so no message is sent for it)
  */
 
 /**
@@ -37,14 +39,24 @@ export function ToggleListContent({ rows, footnote, advance }) {
      * @param {boolean} enabled
      */
     const flip = (row, enabled) => {
-        setChecked((prev) => ({ ...prev, [row.id]: enabled }));
+        setChecked((prev) => {
+            const next = { ...prev, [row.id]: enabled };
+            if (!enabled) {
+                for (const dependent of rows) {
+                    if (dependent.dependsOn === row.id) next[dependent.id] = false;
+                }
+            }
+            return next;
+        });
         row.onChange(enabled);
     };
+
+    const visibleRows = rows.filter((row) => !row.dependsOn || checked[row.dependsOn]);
 
     return (
         <Container>
             <div class={styles.rows}>
-                {rows.map((row, index) => (
+                {visibleRows.map((row, index) => (
                     <Fragment key={row.id}>
                         {index > 0 && <div class={styles.divider} />}
                         <div class={styles.row} data-testid="ToggleRow" data-id={row.id}>

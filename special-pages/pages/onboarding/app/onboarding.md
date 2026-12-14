@@ -165,7 +165,7 @@ Sent from the `aiSearchSettings` step each time the user flips the matching swit
 - {@link "Onboarding Messages".SetCookiePopUpProtectionNotification}
 - {@link "Onboarding Messages".SetAcceptSomeCookiesNotification}
 
-Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone.
+Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone. "Accept some cookies" shows only while "Reject optional cookies" is on. Turning "Reject optional cookies" off also turns it off on the page, with no `setAcceptSomeCookies` sent: native clears that setting itself when protection goes off.
 
 ### `setDownloadReason`
 {@link "Onboarding Messages".SetDownloadReasonNotification}

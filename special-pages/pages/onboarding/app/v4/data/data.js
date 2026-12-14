@@ -128,6 +128,7 @@ export const stepsConfig = {
                                 title: t('adBlocking_acceptSomeCookies_title'),
                                 subtitle: t('adBlocking_acceptSomeCookies_subtitle'),
                                 initial: values.acceptSomeCookies,
+                                dependsOn: 'cookiePopUpProtection',
                                 onChange: (enabled) => setSetting('setAcceptSomeCookies', enabled),
                             },
                         ]}
