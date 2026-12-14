@@ -25,6 +25,64 @@ function setup(page, workerInfo) {
     return { ntp, omnibar };
 }
 
+test.describe('attachment error color', () => {
+    const backgrounds = [
+        { kind: 'default', params: { light: {}, dark: {} } },
+        { kind: 'color', params: { light: { background: 'color05' }, dark: { background: 'color01' } } },
+        {
+            kind: 'userImage',
+            params: {
+                light: { background: 'userImage:02', userImages: 'true' },
+                dark: { background: 'userImage:01', userImages: 'true' },
+            },
+        },
+    ];
+
+    for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
+        for (const { kind, params } of backgrounds) {
+            test(
+                'uses the destructive text color for the message and glyph in ' + colorScheme + ' with a ' + kind + ' background',
+                async ({ page }, workerInfo) => {
+                    const { ntp, omnibar } = setup(page, workerInfo);
+                    const browserTheme = colorScheme === 'light' ? 'dark' : 'light';
+                    await page.emulateMedia({ colorScheme: kind === 'default' ? colorScheme : browserTheme });
+                    await ntp.reducedMotion();
+                    await ntp.openPage({
+                        platformName: 'windows',
+                        additional: {
+                            ...params[colorScheme],
+                            'omnibar.mode': 'ai',
+                            'omnibar.enableAttachTabs': 'true',
+                            'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                        },
+                    });
+                    await omnibar.ready();
+                    await expect(page.locator('body')).toHaveAttribute('data-background-kind', kind);
+
+                    await omnibar.attachTab('Tab That Fails to Extract');
+                    const alert = page.getByTestId('notice-drawer').getByRole('alert');
+                    await expect(alert.locator('xpath=ancestor::*[@data-theme][1]')).toHaveAttribute('data-theme', colorScheme);
+                    const message = alert.getByText("This page can't be read. Try attaching it again.");
+                    await expect(message).toBeVisible();
+                    const destructiveColor = await alert.evaluate((row, theme) => {
+                        const sample = document.createElement('span');
+                        sample.style.color =
+                            'var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-' +
+                            theme +
+                            '-destructive-text-primary))';
+                        row.append(sample);
+                        const color = getComputedStyle(sample).color;
+                        sample.remove();
+                        return color;
+                    }, colorScheme);
+                    await expect(message).toHaveCSS('color', destructiveColor);
+                    await expect(alert.locator('svg path').first()).toHaveCSS('fill', destructiveColor);
+                },
+            );
+        }
+    }
+});
+
 test.describe('omnibar tab attachment', () => {
     for (const unreadable of [false, true]) {
         test(`waits for a page read at Send when the page is ${unreadable ? 'unreadable' : 'readable'}`, async ({ page }, workerInfo) => {
