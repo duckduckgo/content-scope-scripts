@@ -167,7 +167,7 @@ test.describe('omnibar paste', () => {
 
         const result = await omnibar.pasteIntoChatInput({ files: [{ name: 'image.png', type: 'image/png', base64: TINY_PNG_BASE64 }] });
         expect(result.defaultPrevented).toBe(true);
-        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('The file type is not supported.');
         await expect(omnibar.imagePreviews()).toHaveCount(0);
     });
 
@@ -211,7 +211,7 @@ test.describe('omnibar drag and drop', () => {
 
         const result = await omnibar.dropOnChatInput({ files: [{ name: 'photo.png', type: 'image/png', base64: TINY_PNG_BASE64 }] });
         expect(result.accepted).toBe(true);
-        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('This file type is not supported.');
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText('The file type is not supported.');
         await expect(omnibar.imagePreviews()).toHaveCount(0);
         await expect(omnibar.fileChip()).toHaveCount(0);
     });
