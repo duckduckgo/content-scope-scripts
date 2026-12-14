@@ -313,7 +313,7 @@ function NoticeRow({ presentation }) {
     const emphasize = !presentation.isError && (icon === 'ring' || icon === 'alert' || icon === 'convert' || icon === 'announce');
 
     return (
-        <div class={styles.content} role={presentation.isError ? 'alert' : undefined}>
+        <div class={cn(styles.content, presentation.isError && styles.error)} role={presentation.isError ? 'alert' : undefined}>
             <span class={styles.leading}>
                 <NoticeGlyph icon={icon} percent={percent} severity={severity} />
             </span>
