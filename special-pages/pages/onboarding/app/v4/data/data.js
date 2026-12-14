@@ -545,5 +545,5 @@ export const stepDefinitions = {
 /** The address bar preview from addressBarMode, with both search and Duck.ai shown. */
 function NewTabModeIllustration() {
     const { isDarkMode } = useEnv();
-    return <AddressBarPreview isReduced={false} isDarkMode={isDarkMode} />;
+    return <AddressBarPreview isReduced={false} isDarkMode={isDarkMode} selected="chat" />;
 }
