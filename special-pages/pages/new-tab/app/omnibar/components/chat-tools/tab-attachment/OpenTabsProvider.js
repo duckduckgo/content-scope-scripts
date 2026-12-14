@@ -39,6 +39,7 @@ export function OpenTabsProvider({ tabId, enabled, children }) {
             return response.tabs ?? [];
         } catch (err) {
             console.error('omnibar_getOpenTabs failed', err);
+            return undefined;
         } finally {
             setIsFetching(false);
         }
