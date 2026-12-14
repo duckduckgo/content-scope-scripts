@@ -495,7 +495,7 @@ test.describe('onboarding v4', () => {
                 browserPrivately: { steps: ['customize', 'addressBarMode', 'searchOrChat'] },
             };
 
-            test('getStarted leads to the reason screen, with one choice per reason in the page’s order and no counter', async ({
+            test('getStarted leads to the reason screen, with one choice per reason in the page’s order, none picked and no counter', async ({
                 page,
             }, workerInfo) => {
                 const onboarding = OnboardingV4Page.create(page, workerInfo);
@@ -503,7 +503,12 @@ test.describe('onboarding v4', () => {
                 await page.getByRole('button', { name: 'Let’s get started!' }).click();
 
                 await page.getByRole('heading', { name: 'Set things up your way' }).waitFor({ timeout: 1000 });
-                await expect(page.getByRole('button')).toHaveText(['Browse privately', 'Block ads']);
+                const choices = page.getByRole('radiogroup', { name: 'Set things up your way' }).getByRole('radio');
+                await expect(choices).toHaveCount(2);
+                await expect(choices.nth(0)).toHaveAccessibleName('Search and browse privately');
+                await expect(choices.nth(1)).toHaveAccessibleName('Block ads and pop-ups');
+                await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+                await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
                 await expect(page.getByText(/\d of \d/)).toHaveCount(0);
                 await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'downloadReason' });
             });
@@ -512,7 +517,9 @@ test.describe('onboarding v4', () => {
                 const onboarding = OnboardingV4Page.create(page, workerInfo);
                 await onboarding.goToGetStartedWithReasons(reasons);
                 await page.getByRole('button', { name: 'Let’s get started!' }).click();
-                await page.getByRole('button', { name: 'Block ads' }).click();
+                await page.getByText('Block ads and pop-ups').click();
+                await expect(page.getByRole('radio', { name: 'Block ads and pop-ups' })).toBeChecked();
+                await page.getByRole('button', { name: 'Next' }).click();
 
                 await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
                 await expect(page.getByText('1 of 1')).toBeVisible();
@@ -529,7 +536,7 @@ test.describe('onboarding v4', () => {
                 ]);
             });
 
-            test('When requestSearchOrChatMode gets no answer, searchOrChat still shows after the timeout', async ({
+            test('When requestSearchOrChatMode gets no answer, the search version of searchOrChat shows after the timeout', async ({
                 page,
             }, workerInfo) => {
                 test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
@@ -537,10 +544,12 @@ test.describe('onboarding v4', () => {
                 onboarding.holdRequests(['requestSearchOrChatMode']);
                 await onboarding.goToGetStartedWithReasons(reasons);
                 await page.getByRole('button', { name: 'Let’s get started!' }).click();
-                await page.getByRole('button', { name: 'Block ads' }).click();
+                await page.getByText('Block ads and pop-ups').click();
+                await page.getByRole('button', { name: 'Next' }).click();
                 await page.getByRole('button', { name: 'Next' }).click();
 
-                await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 4000 });
+                await page.getByRole('heading', { name: 'Now, try a private search!' }).waitFor({ timeout: 4000 });
+                await expect(page.getByRole('tablist')).toHaveCount(0);
                 const sent = await onboarding.sentMessages(['stepCompleted']);
                 expect(sent[sent.length - 1]).toEqual({ method: 'stepCompleted', params: { id: 'addressBarMode', next: 'searchOrChat' } });
             });
@@ -1045,6 +1054,58 @@ test.describe('onboarding v4', () => {
             await input.press('Enter');
             await onboarding.didSubmitQuery({ mode: 'duckAi', query: 'what is a duck?', source: 'typed' });
             await expect(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+        });
+
+        test.describe('In the segmented flow, native’s requestSearchOrChatMode answer picks the version', () => {
+            /**
+             * @param {OnboardingV4Page} onboarding
+             * @param {unknown} answer
+             */
+            async function goToSegmentedSearchOrChat(onboarding, answer) {
+                onboarding.withResponse('requestSearchOrChatMode', answer);
+                await onboarding.goToGetStartedWithReasons({ blockAds: { steps: ['searchOrChat'] } });
+                await onboarding.page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await onboarding.page.getByRole('textbox').waitFor({ timeout: 1000 });
+            }
+
+            test('search offers search alone', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'search' });
+                await expect(page.getByRole('heading', { name: 'Now, try a private search!' })).toBeVisible();
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                await expect(page.getByPlaceholder('Search Privately')).toBeFocused();
+
+                await page.getByRole('button', { name: 'What’s "duck" in 10 languages' }).click();
+                await onboarding.didSubmitQuery({ mode: 'search', query: 'What’s "duck" in 10 languages', source: 'suggestion' });
+            });
+
+            test('both offers search and Duck.ai, starting on search', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'both' });
+                await expect(page.getByRole('heading', { name: 'Ready to get started? Try a search or AI chat!' })).toBeVisible();
+                await expect(page.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true');
+                await expect(page.getByRole('tab', { name: 'Ask AI' })).toBeVisible();
+            });
+
+            test('duckAi offers Duck.ai alone, and suggestions send chats', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'duckAi' });
+                await expect(page.getByRole('heading', { name: 'Now, try a private AI chat!' })).toBeVisible();
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                await expect(page.getByPlaceholder('Ask anything privately')).toBeFocused();
+                await expect(page.getByRole('button', { name: 'Explain the stock market like I’m 10' })).toBeVisible();
+
+                await page.getByRole('button', { name: 'Plan a perfect day in London' }).click();
+                await onboarding.didSubmitQuery({ mode: 'duckAi', query: 'Plan a perfect day in London', source: 'suggestion' });
+            });
+
+            test('An answer it can’t read falls back to the search version', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'chat' });
+                await expect(page.getByRole('heading', { name: 'Now, try a private search!' })).toBeVisible();
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                await expect(page.getByPlaceholder('Search Privately')).toBeVisible();
+            });
         });
 
         test('After Search Only on addressBarMode, it offers search alone', async ({ page }, workerInfo) => {
