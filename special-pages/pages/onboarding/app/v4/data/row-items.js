@@ -124,10 +124,11 @@ export const settingsRowItems = {
  *
  * @template {Record<string, any>} T
  * @param {T} base
- * @param {Partial<T>} override
+ * @param {Partial<T> | null | undefined} override
  * @return {T}
  */
 export function mergeStepDefinition(base, override) {
+    if (typeof override !== 'object' || override === null) return base;
     const merged = { ...base, ...override };
     if (!Array.isArray(override.rows)) return merged;
     return { ...merged, rows: override.rows.filter((id) => Object.prototype.hasOwnProperty.call(settingsRowItems, id)) };
