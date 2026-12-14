@@ -883,16 +883,16 @@ test.describe('omnibar file attachment', () => {
         await omnibar
             .fileInput()
             .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
-        await expect(alert).toHaveText('You can only attach 1 files per conversation.');
+        await expect(alert).toHaveText('You can only add 1 files per conversation.');
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
 
         await omnibar.attachTab('Tab That Fails to Extract');
-        await expect(alert).toHaveText("This page can't be read. Try attaching it again.");
+        await expect(alert).toHaveText("This page can't be read. Try adding it again.");
         await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 2 });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
 
         await page.clock.fastForward(6100);
-        await expect(alert).toHaveText('You can only attach 1 files per conversation.');
+        await expect(alert).toHaveText('You can only add 1 files per conversation.');
         const events = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 3 });
         expect(events.map((event) => event.payload.params)).toEqual([
             { error: 'fileLimit', reason: 'count_exceeded' },
