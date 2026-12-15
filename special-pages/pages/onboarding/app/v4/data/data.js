@@ -125,11 +125,17 @@ export const stepsConfig = {
         };
     },
     // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
-    // The title is a stand-in until the Download reason screen brings the design and translated copy.
-    downloadReason: ({ enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+    downloadReason: ({ t, enqueueNext, onTitleComplete, chooseDownloadReason }) => {
         return {
             topBubble: {
-                content: <StepHeader title="Set things up your way" onTitleComplete={onTitleComplete} />,
+                content: (
+                    <StepHeader
+                        title={t('downloadReason_title')}
+                        subtitle={t('downloadReason_subtitle')}
+                        onTitleComplete={onTitleComplete}
+                    />
+                ),
+                tail: 'right',
             },
             bottomBubble: {
                 content: <DownloadReasonContent chooseDownloadReason={chooseDownloadReason} advance={enqueueNext} />,
@@ -175,29 +181,37 @@ export const stepsConfig = {
     },
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t, globalState, submitQuery, onTitleComplete }) => {
-        // In the segmented flow native picks the mode: `search` leaves Duck.ai out, `duckAi` starts on Ask AI.
-        // "Search Only" on addressBarMode leaves Duck.ai out too. Without either, offer both.
-        const nativeMode = globalState.stepData.searchOrChat?.mode;
-        /** @type {import('../../types').SearchOrChatVariant} */
-        const variant =
-            nativeMode === 'search' || globalState.values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
-        const title = variant === 'searchOnly' ? t('searchOrChat_searchOnly_title') : t('searchOrChat_title');
+        const variant = searchOrChatVariant(globalState);
+        const title = {
+            searchOnly: t('searchOrChat_searchOnly_title'),
+            searchAndDuckAi: t('searchOrChat_title'),
+            duckAiOnly: t('searchOrChat_duckAiOnly_title'),
+        }[variant];
         return {
             topBubble: {
                 content: <StepHeader title={title} onTitleComplete={onTitleComplete} />,
             },
             bottomBubble: {
-                content: (
-                    <SearchOrChatContent
-                        variant={variant}
-                        initialMode={variant === 'searchAndDuckAi' && nativeMode === 'duckAi' ? 'duckAi' : 'search'}
-                        submitQuery={submitQuery}
-                    />
-                ),
+                content: <SearchOrChatContent variant={variant} submitQuery={submitQuery} />,
             },
         };
     },
 };
+
+/** @type {Record<import('../../../types/onboarding.ts').SearchOrChatMode['mode'], import('../../types').SearchOrChatVariant>} */
+const VARIANT_FOR_MODE = { search: 'searchOnly', both: 'searchAndDuckAi', duckAi: 'duckAiOnly' };
+
+/**
+ * The segmented flow asks native which version to show. Without its answer,
+ * "Search Only" on addressBarMode leaves Duck.ai out, and if that step wasn't shown, both are offered.
+ *
+ * @param {import('../../types').GlobalState} globalState
+ * @returns {import('../../types').SearchOrChatVariant}
+ */
+function searchOrChatVariant({ stepData, values }) {
+    if (stepData.searchOrChat) return VARIANT_FOR_MODE[stepData.searchOrChat.mode];
+    return values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
+}
 
 /**
  * @typedef {object} RowData

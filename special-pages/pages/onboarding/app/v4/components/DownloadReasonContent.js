@@ -1,48 +1,55 @@
 import { h } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useId, useRef, useState } from 'preact/hooks';
 import { knownReasons } from '../../paths.js';
 import { useGlobalState } from '../../global';
+import { useTypedTranslation } from '../../types';
 import { Button } from './Button';
 import { Container } from './Container';
+import styles from './DownloadReasonContent.module.css';
 
 /**
- * Stand-in labels until the Download reason screen brings the design and translated copy.
- * @type {Record<import('../../types').DownloadReason, string>}
- */
-const PLACEHOLDER_LABELS = {
-    browserPrivately: 'Browse privately',
-    privateAIChat: 'Private AI chat',
-    noAI: 'Search without AI',
-    blockAds: 'Block ads',
-};
-
-/**
- * Bottom bubble content for the downloadReason step: one button per reason native sent, in the page's order.
- * Picking one adds that reason's steps and moves on.
+ * Bottom bubble content for the downloadReason step: one card per reason native sent, in the page's order.
+ * Next stays off until a card is picked, then adds that reason's steps and moves on.
  *
  * @param {object} props
  * @param {(reason: import('../../types').DownloadReason) => void} props.chooseDownloadReason
  * @param {() => void} props.advance
  */
 export function DownloadReasonContent({ chooseDownloadReason, advance }) {
+    const { t } = useTypedTranslation();
     const { reasonPaths } = useGlobalState();
+    const name = useId();
+    const [picked, setPicked] = useState(/** @type {import('../../types').DownloadReason | null} */ (null));
     const chosen = useRef(false);
 
-    /** @param {import('../../types').DownloadReason} reason */
-    const choose = (reason) => {
-        if (chosen.current) return;
+    const next = () => {
+        if (!picked || chosen.current) return;
         chosen.current = true;
-        chooseDownloadReason(reason);
+        chooseDownloadReason(picked);
         advance();
     };
 
     return (
         <Container>
-            {knownReasons(reasonPaths).map((reason) => (
-                <Button key={reason} variant="secondary" onClick={() => choose(reason)}>
-                    {PLACEHOLDER_LABELS[reason]}
-                </Button>
-            ))}
+            <div role="radiogroup" aria-label={t('downloadReason_title')} class={styles.reasons}>
+                {knownReasons(reasonPaths).map((reason) => (
+                    <label key={reason} class={styles.reason}>
+                        <input
+                            type="radio"
+                            name={name}
+                            value={reason}
+                            checked={reason === picked}
+                            onChange={() => setPicked(reason)}
+                            class={styles.input}
+                        />
+                        <img class={styles.icon} src={`assets/img/v4/reasons/${reason}.svg`} alt="" />
+                        <span class={styles.label}>{t(`downloadReason_${reason}`)}</span>
+                    </label>
+                ))}
+            </div>
+            <Button class={styles.next} disabled={!picked} onClick={next}>
+                {t('nextButton')}
+            </Button>
         </Container>
     );
 }

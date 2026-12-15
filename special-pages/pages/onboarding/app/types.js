@@ -168,8 +168,8 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  */
 
 /**
- * What the searchOrChat step offers, from the user's choice on addressBarMode.
- * @typedef {'searchAndDuckAi' | 'searchOnly'} SearchOrChatVariant
+ * What the searchOrChat step offers: native's answer in the segmented flow, else the user's choice on addressBarMode.
+ * @typedef {'searchAndDuckAi' | 'searchOnly' | 'duckAiOnly'} SearchOrChatVariant
  *
  * @typedef {import('../types/onboarding.ts').SubmitQuery} SubmitQueryParams
  * @typedef {import('../types/onboarding.ts').AddFavorites} AddFavoritesParams
