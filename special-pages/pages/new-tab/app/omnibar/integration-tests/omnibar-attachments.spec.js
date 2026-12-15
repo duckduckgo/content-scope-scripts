@@ -918,7 +918,7 @@ test.describe('omnibar file attachment', () => {
         await omnibar.ready();
         await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
         await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
-            'Attachments are temporarily unavailable. Please try again later.',
+            'This feature is temporarily unavailable. Please try again later.',
         );
         await expect(omnibar.fileChip()).toHaveCount(0);
     });
