@@ -95,7 +95,7 @@ When the request fails, times out or the answer isn't usable:
 - `requestAISearchSettings` and `requestAdBlockingSettings`: the page shows the step with the design's starting values.
 - `requestSearchOrChatMode`: the page uses `search`.
 
-Outside the segmented flow, the page doesn't send these requests.
+Outside the segmented flow, the page doesn't send these requests. If `steps` lists `aiSearchSettings` or `adBlocking` there, those steps start from the design's values.
 
 ### `requestSetAsDefault`
 {@link "Onboarding Messages".RequestSetAsDefaultRequest}
@@ -147,6 +147,25 @@ Sent when the user turns a setting on or off. Each one sends a {@link "Onboardin
   "enabled": true
 }
 ```
+
+### `setSearchAssist`, `setHideAIImages`
+- {@link "Onboarding Messages".SetSearchAssistNotification}
+- {@link "Onboarding Messages".SetHideAIImagesNotification}
+
+Sent from the `aiSearchSettings` step each time the user flips the matching switch, with the switch's new value. The switches start from the answer to `requestAISearchSettings`. Nothing is sent for a switch the user leaves alone.
+
+```json
+{
+  "enabled": false
+}
+```
+
+### `setAdBlocking`, `setCookiePopUpProtection`, `setAcceptSomeCookies` on the `adBlocking` step
+- {@link "Onboarding Messages".SetAdBlockingNotification}
+- {@link "Onboarding Messages".SetCookiePopUpProtectionNotification}
+- {@link "Onboarding Messages".SetAcceptSomeCookiesNotification}
+
+Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone. "Accept some cookies" shows only while "Reject optional cookies" is on. Turning "Reject optional cookies" off also turns it off on the page, with no `setAcceptSomeCookies` sent: native clears that setting itself when protection goes off.
 
 ### `setDownloadReason`
 {@link "Onboarding Messages".SetDownloadReasonNotification}

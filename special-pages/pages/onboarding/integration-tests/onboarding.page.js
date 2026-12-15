@@ -85,6 +85,16 @@ export class OnboardingPage {
     }
 
     /**
+     * Sets what the mocked native layer answers to one request.
+     * @param {string} method
+     * @param {unknown} answer
+     */
+    withResponse(method, answer) {
+        this.defaultResponses = { ...this.defaultResponses, [method]: answer };
+        this.mocks.defaultResponses(this.defaultResponses);
+    }
+
+    /**
      * Push an onConfigUpdate subscription event (e.g. stepDefinitions.customize.rows for integration tests).
      * @param {{ stepDefinitions?: Record<string, any>; exclude?: string[] }} payload
      */

@@ -337,6 +337,9 @@ export function GlobalProvider({
             if (msg.kind === 'add-favorites') {
                 messaging.addFavorites(msg.params);
             }
+            if (msg.kind === 'set-setting') {
+                messaging[msg.method]({ enabled: msg.enabled });
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }

@@ -9,10 +9,15 @@
  *   | 'v3/Ai-Chat-Color-24.svg'
  *   | 'v3/Browser-Default-Color-24.svg'
  *   | 'v4/bookmark.svg'
+ *   | 'v4/cookie-accept.svg'
+ *   | 'v4/cookie-reject.svg'
  *   | 'v4/dock.svg'
+ *   | 'v4/hide-ai-images.svg'
  *   | 'v4/home.svg'
  *   | 'v4/import.svg'
+ *   | 'v4/search-assist.svg'
  *   | 'v4/session-restore.svg'
+ *   | 'v4/youtube-ad-blocking.svg'
  * } RowIcon
  */
 
@@ -52,6 +57,7 @@
  * @property {() => void} onTitleComplete - Signals that the title typing effect has finished
  * @property {(reason: import('../../types').DownloadReason) => void} chooseDownloadReason - Picks the path to follow after the reason screen
  * @property {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} updateSystemValue - Dispatches a system value update
+ * @property {(method: import('../../types').SettingMethod, enabled: boolean) => void} setSetting - Sends a toggle's new value to native
  * @property {boolean} isShortViewport - True when viewport height is below 550px
  */
 

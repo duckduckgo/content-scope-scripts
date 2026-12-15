@@ -580,6 +580,164 @@ test.describe('onboarding v4', () => {
         });
     });
 
+    test.describe('Given the aiSearchSettings step', () => {
+        /** @param {OnboardingV4Page} onboarding */
+        async function goToAISearchSettings(onboarding) {
+            await onboarding.goToGetStartedWithReasons({ noAI: { steps: ['aiSearchSettings', 'systemSettings'] } });
+            await onboarding.page.getByRole('button', { name: 'Let’s get started!' }).click();
+            await onboarding.page.getByRole('heading', { name: 'Search without AI' }).waitFor({ timeout: 1000 });
+        }
+
+        test('The switches start from the requestAISearchSettings answer', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAISearchSettings', { searchAssist: true, hideAIImages: false });
+            await goToAISearchSettings(onboarding);
+
+            await expect(page.getByText('1 of 2')).toBeVisible();
+            await expect(page.getByRole('switch', { name: 'Search Assist' })).toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Hide AI-generated images' })).not.toBeChecked();
+        });
+
+        test('Each switch sends its new value at once, and Next moves on', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAISearchSettings', { searchAssist: false, hideAIImages: true });
+            await goToAISearchSettings(onboarding);
+
+            await page.getByRole('switch', { name: 'Search Assist' }).click();
+            await page.getByRole('switch', { name: 'Hide AI-generated images' }).click();
+            await page.getByRole('switch', { name: 'Search Assist' }).click();
+            await expect(page.getByRole('switch', { name: 'Search Assist' })).not.toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Hide AI-generated images' })).not.toBeChecked();
+
+            await page.getByRole('button', { name: 'Next' }).click();
+            await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setSearchAssist', 'setHideAIImages', 'stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiSearchSettings' } },
+                { method: 'setSearchAssist', params: { enabled: true } },
+                { method: 'setHideAIImages', params: { enabled: false } },
+                { method: 'setSearchAssist', params: { enabled: false } },
+                { method: 'stepCompleted', params: { id: 'aiSearchSettings', next: 'systemSettings' } },
+            ]);
+        });
+
+        test('When the answer isn’t usable, Search Assist starts off and AI images start hidden', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAISearchSettings', { searchAssist: 'yes' });
+            await goToAISearchSettings(onboarding);
+
+            await expect(page.getByRole('switch', { name: 'Search Assist' })).not.toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Hide AI-generated images' })).toBeChecked();
+        });
+    });
+
+    test.describe('Given the adBlocking step', () => {
+        /** @param {OnboardingV4Page} onboarding */
+        async function goToAdBlocking(onboarding) {
+            await onboarding.goToGetStartedWithReasons({ blockAds: { steps: ['adBlocking', 'systemSettings'] } });
+            await onboarding.page.getByRole('button', { name: 'Let’s get started!' }).click();
+            await onboarding.page.getByRole('heading', { name: 'Internet, without the noise' }).waitFor({ timeout: 1000 });
+        }
+
+        test('The switches start from the requestAdBlockingSettings answer', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {
+                youTubeAdBlocking: false,
+                cookiePopUpProtection: true,
+                acceptSomeCookies: true,
+            });
+            await goToAdBlocking(onboarding);
+
+            await expect(page.getByText('1 of 2')).toBeVisible();
+            await expect(page.getByRole('switch', { name: 'Block video ads on YouTube' })).not.toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Reject optional cookies' })).toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Accept some cookies' })).toBeChecked();
+            await expect(page.getByText('You can always adjust later in Settings.')).toBeVisible();
+        });
+
+        test('Each switch sends its new value at once, and Next moves on', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {
+                youTubeAdBlocking: true,
+                cookiePopUpProtection: true,
+                acceptSomeCookies: false,
+            });
+            await goToAdBlocking(onboarding);
+
+            await page.getByRole('switch', { name: 'Block video ads on YouTube' }).click();
+            await page.getByRole('switch', { name: 'Accept some cookies' }).click();
+            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
+
+            await page.getByRole('button', { name: 'Next' }).click();
+            await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+            expect(
+                await onboarding.sentMessages(['setAdBlocking', 'setCookiePopUpProtection', 'setAcceptSomeCookies', 'stepCompleted']),
+            ).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'adBlocking' } },
+                { method: 'setAdBlocking', params: { enabled: false } },
+                { method: 'setAcceptSomeCookies', params: { enabled: true } },
+                { method: 'setCookiePopUpProtection', params: { enabled: false } },
+                { method: 'stepCompleted', params: { id: 'adBlocking', next: 'systemSettings' } },
+            ]);
+        });
+
+        test('Accept some cookies shows only while Reject optional cookies is on, and turns off with it', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {
+                youTubeAdBlocking: true,
+                cookiePopUpProtection: true,
+                acceptSomeCookies: true,
+            });
+            await goToAdBlocking(onboarding);
+            const accept = page.getByRole('switch', { name: 'Accept some cookies' });
+            await expect(accept).toBeChecked();
+
+            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
+            await expect(accept).toHaveCount(0);
+
+            await page.getByRole('switch', { name: 'Reject optional cookies' }).click();
+            await expect(accept).not.toBeChecked();
+            expect(await onboarding.sentMessages(['setCookiePopUpProtection', 'setAcceptSomeCookies'])).toEqual([
+                { method: 'setCookiePopUpProtection', params: { enabled: false } },
+                { method: 'setCookiePopUpProtection', params: { enabled: true } },
+            ]);
+        });
+
+        test('When Reject optional cookies starts off, Accept some cookies is hidden', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {
+                youTubeAdBlocking: true,
+                cookiePopUpProtection: false,
+                acceptSomeCookies: false,
+            });
+            await goToAdBlocking(onboarding);
+
+            await expect(page.getByRole('switch', { name: 'Reject optional cookies' })).not.toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Accept some cookies' })).toHaveCount(0);
+        });
+
+        test('When the answer isn’t usable, it starts from the blockAds defaults', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAdBlockingSettings', {});
+            await goToAdBlocking(onboarding);
+
+            await expect(page.getByRole('switch', { name: 'Block video ads on YouTube' })).toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Reject optional cookies' })).toBeChecked();
+            await expect(page.getByRole('switch', { name: 'Accept some cookies' })).not.toBeChecked();
+        });
+    });
+
+    test('Without steps, makeDefaultSingle goes straight to systemSettings and asks for no settings', async ({ page }, workerInfo) => {
+        const onboarding = OnboardingV4Page.create(page, workerInfo);
+        onboarding.withInitData({ stepDefinitions: null });
+        await onboarding.reducedMotion();
+        await onboarding.openPage({ env: 'app', page: 'makeDefaultSingle' });
+        await page.getByRole('button', { name: 'Skip' }).click();
+
+        await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+        await onboarding.didFireStepCompleted({ id: 'makeDefaultSingle', next: 'systemSettings' });
+        expect(await onboarding.sentMessages(['requestAISearchSettings', 'requestAdBlockingSettings'])).toEqual([]);
+    });
+
     test.describe('Given the Top Sites picker is in steps', () => {
         const gmail = { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail' };
         const youtube = { id: 'youtube', url: 'https://www.youtube.com', title: 'YouTube' };

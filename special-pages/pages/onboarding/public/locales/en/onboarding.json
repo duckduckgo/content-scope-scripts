@@ -628,5 +628,53 @@
   "topSitesPicker_subtitle": {
     "title": "I’ll keep them a click away on your home screen.",
     "note": "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+  },
+  "aiSearchSettings_title": {
+    "title": "Search without AI",
+    "note": "Title of the step where the user picks which AI features to keep in search results."
+  },
+  "aiSearchSettings_searchAssist_title": {
+    "title": "Search Assist",
+    "note": "Switch on the AI search settings step. Search Assist is the name of DuckDuckGo's AI-generated answers in search results."
+  },
+  "aiSearchSettings_searchAssist_subtitle": {
+    "title": "Include AI-generated answers with search results",
+    "note": "Line under the Search Assist switch on the AI search settings step."
+  },
+  "aiSearchSettings_hideAIImages_title": {
+    "title": "Hide AI-generated images",
+    "note": "Switch on the AI search settings step that hides AI-generated images from image search results."
+  },
+  "aiSearchSettings_hideAIImages_subtitle": {
+    "title": "Filter out known AI spam sites from image search results",
+    "note": "Line under the Hide AI-generated images switch on the AI search settings step."
+  },
+  "adBlocking_title": {
+    "title": "Internet, without the noise",
+    "note": "Title of the step where the user picks how ads and cookie pop-ups are handled."
+  },
+  "adBlocking_youTubeAdBlocking_title": {
+    "title": "Block video ads on YouTube",
+    "note": "Switch on the ad blocking step that blocks ads on YouTube videos."
+  },
+  "adBlocking_cookiePopUpProtection_title": {
+    "title": "Reject optional cookies",
+    "note": "Switch on the ad blocking step that rejects optional cookies on cookie consent pop-ups."
+  },
+  "adBlocking_cookiePopUpProtection_subtitle": {
+    "title": "Maximizes privacy and closes cookie pop-ups",
+    "note": "Line under the Reject optional cookies switch on the ad blocking step."
+  },
+  "adBlocking_acceptSomeCookies_title": {
+    "title": "Accept some cookies",
+    "note": "Switch on the ad blocking step that hides more cookie pop-ups by accepting cookies on them."
+  },
+  "adBlocking_acceptSomeCookies_subtitle": {
+    "title": "Hides more pop-ups by accepting cookies that can’t be rejected",
+    "note": "Line under the Accept some cookies switch on the ad blocking step. Some pop-ups offer no way to reject cookies."
+  },
+  "adBlocking_footnote": {
+    "title": "You can always adjust later in Settings.",
+    "note": "Small print under the switches on the ad blocking step. Settings is the browser's settings page."
   }
 }
