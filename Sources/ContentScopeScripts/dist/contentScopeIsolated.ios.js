@@ -56,6 +56,18 @@ var NodePrototype = globalThis.Node?.prototype;
 var Promise2 = globalThis.Promise;
 var String2 = globalThis.String;
 var Map2 = globalThis.Map;
+var mapGet = globalThis.Map.prototype.get;
+var mapHas = globalThis.Map.prototype.has;
+var mapSet = globalThis.Map.prototype.set;
+var mapDelete = globalThis.Map.prototype.delete;
+var promiseThen = globalThis.Promise.prototype.then;
+var promiseReject = globalThis.Promise.reject.bind(globalThis.Promise);
+var promiseResolve = globalThis.Promise.resolve.bind(globalThis.Promise);
+var numberToString = globalThis.Number.prototype.toString;
+var Event2 = globalThis.Event;
+var EventTarget = globalThis.EventTarget;
+var setTimeout2 = globalThis.setTimeout.bind(globalThis);
+var queueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 var Error2 = globalThis.Error;
 var randomUUID = globalThis.crypto?.randomUUID?.bind(globalThis.crypto);
 var console2 = globalThis.console;
@@ -69,6 +81,7 @@ var Uint16Array = globalThis.Uint16Array;
 var Uint32Array = globalThis.Uint32Array;
 var JSONstringify = JSON.stringify;
 var JSONparse = JSON.parse;
+var Arrayfrom = Array.from;
 var atob = globalThis.atob?.bind(globalThis);
 var DOMException2 = globalThis.DOMException;
 var charCodeAt = globalThis.String.prototype.charCodeAt;
@@ -135,6 +148,9 @@ var otherFeatures = (
     "tabSuspension",
     "autofillPasskeys",
     "textSelection",
+    "sitePermissionsGeolocation",
+    "sitePermissionsGeolocationPolicy",
+    "sitePermissionsMediaCapture",
     "chromeWebstorePatching",
     "selectionTools",
     "segmentSkip",
@@ -157,7 +173,9 @@ var platformSupport = {
     "print",
     "trackerProtection",
     "textSelection",
-    "admiralStub"
+    "admiralStub",
+    "sitePermissionsGeolocation",
+    "sitePermissionsMediaCapture"
   ],
   "apple-isolated": [
     "webDetection",
@@ -179,7 +197,8 @@ var platformSupport = {
     "chromeWebstorePatching",
     "browserUiLock",
     "segmentSkip",
-    "selectionTools"
+    "selectionTools",
+    "sitePermissionsGeolocationPolicy"
   ],
   "apple-broker-protection": ["brokerProtection"],
   "apple-ai-clear": ["duckAiDataClearing"],
@@ -799,8 +818,12 @@ var platformSpecificFeatures = [
   "uaChBrands",
   "chromeWebstorePatching",
   "selectionTools",
-  "pageTranslation"
+  "pageTranslation",
   // native triggers it; runs without a config entry and on sites with protections off
+  // iOS site permissions stay inert until native code injects their settings
+  "sitePermissionsGeolocation",
+  "sitePermissionsGeolocationPolicy",
+  "sitePermissionsMediaCapture"
 ];
 var selfGatingFeatures = ["trackerProtection", "uaChBrands"];
 function isPlatformSpecificFeature(featureName) {
@@ -1307,6 +1330,19 @@ var WindowsRequestMessage = class {
 };
 
 // ../messaging/schema.js
+function defineOwnField(target, name) {
+  const descriptor = (
+    /** @type {PropertyDescriptor} */
+    {
+      __proto__: null,
+      value: void 0,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    }
+  );
+  objectDefineProperty(target, name, descriptor);
+}
 var RequestMessage = class {
   /**
    * @param {object} params
@@ -1318,6 +1354,11 @@ var RequestMessage = class {
    * @internal
    */
   constructor(params) {
+    defineOwnField(this, "context");
+    defineOwnField(this, "featureName");
+    defineOwnField(this, "method");
+    defineOwnField(this, "id");
+    defineOwnField(this, "params");
     this.context = params.context;
     this.featureName = params.featureName;
     this.method = params.method;
@@ -1439,9 +1480,12 @@ var WebkitMessagingTransport = class {
    * @returns {Promise<*>}
    * @internal
    */
-  async wkSendAndWait(handler, data) {
-    const response = await this.wkSend(handler, data);
-    return JSONparse(response || "{}");
+  wkSendAndWait(handler, data) {
+    try {
+      return ReflectApply(promiseThen, this.wkSend(handler, data), [(response) => JSONparse(response || "{}")]);
+    } catch (error) {
+      return promiseReject(error);
+    }
   }
   /**
    * @param {import('../index.js').NotificationMessage} msg
@@ -1453,17 +1497,20 @@ var WebkitMessagingTransport = class {
   /**
    * @param {import('../index.js').RequestMessage} msg
    */
-  async request(msg) {
-    const data = await this.wkSendAndWait(msg.context, msg);
-    if (isResponseFor(msg, data)) {
-      if (data.result) {
-        return data.result || {};
+  request(msg) {
+    return ReflectApply(promiseThen, this.wkSendAndWait(msg.context, msg), [
+      (data) => {
+        if (isResponseFor(msg, data)) {
+          if (data.result) {
+            return data.result || {};
+          }
+          if (data.error) {
+            throw new Error2(data.error.message);
+          }
+        }
+        throw new Error2("an unknown error occurred");
       }
-      if (data.error) {
-        throw new Error2(data.error.message);
-      }
-    }
-    throw new Error2("an unknown error occurred");
+    ]);
   }
   /**
    * Capture the `postMessage` method on each webkit messageHandler so the
@@ -1510,10 +1557,10 @@ var WebkitMessagingTransport = class {
       writable: false,
       value: (data) => {
         if (data && isSubscriptionEventFor(msg, data)) {
-          callback(data.params);
-        } else {
-          console.warn("Received a message that did not match the subscription", data);
+          return callback(data.params);
         }
+        console.warn("Received a message that did not match the subscription", data);
+        return void 0;
       }
     });
     return () => {
@@ -2166,7 +2213,7 @@ var Messaging = class {
    * @return {Promise<any>}
    */
   request(name, data = {}) {
-    const id = globalThis?.crypto?.randomUUID?.() || name + ".response";
+    const id = randomUUID?.() || name + ".response";
     const message = new RequestMessage({
       context: this.messagingContext.context,
       featureName: this.messagingContext.featureName,
@@ -17821,6 +17868,187 @@ function toConfig(value) {
   return { enabled, showToolbar };
 }
 
+// src/features/site-permissions/shared.js
+function randomHexToken() {
+  if (typeof getRandomValues !== "function") {
+    return null;
+  }
+  const values = new Uint32Array(4);
+  getRandomValues(values);
+  return Arrayfrom(values, (value) => ReflectApply(numberToString, value, [16]).padStart(8, "0")).join("");
+}
+function permissionsPolicy() {
+  const doc = (
+    /** @type {Document & { permissionsPolicy?: any, featurePolicy?: any }} */
+    document
+  );
+  return doc.permissionsPolicy ?? doc.featurePolicy;
+}
+function isSameOriginAsTopLevel(origin = globalThis.location.origin) {
+  if (!isBeingFramed()) {
+    return true;
+  }
+  try {
+    return globalThis.top?.location.origin === origin;
+  } catch (_2) {
+    return false;
+  }
+}
+var elementGetAttribute = globalThis.Element?.prototype?.getAttribute;
+var elementMatches = globalThis.Element?.prototype?.matches;
+var nodeBaseURI = getOwnPropertyDescriptor(globalThis.Node?.prototype ?? {}, "baseURI")?.get;
+function allowAttributeAllows(frame, feature, frameOrigin, parentOrigin, mediaCapture) {
+  const attribute = (name) => (
+    /** @type {string | null} */
+    ReflectApply(elementGetAttribute, frame, [name])
+  );
+  const sourceOrigin = () => {
+    const source = attribute("src");
+    if (source === null || attribute("srcdoc") !== null || !nodeBaseURI) {
+      return parentOrigin;
+    }
+    try {
+      const url = new URL2(source, ReflectApply(nodeBaseURI, frame, []));
+      return url.protocol === "http:" || url.protocol === "https:" ? url.origin : frameOrigin;
+    } catch (_2) {
+      return parentOrigin;
+    }
+  };
+  for (const directive of (attribute("allow") ?? "").split(";")) {
+    const value = directive.trim();
+    if (!value.startsWith(feature)) {
+      continue;
+    }
+    let allowlist = value.slice(feature.length);
+    if (mediaCapture) {
+      allowlist = allowlist.replace(/^:/, "");
+    }
+    allowlist = allowlist.trim();
+    if (!allowlist) {
+      return sourceOrigin() === frameOrigin;
+    }
+    let allowed = false;
+    for (const token of allowlist.split(/[\t\n\f\r ]+/)) {
+      const keyword = token.toLowerCase();
+      if (token === "*") {
+        return true;
+      }
+      if (keyword === "'none'") {
+        return false;
+      }
+      if (keyword === "'self'") {
+        allowed ||= parentOrigin === frameOrigin;
+      } else if (keyword === "'src'") {
+        allowed ||= sourceOrigin() === frameOrigin;
+      } else {
+        try {
+          allowed ||= new URL2(token).origin === frameOrigin;
+        } catch (_2) {
+        }
+      }
+    }
+    return allowed;
+  }
+  return mediaCapture || parentOrigin === frameOrigin;
+}
+function embeddingFrameAllows(frameWindow, feature, { mediaCapture = false } = {}) {
+  const frame = frameWindow.frameElement;
+  const parentOrigin = mediaCapture ? frameWindow.parent.location.origin : frameWindow.parent.origin;
+  return !!frame && (mediaCapture || ReflectApply(elementMatches, frame, ["iframe,frame"]) === true) && allowAttributeAllows(frame, feature, frameWindow.origin, parentOrigin, mediaCapture);
+}
+function embeddingFramesAllow(feature) {
+  try {
+    for (let frameWindow = (
+      /** @type {Window} */
+      globalThis.window
+    ); frameWindow !== frameWindow.parent; frameWindow = frameWindow.parent) {
+      if (!embeddingFrameAllows(frameWindow, feature)) {
+        return false;
+      }
+    }
+    return true;
+  } catch (_2) {
+    return false;
+  }
+}
+function hasNetworkOrigin() {
+  return globalThis.origin !== "null" && globalThis.location.hostname.length > 0 && (globalThis.location.protocol === "https:" || globalThis.location.protocol === "http:");
+}
+function geolocationBridgeEvent(name, messageSecret2) {
+  return `ddg-site-permissions-geolocation-${name}-${messageSecret2}`;
+}
+
+// src/features/site-permissions-geolocation-policy.js
+var NONCE_PATTERN = /^[0-9a-f]{32}$/;
+var isNonce = (value) => typeof value === "string" && NONCE_PATTERN.test(value);
+var SitePermissionsGeolocationPolicy = class extends ContentFeature {
+  load() {
+    const messageSecret2 = (
+      /** @type {{ messageSecret?: unknown } | undefined} */
+      this.args?.messageSecret
+    );
+    if (this.getFeatureSetting("enabled") !== true || typeof messageSecret2 !== "string" || messageSecret2.length === 0) {
+      return;
+    }
+    const documentID = randomHexToken();
+    let pageDocumentID = null;
+    globalThis.addEventListener(geolocationBridgeEvent("document", messageSecret2), (event) => {
+      const announced = (
+        /** @type {CustomEvent} */
+        event.detail
+      );
+      if (pageDocumentID === null && isNonce(announced)) {
+        pageDocumentID = announced;
+      }
+    });
+    const requestPageDocument = () => {
+      if (pageDocumentID === null) {
+        globalThis.dispatchEvent(new CustomEvent(geolocationBridgeEvent("document-request", messageSecret2)));
+      }
+      return pageDocumentID;
+    };
+    requestPageDocument();
+    const policy = permissionsPolicy();
+    const policyAllowsGeolocation = () => {
+      try {
+        if (typeof policy?.allowsFeature === "function") {
+          return policy.allowsFeature("geolocation") === true;
+        }
+        return embeddingFramesAllow("geolocation");
+      } catch (_2) {
+        return false;
+      }
+    };
+    const isSecureContext2 = globalThis.isSecureContext === true;
+    const isFramePolicyEligible = hasNetworkOrigin() && isSameOriginAsTopLevel();
+    const isSandboxed = globalThis.origin === "null";
+    this.subscribe(
+      "geolocationPolicyConstraints",
+      () => Object.freeze({
+        documentID,
+        pageDocumentID: requestPageDocument(),
+        isSecureContext: isSecureContext2,
+        isPolicyAllowed: documentID !== null && isFramePolicyEligible && policyAllowsGeolocation(),
+        isSandboxed
+      })
+    );
+    this.subscribe("geolocationDeliver", (value) => {
+      const delivery = (
+        /** @type {{ documentID?: unknown, subscriptionName?: unknown, params?: unknown }} */
+        value
+      );
+      if (documentID === null || delivery.documentID !== documentID || typeof delivery.subscriptionName !== "string") {
+        return false;
+      }
+      const event = new CustomEvent(geolocationBridgeEvent("deliver", messageSecret2), {
+        cancelable: true,
+        detail: JSON.stringify({ subscriptionName: delivery.subscriptionName, params: delivery.params })
+      });
+      return !globalThis.dispatchEvent(event);
+    });
+  }
+};
+
 // ddg:platformFeatures:ddg:platformFeatures
 var ddg_platformFeatures_default = {
   ddg_feature_webDetection: WebDetection,
@@ -17842,7 +18070,8 @@ var ddg_platformFeatures_default = {
   ddg_feature_chromeWebstorePatching: chrome_webstore_patching_default,
   ddg_feature_browserUiLock: BrowserUiLock,
   ddg_feature_segmentSkip: segment_skip_default,
-  ddg_feature_selectionTools: SelectionTools
+  ddg_feature_selectionTools: SelectionTools,
+  ddg_feature_sitePermissionsGeolocationPolicy: SitePermissionsGeolocationPolicy
 };
 
 // src/url-change.js
@@ -17921,7 +18150,7 @@ function load(args) {
   const importConfig = {
     trackerLookup: void 0,
     injectName: "apple-isolated",
-    contentScopeScriptsVersion: "24.9.0"
+    contentScopeScriptsVersion: "24.10.0"
   };
   const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
   const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

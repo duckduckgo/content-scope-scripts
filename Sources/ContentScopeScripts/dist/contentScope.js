@@ -812,6 +812,20 @@
   var Promise2 = globalThis.Promise;
   var String2 = globalThis.String;
   var Map2 = globalThis.Map;
+  var mapGet = globalThis.Map.prototype.get;
+  var mapHas = globalThis.Map.prototype.has;
+  var mapSet = globalThis.Map.prototype.set;
+  var mapDelete = globalThis.Map.prototype.delete;
+  var promiseThen = globalThis.Promise.prototype.then;
+  var promiseReject = globalThis.Promise.reject.bind(globalThis.Promise);
+  var promiseResolve = globalThis.Promise.resolve.bind(globalThis.Promise);
+  var objectFreeze = Object.freeze;
+  var objectGetPrototypeOf = Object.getPrototypeOf;
+  var numberToString = globalThis.Number.prototype.toString;
+  var Event2 = globalThis.Event;
+  var EventTarget2 = globalThis.EventTarget;
+  var setTimeout2 = globalThis.setTimeout.bind(globalThis);
+  var queueMicrotask = globalThis.queueMicrotask.bind(globalThis);
   var Error2 = globalThis.Error;
   var randomUUID = globalThis.crypto?.randomUUID?.bind(globalThis.crypto);
   var console2 = globalThis.console;
@@ -825,6 +839,7 @@
   var Uint32Array2 = globalThis.Uint32Array;
   var JSONstringify = JSON.stringify;
   var JSONparse = JSON.parse;
+  var Arrayfrom = Array.from;
   var atob = globalThis.atob?.bind(globalThis);
   var DOMException2 = globalThis.DOMException;
   var charCodeAt = globalThis.String.prototype.charCodeAt;
@@ -897,6 +912,9 @@
       "tabSuspension",
       "autofillPasskeys",
       "textSelection",
+      "sitePermissionsGeolocation",
+      "sitePermissionsGeolocationPolicy",
+      "sitePermissionsMediaCapture",
       "chromeWebstorePatching",
       "selectionTools",
       "segmentSkip",
@@ -919,7 +937,9 @@
       "print",
       "trackerProtection",
       "textSelection",
-      "admiralStub"
+      "admiralStub",
+      "sitePermissionsGeolocation",
+      "sitePermissionsMediaCapture"
     ],
     "apple-isolated": [
       "webDetection",
@@ -941,7 +961,8 @@
       "chromeWebstorePatching",
       "browserUiLock",
       "segmentSkip",
-      "selectionTools"
+      "selectionTools",
+      "sitePermissionsGeolocationPolicy"
     ],
     "apple-broker-protection": ["brokerProtection"],
     "apple-ai-clear": ["duckAiDataClearing"],
@@ -1570,8 +1591,12 @@
     "uaChBrands",
     "chromeWebstorePatching",
     "selectionTools",
-    "pageTranslation"
+    "pageTranslation",
     // native triggers it; runs without a config entry and on sites with protections off
+    // iOS site permissions stay inert until native code injects their settings
+    "sitePermissionsGeolocation",
+    "sitePermissionsGeolocationPolicy",
+    "sitePermissionsMediaCapture"
   ];
   var selfGatingFeatures = ["trackerProtection", "uaChBrands"];
   function isPlatformSpecificFeature(featureName) {
@@ -2105,6 +2130,19 @@
   };
 
   // ../messaging/schema.js
+  function defineOwnField(target, name) {
+    const descriptor = (
+      /** @type {PropertyDescriptor} */
+      {
+        __proto__: null,
+        value: void 0,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      }
+    );
+    objectDefineProperty(target, name, descriptor);
+  }
   var RequestMessage = class {
     /**
      * @param {object} params
@@ -2116,6 +2154,11 @@
      * @internal
      */
     constructor(params) {
+      defineOwnField(this, "context");
+      defineOwnField(this, "featureName");
+      defineOwnField(this, "method");
+      defineOwnField(this, "id");
+      defineOwnField(this, "params");
       this.context = params.context;
       this.featureName = params.featureName;
       this.method = params.method;
@@ -2237,9 +2280,12 @@
      * @returns {Promise<*>}
      * @internal
      */
-    async wkSendAndWait(handler, data) {
-      const response = await this.wkSend(handler, data);
-      return JSONparse(response || "{}");
+    wkSendAndWait(handler, data) {
+      try {
+        return ReflectApply(promiseThen, this.wkSend(handler, data), [(response) => JSONparse(response || "{}")]);
+      } catch (error) {
+        return promiseReject(error);
+      }
     }
     /**
      * @param {import('../index.js').NotificationMessage} msg
@@ -2251,17 +2297,20 @@
     /**
      * @param {import('../index.js').RequestMessage} msg
      */
-    async request(msg) {
-      const data = await this.wkSendAndWait(msg.context, msg);
-      if (isResponseFor(msg, data)) {
-        if (data.result) {
-          return data.result || {};
+    request(msg) {
+      return ReflectApply(promiseThen, this.wkSendAndWait(msg.context, msg), [
+        (data) => {
+          if (isResponseFor(msg, data)) {
+            if (data.result) {
+              return data.result || {};
+            }
+            if (data.error) {
+              throw new Error2(data.error.message);
+            }
+          }
+          throw new Error2("an unknown error occurred");
         }
-        if (data.error) {
-          throw new Error2(data.error.message);
-        }
-      }
-      throw new Error2("an unknown error occurred");
+      ]);
     }
     /**
      * Capture the `postMessage` method on each webkit messageHandler so the
@@ -2308,10 +2357,10 @@
         writable: false,
         value: (data) => {
           if (data && isSubscriptionEventFor(msg, data)) {
-            callback(data.params);
-          } else {
-            console.warn("Received a message that did not match the subscription", data);
+            return callback(data.params);
           }
+          console.warn("Received a message that did not match the subscription", data);
+          return void 0;
         }
       });
       return () => {
@@ -2964,7 +3013,7 @@
      * @return {Promise<any>}
      */
     request(name, data = {}) {
-      const id = globalThis?.crypto?.randomUUID?.() || name + ".response";
+      const id = randomUUID?.() || name + ".response";
       const message = new RequestMessage({
         context: this.messagingContext.context,
         featureName: this.messagingContext.featureName,
@@ -7704,7 +7753,7 @@
     return true;
   }
   var _hasChangeListener;
-  var PermissionStatus = class extends EventTarget {
+  var PermissionStatus2 = class extends EventTarget {
     constructor(name, state) {
       super();
       __privateAdd(this, _hasChangeListener, false);
@@ -8120,7 +8169,7 @@
         const returnName = permSetting.name || query.name;
         const response = await this.messaging.request(MSG_PERMISSIONS_QUERY, query);
         const returnStatus = response.state || "prompt";
-        return new PermissionStatus(returnName, returnStatus);
+        return new PermissionStatus2(returnName, returnStatus);
       } catch (err) {
         return null;
       }
@@ -8177,7 +8226,7 @@
       if (typeof originalQuery !== "function") {
         return;
       }
-      window.navigator.permissions.query = new Proxy(originalQuery, {
+      const wrappedQuery = new Proxy(originalQuery, {
         apply: async (target, thisArg, args) => {
           this.addDebugFlag();
           const query = args[0];
@@ -8193,6 +8242,7 @@
           return Reflect.apply(target, thisArg, args);
         }
       });
+      Reflect.set(window.navigator.permissions, "query", wrappedQuery);
     }
     /**
      * Adds missing permissions API for Android WebView.
@@ -8228,7 +8278,7 @@
           const permSetting = settings.supportedPermissions[query.name];
           const returnName = permSetting.name || query.name;
           const returnStatus = settings.permissionResponse || "prompt";
-          return Promise.resolve(new PermissionStatus(returnName, returnStatus));
+          return Promise.resolve(new PermissionStatus2(returnName, returnStatus));
         },
         {
           get(target, name) {
@@ -16783,6 +16833,626 @@ ${iframeContent}
     }
   };
 
+  // src/features/site-permissions/shared.js
+  var callThen = (promise, onFulfilled, onRejected) => ReflectApply(promiseThen, promise, [onFulfilled, onRejected]);
+  function randomHexToken() {
+    if (typeof getRandomValues !== "function") {
+      return null;
+    }
+    const values = new Uint32Array2(4);
+    getRandomValues(values);
+    return Arrayfrom(values, (value) => ReflectApply(numberToString, value, [16]).padStart(8, "0")).join("");
+  }
+  function permissionsPolicy() {
+    const doc = (
+      /** @type {Document & { permissionsPolicy?: any, featurePolicy?: any }} */
+      document
+    );
+    return doc.permissionsPolicy ?? doc.featurePolicy;
+  }
+  function isSameOriginAsTopLevel(origin = globalThis.location.origin) {
+    if (!isBeingFramed()) {
+      return true;
+    }
+    try {
+      return globalThis.top?.location.origin === origin;
+    } catch (_2) {
+      return false;
+    }
+  }
+  var elementGetAttribute = globalThis.Element?.prototype?.getAttribute;
+  var elementMatches = globalThis.Element?.prototype?.matches;
+  var nodeBaseURI = getOwnPropertyDescriptor(globalThis.Node?.prototype ?? {}, "baseURI")?.get;
+  function allowAttributeAllows(frame, feature, frameOrigin, parentOrigin, mediaCapture) {
+    const attribute = (name) => (
+      /** @type {string | null} */
+      ReflectApply(elementGetAttribute, frame, [name])
+    );
+    const sourceOrigin = () => {
+      const source = attribute("src");
+      if (source === null || attribute("srcdoc") !== null || !nodeBaseURI) {
+        return parentOrigin;
+      }
+      try {
+        const url = new URL2(source, ReflectApply(nodeBaseURI, frame, []));
+        return url.protocol === "http:" || url.protocol === "https:" ? url.origin : frameOrigin;
+      } catch (_2) {
+        return parentOrigin;
+      }
+    };
+    for (const directive of (attribute("allow") ?? "").split(";")) {
+      const value = directive.trim();
+      if (!value.startsWith(feature)) {
+        continue;
+      }
+      let allowlist = value.slice(feature.length);
+      if (mediaCapture) {
+        allowlist = allowlist.replace(/^:/, "");
+      }
+      allowlist = allowlist.trim();
+      if (!allowlist) {
+        return sourceOrigin() === frameOrigin;
+      }
+      let allowed = false;
+      for (const token of allowlist.split(/[\t\n\f\r ]+/)) {
+        const keyword = token.toLowerCase();
+        if (token === "*") {
+          return true;
+        }
+        if (keyword === "'none'") {
+          return false;
+        }
+        if (keyword === "'self'") {
+          allowed ||= parentOrigin === frameOrigin;
+        } else if (keyword === "'src'") {
+          allowed ||= sourceOrigin() === frameOrigin;
+        } else {
+          try {
+            allowed ||= new URL2(token).origin === frameOrigin;
+          } catch (_2) {
+          }
+        }
+      }
+      return allowed;
+    }
+    return mediaCapture || parentOrigin === frameOrigin;
+  }
+  function embeddingFrameAllows(frameWindow, feature, { mediaCapture = false } = {}) {
+    const frame = frameWindow.frameElement;
+    const parentOrigin = mediaCapture ? frameWindow.parent.location.origin : frameWindow.parent.origin;
+    return !!frame && (mediaCapture || ReflectApply(elementMatches, frame, ["iframe,frame"]) === true) && allowAttributeAllows(frame, feature, frameWindow.origin, parentOrigin, mediaCapture);
+  }
+  function hasNetworkOrigin() {
+    return globalThis.origin !== "null" && globalThis.location.hostname.length > 0 && (globalThis.location.protocol === "https:" || globalThis.location.protocol === "http:");
+  }
+  function geolocationBridgeEvent(name, messageSecret2) {
+    return `ddg-site-permissions-geolocation-${name}-${messageSecret2}`;
+  }
+  function mediaCapturePolicyEvent(feature, messageSecret2) {
+    return `ddg-site-permissions-media-capture-policy-${feature}-${messageSecret2}`;
+  }
+
+  // src/features/site-permissions-geolocation.js
+  var SitePermissionsGeolocation = class extends ContentFeature {
+    load() {
+      const capability = this.getFeatureSetting("capability");
+      const messageSecret2 = (
+        /** @type {{ messageSecret?: unknown } | undefined} */
+        this.args?.messageSecret
+      );
+      if (typeof capability !== "string" || capability.length === 0 || typeof messageSecret2 !== "string" || messageSecret2.length === 0) {
+        return;
+      }
+      if (matchHostname(globalThis.location.hostname.toLowerCase(), "duck.ai")) {
+        return;
+      }
+      const messaging = this.messaging;
+      const request = (method, params) => messaging.request(method, params);
+      const dispatchStatusEvent = EventTarget2.prototype.dispatchEvent;
+      const preventDefault = Event2.prototype.preventDefault;
+      const customEventDetail = getOwnPropertyDescriptor(CustomEvent2.prototype, "detail")?.get;
+      const nativeGeolocation = navigator.geolocation;
+      const nativePermissions = navigator.permissions;
+      const nativePermissionsQuery = nativePermissions?.query;
+      const activeWatches = new Map2();
+      const permissionStatuses = new Map2();
+      const documentID = randomHexToken();
+      const frameNonce = documentID ?? "unavailable";
+      let nextWatchID = 1;
+      let nextPermissionStatusID = 1;
+      const announceDocument = () => {
+        dispatchEvent2(new CustomEvent2(geolocationBridgeEvent("document", messageSecret2), { detail: frameNonce }));
+      };
+      addEventListener(geolocationBridgeEvent("document-request", messageSecret2), announceDocument);
+      announceDocument();
+      const nativePermissionsPolicy = permissionsPolicy();
+      const nativePolicyAllowsFeature = nativePermissionsPolicy?.allowsFeature;
+      const policyAllowsGeolocation = () => {
+        try {
+          if (typeof nativePolicyAllowsFeature === "function") {
+            return ReflectApply(nativePolicyAllowsFeature, nativePermissionsPolicy, ["geolocation"]) === true;
+          }
+          return true;
+        } catch (_2) {
+          return false;
+        }
+      };
+      const isSecureContext2 = globalThis.isSecureContext === true;
+      const isFramePolicyEligible = hasNetworkOrigin() && isSameOriginAsTopLevel();
+      const isContextEligible = () => documentID !== null && isSecureContext2 && isFramePolicyEligible;
+      const isAllowedByPlatform = () => isContextEligible() && policyAllowsGeolocation();
+      const message = (values = {}) => ({ capability, documentID: frameNonce, ...values });
+      const requestIfAllowed = (method, values, stillWanted = () => true) => isAllowedByPlatform() && stillWanted() ? request(method, message(values)) : promiseResolve(deniedResult());
+      const optionsPayload = (options) => {
+        options = options ?? {};
+        const payload = { enableHighAccuracy: Boolean(options.enableHighAccuracy) };
+        if (options.timeout !== void 0 && options.timeout !== Infinity) {
+          const timeout = Number(options.timeout);
+          payload.timeout = Number.isFinite(timeout) && timeout > 0 ? timeout : 0;
+        }
+        if (options.maximumAge !== void 0 && options.maximumAge !== Infinity) {
+          const maximumAge = Number(options.maximumAge);
+          payload.maximumAge = Number.isFinite(maximumAge) && maximumAge > 0 ? maximumAge : 0;
+        } else if (options.maximumAge === Infinity) {
+          payload.maximumAge = "infinity";
+        }
+        return payload;
+      };
+      const positionError = (code, errorMessage) => (
+        /** @type {GeolocationPositionError} */
+        {
+          code,
+          message: errorMessage,
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3
+        }
+      );
+      const deniedError = () => positionError(1, "Geolocation is not allowed in this context");
+      const deniedResult = () => ({ status: "error", ...deniedError() });
+      const invokeCallback = (callback, value) => {
+        try {
+          callback(value);
+        } catch (exception) {
+          setTimeout2(() => {
+            throw exception;
+          }, 0);
+        }
+      };
+      const invokeError = (callback, error) => {
+        if (typeof callback === "function") {
+          invokeCallback(callback, error);
+        }
+      };
+      const settlePosition = (result, success, error) => {
+        if (result?.status === "success") {
+          invokeCallback(
+            success,
+            /** @type {GeolocationPosition} */
+            { coords: result.coords, timestamp: result.timestamp }
+          );
+        } else {
+          invokeError(error, positionError(result?.code ?? 2, result?.message ?? "Geolocation is unavailable"));
+        }
+      };
+      const normalizedPermissionState = (state) => state === "granted" || state === "prompt" ? state : "denied";
+      const permissionStatus = () => {
+        let state = "denied";
+        let initialized = false;
+        let pendingState = null;
+        const status = new EventTarget2();
+        const handlers = (
+          /** @type {any} */
+          status
+        );
+        Object.defineProperties(status, {
+          name: { configurable: false, enumerable: true, value: "geolocation" },
+          state: { configurable: false, enumerable: true, get: () => state },
+          onchange: { configurable: true, enumerable: true, writable: true, value: null }
+        });
+        if (globalThis.PermissionStatus?.prototype) {
+          Object.setPrototypeOf(status, globalThis.PermissionStatus.prototype);
+        }
+        return {
+          status,
+          initialize: (initialState) => {
+            state = pendingState ?? initialState;
+            initialized = true;
+          },
+          update: (newState) => {
+            const normalizedState = normalizedPermissionState(newState);
+            if (!initialized) {
+              pendingState = normalizedState;
+              return;
+            }
+            if (state === normalizedState) {
+              return;
+            }
+            state = normalizedState;
+            const event = new Event2("change");
+            ReflectApply(dispatchStatusEvent, status, [event]);
+            const onchange = handlers.onchange;
+            if (typeof onchange === "function") {
+              try {
+                ReflectApply(onchange, status, [event]);
+              } catch (exception) {
+                setTimeout2(() => {
+                  throw exception;
+                }, 0);
+              }
+            }
+          }
+        };
+      };
+      const getCurrentPosition = (success, error, options) => {
+        if (typeof success !== "function") {
+          throw new TypeError("The success callback must be a function");
+        }
+        if (!isContextEligible()) {
+          queueMicrotask(() => invokeError(error, deniedError()));
+          return;
+        }
+        void callThen(
+          requestIfAllowed("getCurrentPosition", { options: optionsPayload(options) }),
+          (result) => settlePosition(isAllowedByPlatform() ? result : deniedResult(), success, error),
+          () => invokeError(error, positionError(2, "Geolocation is unavailable"))
+        );
+      };
+      const watchPosition = (success, error, options) => {
+        if (typeof success !== "function") {
+          throw new TypeError("The success callback must be a function");
+        }
+        const watchID = nextWatchID++;
+        const requestID = `${frameNonce}:${watchID}`;
+        ReflectApply(mapSet, activeWatches, [requestID, { success, error }]);
+        if (!isContextEligible()) {
+          queueMicrotask(() => {
+            if (ReflectApply(mapDelete, activeWatches, [requestID])) {
+              invokeError(error, deniedError());
+            }
+          });
+          return watchID;
+        }
+        const start = callThen(
+          promiseResolve(void 0),
+          () => requestIfAllowed(
+            "startWatch",
+            { requestID, options: optionsPayload(options) },
+            () => ReflectApply(mapHas, activeWatches, [requestID])
+          )
+        );
+        void callThen(
+          start,
+          (result) => {
+            if (!ReflectApply(mapHas, activeWatches, [requestID]) && result?.status === "started") {
+              void callThen(request("clearWatch", message({ requestID })), void 0, () => {
+              });
+              return;
+            }
+            if (result?.status === "started" && !isAllowedByPlatform()) {
+              ReflectApply(mapDelete, activeWatches, [requestID]);
+              void callThen(request("clearWatch", message({ requestID })), void 0, () => {
+              });
+              invokeError(error, deniedError());
+              return;
+            }
+            if (result?.status === "error" && ReflectApply(mapDelete, activeWatches, [requestID])) {
+              invokeError(error, positionError(result.code ?? 2, result.message ?? "Geolocation is unavailable"));
+            }
+          },
+          () => {
+            if (ReflectApply(mapDelete, activeWatches, [requestID])) {
+              invokeError(error, positionError(2, "Geolocation is unavailable"));
+            }
+          }
+        );
+        return watchID;
+      };
+      const clearWatch = (watchID) => {
+        const requestID = `${frameNonce}:${Number(watchID)}`;
+        if (!ReflectApply(mapDelete, activeWatches, [requestID])) {
+          return;
+        }
+        void callThen(request("clearWatch", message({ requestID })), void 0, () => {
+        });
+      };
+      const receiveWatchResult = ({ requestID, result }) => {
+        const callbacks = typeof requestID === "string" ? ReflectApply(mapGet, activeWatches, [requestID]) : void 0;
+        if (callbacks) {
+          if (!isAllowedByPlatform()) {
+            ReflectApply(mapDelete, activeWatches, [requestID]);
+            void callThen(request("clearWatch", message({ requestID })), void 0, () => {
+            });
+            invokeError(callbacks.error, deniedError());
+            return false;
+          }
+          settlePosition(result, callbacks.success, callbacks.error);
+          return true;
+        }
+        return false;
+      };
+      const receiveTerminalWatchResult = ({ requestID, result }) => {
+        const callbacks = typeof requestID === "string" ? ReflectApply(mapGet, activeWatches, [requestID]) : void 0;
+        if (callbacks) {
+          ReflectApply(mapDelete, activeWatches, [requestID]);
+          if (isAllowedByPlatform()) {
+            settlePosition(result, callbacks.success, callbacks.error);
+          } else {
+            invokeError(callbacks.error, deniedError());
+          }
+          return true;
+        }
+        return false;
+      };
+      const receivePermissionState = ({ statusID, state }) => {
+        const record = typeof statusID === "string" ? ReflectApply(mapGet, permissionStatuses, [statusID]) : void 0;
+        if (record) {
+          record.update(isAllowedByPlatform() ? state : "denied");
+          return true;
+        }
+        return false;
+      };
+      const shim = objectFreeze({ getCurrentPosition, watchPosition, clearWatch });
+      const permissionsQuery = function(descriptor) {
+        if (descriptor?.name !== "geolocation" && typeof nativePermissionsQuery === "function") {
+          return ReflectApply(nativePermissionsQuery, nativePermissions, [descriptor]);
+        }
+        if (descriptor?.name !== "geolocation" || !isContextEligible()) {
+          const record2 = permissionStatus();
+          record2.initialize("denied");
+          return promiseResolve(record2.status);
+        }
+        const statusID = `${frameNonce}:${nextPermissionStatusID++}`;
+        const record = permissionStatus();
+        ReflectApply(mapSet, permissionStatuses, [statusID, record]);
+        return callThen(
+          requestIfAllowed("queryPermission", { statusID }),
+          (result) => {
+            if (result?.status !== "permission") {
+              ReflectApply(mapDelete, permissionStatuses, [statusID]);
+            }
+            record.initialize(isAllowedByPlatform() ? normalizedPermissionState(result?.state) : "denied");
+            return record.status;
+          },
+          () => {
+            ReflectApply(mapDelete, permissionStatuses, [statusID]);
+            record.initialize("denied");
+            return record.status;
+          }
+        );
+      };
+      const lockValue = (target, name, value) => {
+        if (!target) {
+          return false;
+        }
+        try {
+          objectDefineProperty(target, name, {
+            configurable: false,
+            enumerable: false,
+            writable: false,
+            value
+          });
+          return (
+            /** @type {Record<string, unknown>} */
+            target[name] === value
+          );
+        } catch (_2) {
+          return false;
+        }
+      };
+      const installShim = () => {
+        const nativeGeolocationPrototype = nativeGeolocation && objectGetPrototypeOf(nativeGeolocation);
+        const geolocationPrototypeLocked = !nativeGeolocation || /** @type {[string, unknown][]} */
+        [
+          ["getCurrentPosition", getCurrentPosition],
+          ["watchPosition", watchPosition],
+          ["clearWatch", clearWatch]
+        ].every(([name, value]) => lockValue(nativeGeolocationPrototype, name, value));
+        const navigatorPrototypeLocked = lockValue(globalThis.Navigator?.prototype, "geolocation", shim);
+        const navigatorLocked = lockValue(navigator, "geolocation", shim);
+        const permissionsPrototypeLocked = !nativePermissions || lockValue(objectGetPrototypeOf(nativePermissions), "query", permissionsQuery);
+        const permissionsLocked = !nativePermissions || lockValue(nativePermissions, "query", permissionsQuery);
+        if (!(navigatorLocked && (geolocationPrototypeLocked || navigatorPrototypeLocked) && permissionsPrototypeLocked && permissionsLocked)) {
+          return false;
+        }
+        const receivers = {
+          geolocationWatchResult: receiveWatchResult,
+          geolocationTerminalWatchResult: receiveTerminalWatchResult,
+          geolocationPermissionState: receivePermissionState
+        };
+        addEventListener(geolocationBridgeEvent("deliver", messageSecret2), (event) => {
+          try {
+            const delivery = customEventDetail ? JSONparse(ReflectApply(customEventDetail, event, [])) : null;
+            const receive = typeof delivery?.subscriptionName === "string" ? receivers[delivery.subscriptionName] : void 0;
+            if (receive?.(delivery.params ?? {})) {
+              ReflectApply(preventDefault, event, []);
+            }
+          } catch (_2) {
+          }
+        });
+        return true;
+      };
+      installShim();
+    }
+  };
+
+  // src/features/site-permissions-media-capture.js
+  var SitePermissionsMediaCapture = class extends ContentFeature {
+    load() {
+      const capability = this.getFeatureSetting("capability");
+      const messageSecret2 = (
+        /** @type {{ messageSecret?: unknown } | undefined} */
+        this.args?.messageSecret
+      );
+      if (typeof capability !== "string" || capability.length === 0 || typeof messageSecret2 !== "string" || messageSecret2.length === 0) {
+        return;
+      }
+      const messaging = this.messaging;
+      const toBoolean = Boolean;
+      const dispatchEventOn = EventTarget2.prototype.dispatchEvent;
+      const preventDefault = Event2.prototype.preventDefault;
+      const mediaDevices = navigator.mediaDevices;
+      const prototype = mediaDevices && objectGetPrototypeOf(mediaDevices);
+      const descriptor = prototype && getOwnPropertyDescriptor(prototype, "getUserMedia");
+      const nativeGetUserMedia = descriptor && descriptor.value;
+      const permissions = navigator.permissions;
+      const queryPermission = permissions?.query;
+      const permissionState = globalThis.PermissionStatus && getOwnPropertyDescriptor(PermissionStatus.prototype, "state")?.get;
+      if (typeof nativeGetUserMedia !== "function") {
+        return;
+      }
+      const nonce = randomHexToken();
+      if (nonce === null) {
+        return;
+      }
+      const origin = globalThis.origin;
+      const locationProtocol = globalThis.location.protocol;
+      const isSecureContext2 = globalThis.isSecureContext === true;
+      const hostname = globalThis.location.hostname.toLowerCase();
+      const isDuckAIHost = hostname === "duck.ai" || matchHostname(hostname, "duckduckgo.com");
+      const hasNonOpaqueOrigin = origin !== "null" && origin.length > 0;
+      const isSyntheticDocument = locationProtocol === "about:";
+      const isTopLevel = !isBeingFramed();
+      const ancestorOrigins = globalThis.location.ancestorOrigins;
+      const topOrigin = isTopLevel ? origin : ancestorOrigins?.[ancestorOrigins.length - 1] ?? "null";
+      const hasCrossOriginAncestor = (() => {
+        for (let index = 0; index < (ancestorOrigins?.length ?? 0); index += 1) {
+          if (ancestorOrigins[index] !== origin) {
+            return true;
+          }
+        }
+        return false;
+      })();
+      const policy = permissionsPolicy();
+      const allowsFeature = policy?.allowsFeature;
+      const hasPolicyIntrospection = typeof allowsFeature === "function";
+      const parentWindow = globalThis.parent;
+      const localPolicyAllows = (feature) => {
+        if (hasPolicyIntrospection || hasCrossOriginAncestor) {
+          return false;
+        }
+        if (isTopLevel) {
+          return true;
+        }
+        try {
+          return embeddingFrameAllows(globalThis.window, feature, { mediaCapture: true });
+        } catch (_2) {
+          return false;
+        }
+      };
+      const localCameraAllowed = localPolicyAllows("camera");
+      const localMicrophoneAllowed = localPolicyAllows("microphone");
+      const fallbackPolicyAllows = (feature) => {
+        if (!(feature === "camera" ? localCameraAllowed : localMicrophoneAllowed)) {
+          return false;
+        }
+        if (isTopLevel) {
+          return true;
+        }
+        try {
+          const question = new CustomEvent2(mediaCapturePolicyEvent(feature, messageSecret2), { cancelable: true });
+          return !ReflectApply(dispatchEventOn, parentWindow, [question]);
+        } catch (_2) {
+          return false;
+        }
+      };
+      let fallbackCameraAllowed;
+      let fallbackMicrophoneAllowed;
+      const policyAllows = (feature) => {
+        if (!hasPolicyIntrospection) {
+          if (feature === "camera") {
+            fallbackCameraAllowed ??= fallbackPolicyAllows("camera");
+            return fallbackCameraAllowed;
+          }
+          fallbackMicrophoneAllowed ??= fallbackPolicyAllows("microphone");
+          return fallbackMicrophoneAllowed;
+        }
+        try {
+          return toBoolean(ReflectApply(allowsFeature, policy, [feature]));
+        } catch (_2) {
+          return false;
+        }
+      };
+      for (
+        const feature of
+        /** @type {const} */
+        ["camera", "microphone"]
+      ) {
+        addEventListener(mediaCapturePolicyEvent(feature, messageSecret2), (event) => {
+          if (policyAllows(feature)) {
+            ReflectApply(preventDefault, event, []);
+          }
+        });
+      }
+      const delegationAllows = (features) => new Promise2((resolve) => {
+        const check = (index) => {
+          if (index === features.length) {
+            resolve(true);
+            return;
+          }
+          if (typeof queryPermission !== "function" || typeof permissionState !== "function") {
+            resolve(false);
+            return;
+          }
+          try {
+            void callThen(
+              ReflectApply(queryPermission, permissions, [{ name: features[index] }]),
+              (status) => ReflectApply(permissionState, status, []) === "denied" ? resolve(false) : check(index + 1),
+              () => resolve(false)
+            );
+          } catch (_2) {
+            resolve(false);
+          }
+        };
+        check(0);
+      });
+      let nextRequestID = 0;
+      const permissionDenied = () => new DOMException2("Permission denied", "NotAllowedError");
+      const getUserMedia = function(constraints) {
+        if (constraints === null || typeof constraints !== "object" && typeof constraints !== "function") {
+          return ReflectApply(nativeGetUserMedia, this, arguments);
+        }
+        let rawVideo;
+        let rawAudio;
+        try {
+          rawVideo = constraints.video;
+          rawAudio = constraints.audio;
+        } catch (error) {
+          return promiseReject(error);
+        }
+        const video = rawVideo === null || toBoolean(rawVideo);
+        const audio = rawAudio === null || toBoolean(rawAudio);
+        const capturedConstraints = { video: rawVideo, audio: rawAudio };
+        if (!video && !audio) {
+          return ReflectApply(nativeGetUserMedia, this, [capturedConstraints]);
+        }
+        const isEligibleContext = this === mediaDevices && hasNonOpaqueOrigin && (isDuckAIHost || isSecureContext2 && !isSyntheticDocument && (hasCrossOriginAncestor || (!video || policyAllows("camera")) && (!audio || policyAllows("microphone"))));
+        nextRequestID += 1;
+        const requestID = `${nonce}:${nextRequestID}`;
+        const post = (isEligible) => messaging.request("requestPermission", { capability, requestID, isEligible, topOrigin, video, audio });
+        let bridgePromise;
+        try {
+          bridgePromise = !isEligibleContext || !hasCrossOriginAncestor || isDuckAIHost ? post(isEligibleContext) : callThen(delegationAllows(video && audio ? ["camera", "microphone"] : [video ? "camera" : "microphone"]), post);
+        } catch (_2) {
+          return promiseReject(permissionDenied());
+        }
+        return callThen(
+          bridgePromise,
+          (reply) => {
+            if (reply && (reply.decision === "allow" || reply.decision === "bypass")) {
+              return ReflectApply(nativeGetUserMedia, this, [capturedConstraints]);
+            }
+            throw permissionDenied();
+          },
+          () => {
+            throw permissionDenied();
+          }
+        );
+      };
+      objectDefineProperty(prototype, "getUserMedia", { ...descriptor, value: getUserMedia });
+    }
+  };
+
   // ddg:platformFeatures:ddg:platformFeatures
   var ddg_platformFeatures_default = {
     ddg_feature_webDetectionMainWorld: WebDetectionMainWorld,
@@ -16805,7 +17475,9 @@ ${iframeContent}
     ddg_feature_print: print_default,
     ddg_feature_trackerProtection: tracker_protection_default,
     ddg_feature_textSelection: TextSelection,
-    ddg_feature_admiralStub: AdmiralStub
+    ddg_feature_admiralStub: AdmiralStub,
+    ddg_feature_sitePermissionsGeolocation: SitePermissionsGeolocation,
+    ddg_feature_sitePermissionsMediaCapture: SitePermissionsMediaCapture
   };
 
   // src/url-change.js
@@ -16884,7 +17556,7 @@ ${iframeContent}
     const importConfig = {
       trackerLookup: void 0,
       injectName: "apple",
-      contentScopeScriptsVersion: "24.9.0"
+      contentScopeScriptsVersion: "24.10.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

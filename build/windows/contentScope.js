@@ -2336,6 +2336,18 @@
   var Promise2 = globalThis.Promise;
   var String2 = globalThis.String;
   var Map2 = globalThis.Map;
+  var mapGet = globalThis.Map.prototype.get;
+  var mapHas = globalThis.Map.prototype.has;
+  var mapSet = globalThis.Map.prototype.set;
+  var mapDelete = globalThis.Map.prototype.delete;
+  var promiseThen = globalThis.Promise.prototype.then;
+  var promiseReject = globalThis.Promise.reject.bind(globalThis.Promise);
+  var promiseResolve = globalThis.Promise.resolve.bind(globalThis.Promise);
+  var numberToString = globalThis.Number.prototype.toString;
+  var Event2 = globalThis.Event;
+  var EventTarget2 = globalThis.EventTarget;
+  var setTimeout2 = globalThis.setTimeout.bind(globalThis);
+  var queueMicrotask = globalThis.queueMicrotask.bind(globalThis);
   var Error2 = globalThis.Error;
   var randomUUID = globalThis.crypto?.randomUUID?.bind(globalThis.crypto);
   var console2 = globalThis.console;
@@ -2422,6 +2434,9 @@
       "tabSuspension",
       "autofillPasskeys",
       "textSelection",
+      "sitePermissionsGeolocation",
+      "sitePermissionsGeolocationPolicy",
+      "sitePermissionsMediaCapture",
       "chromeWebstorePatching",
       "selectionTools",
       "segmentSkip",
@@ -2444,7 +2459,9 @@
       "print",
       "trackerProtection",
       "textSelection",
-      "admiralStub"
+      "admiralStub",
+      "sitePermissionsGeolocation",
+      "sitePermissionsMediaCapture"
     ],
     "apple-isolated": [
       "webDetection",
@@ -2466,7 +2483,8 @@
       "chromeWebstorePatching",
       "browserUiLock",
       "segmentSkip",
-      "selectionTools"
+      "selectionTools",
+      "sitePermissionsGeolocationPolicy"
     ],
     "apple-broker-protection": ["brokerProtection"],
     "apple-ai-clear": ["duckAiDataClearing"],
@@ -3113,8 +3131,12 @@
     "uaChBrands",
     "chromeWebstorePatching",
     "selectionTools",
-    "pageTranslation"
+    "pageTranslation",
     // native triggers it; runs without a config entry and on sites with protections off
+    // iOS site permissions stay inert until native code injects their settings
+    "sitePermissionsGeolocation",
+    "sitePermissionsGeolocationPolicy",
+    "sitePermissionsMediaCapture"
   ];
   var selfGatingFeatures = ["trackerProtection", "uaChBrands"];
   function isPlatformSpecificFeature(featureName) {
@@ -3731,6 +3753,19 @@
 
   // ../messaging/schema.js
   init_define_import_meta_trackerLookup();
+  function defineOwnField(target, name) {
+    const descriptor = (
+      /** @type {PropertyDescriptor} */
+      {
+        __proto__: null,
+        value: void 0,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      }
+    );
+    objectDefineProperty(target, name, descriptor);
+  }
   var RequestMessage = class {
     /**
      * @param {object} params
@@ -3742,6 +3777,11 @@
      * @internal
      */
     constructor(params) {
+      defineOwnField(this, "context");
+      defineOwnField(this, "featureName");
+      defineOwnField(this, "method");
+      defineOwnField(this, "id");
+      defineOwnField(this, "params");
       this.context = params.context;
       this.featureName = params.featureName;
       this.method = params.method;
@@ -3864,9 +3904,12 @@
      * @returns {Promise<*>}
      * @internal
      */
-    async wkSendAndWait(handler, data2) {
-      const response = await this.wkSend(handler, data2);
-      return JSONparse(response || "{}");
+    wkSendAndWait(handler, data2) {
+      try {
+        return ReflectApply(promiseThen, this.wkSend(handler, data2), [(response) => JSONparse(response || "{}")]);
+      } catch (error) {
+        return promiseReject(error);
+      }
     }
     /**
      * @param {import('../index.js').NotificationMessage} msg
@@ -3878,17 +3921,20 @@
     /**
      * @param {import('../index.js').RequestMessage} msg
      */
-    async request(msg) {
-      const data2 = await this.wkSendAndWait(msg.context, msg);
-      if (isResponseFor(msg, data2)) {
-        if (data2.result) {
-          return data2.result || {};
+    request(msg) {
+      return ReflectApply(promiseThen, this.wkSendAndWait(msg.context, msg), [
+        (data2) => {
+          if (isResponseFor(msg, data2)) {
+            if (data2.result) {
+              return data2.result || {};
+            }
+            if (data2.error) {
+              throw new Error2(data2.error.message);
+            }
+          }
+          throw new Error2("an unknown error occurred");
         }
-        if (data2.error) {
-          throw new Error2(data2.error.message);
-        }
-      }
-      throw new Error2("an unknown error occurred");
+      ]);
     }
     /**
      * Capture the `postMessage` method on each webkit messageHandler so the
@@ -3935,10 +3981,10 @@
         writable: false,
         value: (data2) => {
           if (data2 && isSubscriptionEventFor(msg, data2)) {
-            callback(data2.params);
-          } else {
-            console.warn("Received a message that did not match the subscription", data2);
+            return callback(data2.params);
           }
+          console.warn("Received a message that did not match the subscription", data2);
+          return void 0;
         }
       });
       return () => {
@@ -4597,7 +4643,7 @@
      * @return {Promise<any>}
      */
     request(name, data2 = {}) {
-      const id = globalThis?.crypto?.randomUUID?.() || name + ".response";
+      const id = randomUUID?.() || name + ".response";
       const message = new RequestMessage({
         context: this.messagingContext.context,
         featureName: this.messagingContext.featureName,
@@ -21907,7 +21953,7 @@
       if (typeof originalQuery !== "function") {
         return;
       }
-      window.navigator.permissions.query = new Proxy(originalQuery, {
+      const wrappedQuery = new Proxy(originalQuery, {
         apply: async (target, thisArg, args) => {
           this.addDebugFlag();
           const query = args[0];
@@ -21923,6 +21969,7 @@
           return Reflect.apply(target, thisArg, args);
         }
       });
+      Reflect.set(window.navigator.permissions, "query", wrappedQuery);
     }
     /**
      * Adds missing permissions API for Android WebView.
@@ -26583,7 +26630,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "windows",
-      contentScopeScriptsVersion: "24.9.0"
+      contentScopeScriptsVersion: "24.10.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

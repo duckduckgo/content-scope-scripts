@@ -42192,7 +42192,79 @@
     }
   };
 
+  // ../injected/src/captured-globals.js
+  var Set2 = globalThis.Set;
+  var Reflect2 = globalThis.Reflect;
+  var customElementsGet = globalThis.customElements?.get.bind(globalThis.customElements);
+  var customElementsDefine = globalThis.customElements?.define.bind(globalThis.customElements);
+  var numberIsFinite = Number.isFinite;
+  var numberIsNaN = Number.isNaN;
+  var objectDefineProperty = Object.defineProperty;
+  var URL2 = globalThis.URL;
+  var Proxy2 = globalThis.Proxy;
+  var functionToString = Function.prototype.toString;
+  var TypeError2 = globalThis.TypeError;
+  var Symbol2 = globalThis.Symbol;
+  var dispatchEvent = globalThis.dispatchEvent?.bind(globalThis);
+  var performanceNow = globalThis.performance?.now?.bind(globalThis.performance) ?? Date.now;
+  var addEventListener = globalThis.addEventListener?.bind(globalThis);
+  var removeEventListener = globalThis.removeEventListener?.bind(globalThis);
+  var CustomEvent2 = globalThis.CustomEvent;
+  var NodePrototype = globalThis.Node?.prototype;
+  var Promise2 = globalThis.Promise;
+  var String2 = globalThis.String;
+  var Map2 = globalThis.Map;
+  var mapGet = globalThis.Map.prototype.get;
+  var mapHas = globalThis.Map.prototype.has;
+  var mapSet = globalThis.Map.prototype.set;
+  var mapDelete = globalThis.Map.prototype.delete;
+  var promiseThen = globalThis.Promise.prototype.then;
+  var promiseReject = globalThis.Promise.reject.bind(globalThis.Promise);
+  var promiseResolve = globalThis.Promise.resolve.bind(globalThis.Promise);
+  var numberToString = globalThis.Number.prototype.toString;
+  var Event2 = globalThis.Event;
+  var EventTarget2 = globalThis.EventTarget;
+  var setTimeout2 = globalThis.setTimeout.bind(globalThis);
+  var queueMicrotask2 = globalThis.queueMicrotask.bind(globalThis);
+  var Error2 = globalThis.Error;
+  var randomUUID = globalThis.crypto?.randomUUID?.bind(globalThis.crypto);
+  var console2 = globalThis.console;
+  var consoleLog = console2.log.bind(console2);
+  var consoleWarn = console2.warn.bind(console2);
+  var consoleError = console2.error.bind(console2);
+  var TextEncoder2 = globalThis.TextEncoder;
+  var TextDecoder = globalThis.TextDecoder;
+  var Uint8Array2 = globalThis.Uint8Array;
+  var Uint16Array = globalThis.Uint16Array;
+  var Uint32Array = globalThis.Uint32Array;
+  var JSONparse = JSON.parse;
+  var atob2 = globalThis.atob?.bind(globalThis);
+  var DOMException2 = globalThis.DOMException;
+  var charCodeAt = globalThis.String.prototype.charCodeAt;
+  var ReflectDeleteProperty = Reflect2.deleteProperty.bind(Reflect2);
+  var ReflectApply = Reflect2.apply.bind(Reflect2);
+  var ReflectGet = Reflect2.get.bind(Reflect2);
+  var getRandomValues = globalThis.crypto?.getRandomValues?.bind(globalThis.crypto);
+  var generateKey = globalThis.crypto?.subtle?.generateKey?.bind(globalThis.crypto?.subtle);
+  var exportKey = globalThis.crypto?.subtle?.exportKey?.bind(globalThis.crypto?.subtle);
+  var importKey = globalThis.crypto?.subtle?.importKey?.bind(globalThis.crypto?.subtle);
+  var encrypt = globalThis.crypto?.subtle?.encrypt?.bind(globalThis.crypto?.subtle);
+  var decrypt = globalThis.crypto?.subtle?.decrypt?.bind(globalThis.crypto?.subtle);
+
   // ../messaging/schema.js
+  function defineOwnField(target, name2) {
+    const descriptor = (
+      /** @type {PropertyDescriptor} */
+      {
+        __proto__: null,
+        value: void 0,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      }
+    );
+    objectDefineProperty(target, name2, descriptor);
+  }
   var RequestMessage = class {
     /**
      * @param {object} params
@@ -42204,6 +42276,11 @@
      * @internal
      */
     constructor(params) {
+      defineOwnField(this, "context");
+      defineOwnField(this, "featureName");
+      defineOwnField(this, "method");
+      defineOwnField(this, "id");
+      defineOwnField(this, "params");
       this.context = params.context;
       this.featureName = params.featureName;
       this.method = params.method;
@@ -42258,53 +42335,6 @@
     }
     return false;
   }
-
-  // ../injected/src/captured-globals.js
-  var Set2 = globalThis.Set;
-  var Reflect2 = globalThis.Reflect;
-  var customElementsGet = globalThis.customElements?.get.bind(globalThis.customElements);
-  var customElementsDefine = globalThis.customElements?.define.bind(globalThis.customElements);
-  var numberIsFinite = Number.isFinite;
-  var numberIsNaN = Number.isNaN;
-  var objectDefineProperty = Object.defineProperty;
-  var URL2 = globalThis.URL;
-  var Proxy2 = globalThis.Proxy;
-  var functionToString = Function.prototype.toString;
-  var TypeError2 = globalThis.TypeError;
-  var Symbol2 = globalThis.Symbol;
-  var dispatchEvent = globalThis.dispatchEvent?.bind(globalThis);
-  var performanceNow = globalThis.performance?.now?.bind(globalThis.performance) ?? Date.now;
-  var addEventListener = globalThis.addEventListener?.bind(globalThis);
-  var removeEventListener = globalThis.removeEventListener?.bind(globalThis);
-  var CustomEvent2 = globalThis.CustomEvent;
-  var NodePrototype = globalThis.Node?.prototype;
-  var Promise2 = globalThis.Promise;
-  var String2 = globalThis.String;
-  var Map2 = globalThis.Map;
-  var Error2 = globalThis.Error;
-  var randomUUID = globalThis.crypto?.randomUUID?.bind(globalThis.crypto);
-  var console2 = globalThis.console;
-  var consoleLog = console2.log.bind(console2);
-  var consoleWarn = console2.warn.bind(console2);
-  var consoleError = console2.error.bind(console2);
-  var TextEncoder2 = globalThis.TextEncoder;
-  var TextDecoder = globalThis.TextDecoder;
-  var Uint8Array2 = globalThis.Uint8Array;
-  var Uint16Array = globalThis.Uint16Array;
-  var Uint32Array = globalThis.Uint32Array;
-  var JSONparse = JSON.parse;
-  var atob2 = globalThis.atob?.bind(globalThis);
-  var DOMException2 = globalThis.DOMException;
-  var charCodeAt = globalThis.String.prototype.charCodeAt;
-  var ReflectDeleteProperty = Reflect2.deleteProperty.bind(Reflect2);
-  var ReflectApply = Reflect2.apply.bind(Reflect2);
-  var ReflectGet = Reflect2.get.bind(Reflect2);
-  var getRandomValues = globalThis.crypto?.getRandomValues?.bind(globalThis.crypto);
-  var generateKey = globalThis.crypto?.subtle?.generateKey?.bind(globalThis.crypto?.subtle);
-  var exportKey = globalThis.crypto?.subtle?.exportKey?.bind(globalThis.crypto?.subtle);
-  var importKey = globalThis.crypto?.subtle?.importKey?.bind(globalThis.crypto?.subtle);
-  var encrypt = globalThis.crypto?.subtle?.encrypt?.bind(globalThis.crypto?.subtle);
-  var decrypt = globalThis.crypto?.subtle?.decrypt?.bind(globalThis.crypto?.subtle);
 
   // ../injected/src/navigator-global.js
   function ensureNavigatorDuckDuckGo({ defineProperty = objectDefineProperty } = {}) {
@@ -42370,9 +42400,12 @@
      * @returns {Promise<*>}
      * @internal
      */
-    async wkSendAndWait(handler, data2) {
-      const response = await this.wkSend(handler, data2);
-      return JSONparse(response || "{}");
+    wkSendAndWait(handler, data2) {
+      try {
+        return ReflectApply(promiseThen, this.wkSend(handler, data2), [(response) => JSONparse(response || "{}")]);
+      } catch (error) {
+        return promiseReject(error);
+      }
     }
     /**
      * @param {import('../index.js').NotificationMessage} msg
@@ -42384,17 +42417,20 @@
     /**
      * @param {import('../index.js').RequestMessage} msg
      */
-    async request(msg) {
-      const data2 = await this.wkSendAndWait(msg.context, msg);
-      if (isResponseFor(msg, data2)) {
-        if (data2.result) {
-          return data2.result || {};
+    request(msg) {
+      return ReflectApply(promiseThen, this.wkSendAndWait(msg.context, msg), [
+        (data2) => {
+          if (isResponseFor(msg, data2)) {
+            if (data2.result) {
+              return data2.result || {};
+            }
+            if (data2.error) {
+              throw new Error2(data2.error.message);
+            }
+          }
+          throw new Error2("an unknown error occurred");
         }
-        if (data2.error) {
-          throw new Error2(data2.error.message);
-        }
-      }
-      throw new Error2("an unknown error occurred");
+      ]);
     }
     /**
      * Capture the `postMessage` method on each webkit messageHandler so the
@@ -42441,10 +42477,10 @@
         writable: false,
         value: (data2) => {
           if (data2 && isSubscriptionEventFor(msg, data2)) {
-            callback(data2.params);
-          } else {
-            console.warn("Received a message that did not match the subscription", data2);
+            return callback(data2.params);
           }
+          console.warn("Received a message that did not match the subscription", data2);
+          return void 0;
         }
       });
       return () => {
@@ -42844,6 +42880,9 @@
       "tabSuspension",
       "autofillPasskeys",
       "textSelection",
+      "sitePermissionsGeolocation",
+      "sitePermissionsGeolocationPolicy",
+      "sitePermissionsMediaCapture",
       "chromeWebstorePatching",
       "selectionTools",
       "segmentSkip",
@@ -42860,7 +42899,9 @@
       "print",
       "trackerProtection",
       "textSelection",
-      "admiralStub"
+      "admiralStub",
+      "sitePermissionsGeolocation",
+      "sitePermissionsMediaCapture"
     ],
     "apple-isolated": [
       "webDetection",
@@ -42882,7 +42923,8 @@
       "chromeWebstorePatching",
       "browserUiLock",
       "segmentSkip",
-      "selectionTools"
+      "selectionTools",
+      "sitePermissionsGeolocationPolicy"
     ],
     "apple-broker-protection": ["brokerProtection"],
     "apple-ai-clear": ["duckAiDataClearing"],
@@ -43312,7 +43354,7 @@
      * @return {Promise<any>}
      */
     request(name2, data2 = {}) {
-      const id = globalThis?.crypto?.randomUUID?.() || name2 + ".response";
+      const id = randomUUID?.() || name2 + ".response";
       const message = new RequestMessage({
         context: this.messagingContext.context,
         featureName: this.messagingContext.featureName,
