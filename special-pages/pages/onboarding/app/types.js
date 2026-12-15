@@ -33,6 +33,7 @@ import { useContext } from 'preact/hooks';
  *   | AddressBarModeStep
  *   | SearchOrChatStep
  *   | TopSitesPickerStep
+ *   | DownloadReasonStep
  * } Step
  * @typedef {Record<Step['id'], Step>} StepDefinitions
  * @typedef {{ kind: 'info'; id: 'welcome' }} WelcomeStep
@@ -45,13 +46,16 @@ import { useContext } from 'preact/hooks';
  * @typedef {{ kind: 'info'; id: 'addressBarMode' }} AddressBarModeStep
  * @typedef {{ kind: 'info'; id: 'searchOrChat' }} SearchOrChatStep
  * @typedef {{ kind: 'info'; id: 'topSitesPicker'; sites: TopSitesPickerSite[]; existingFavorites: string[] }} TopSitesPickerStep
+ * @typedef {{ kind: 'info'; id: 'downloadReason' }} DownloadReasonStep
  * @typedef {import('../types/onboarding.ts').TopSitesPickerSite} TopSitesPickerSite
+ * @typedef {import('../types/onboarding.ts').DownloadReason} DownloadReason
  */
 
 /** @type {Step['id'][]} */
 export const EVERY_PAGE_ID = [
     'welcome',
     'getStarted',
+    'downloadReason',
     'systemSettings',
     'makeDefaultSingle',
     'duckPlayerSingle',
@@ -68,6 +72,7 @@ export const EVERY_PAGE_ID = [
 export const STEPS_ORDER = [
     'welcome',
     'getStarted',
+    'downloadReason',
     'makeDefaultSingle',
     'systemSettings',
     'duckPlayerSingle',
@@ -78,7 +83,7 @@ export const STEPS_ORDER = [
 ];
 
 /** @type {Step['id'][]} */
-const OPT_IN_STEPS = ['topSitesPicker', 'searchOrChat'];
+const OPT_IN_STEPS = ['downloadReason', 'topSitesPicker', 'searchOrChat'];
 
 /**
  * Today's onboarding. Used when native doesn't send `steps`, so it never includes steps a client must opt into.
@@ -113,6 +118,9 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @property {Partial<Record<SystemValueId, SystemValue>>} values
  * @property {Record<SystemValueId, UIValue>} UIValues
  * @property {OverlayId|null} overlay
+ * @property {import('./paths.js').ReasonPaths<Step['id']>} reasonPaths - the known reasons and their steps; empty outside the segmented flow
+ * @property {DownloadReason | null} downloadReason - the reason picked, or the only one native sent
+ * @property {Partial<import('./step-requests.js').StepData>} stepData - answers to the requests sent before showing a step
  */
 
 /**
@@ -128,8 +136,9 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  *   | ShowOverlayEvent
  *   | DismissOverlayEvent
  *   | ConfigUpdateEvent
- *   | TopSitesPickerAskEvent
- *   | TopSitesPickerAnswerEvent
+ *   | PrepareNextEvent
+ *   | NextPreparedEvent
+ *   | ChooseDownloadReasonEvent
  *   | TelemetryEvent
  *   | RequestChromeExtensionEvent
  *   | SetOnboardingInstallOptionsEvent
@@ -148,8 +157,9 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @typedef {{ kind: "show-overlay"; overlay: OverlayId }} ShowOverlayEvent
  * @typedef {{ kind: "dismiss-overlay" }} DismissOverlayEvent
  * @typedef {{ kind: "config-update"; stepDefinitions?: Record<string, any>; exclude?: Step['id'][] }} ConfigUpdateEvent
- * @typedef {{ kind: "top-sites-picker-ask" }} TopSitesPickerAskEvent
- * @typedef {{ kind: "top-sites-picker-answer"; show: boolean; existingFavorites?: string[] }} TopSitesPickerAnswerEvent
+ * @typedef {{ kind: "prepare-next" }} PrepareNextEvent - the next step's request is in flight
+ * @typedef {{ kind: "next-prepared" } & import('./step-requests.js').PreparedNext} NextPreparedEvent
+ * @typedef {{ kind: "choose-download-reason"; reason: DownloadReason }} ChooseDownloadReasonEvent
  * @typedef {{ kind: "telemetry"; attributes: import('../types/onboarding.ts').TelemetryEvent['attributes'] }} TelemetryEvent
  * @typedef {{ kind: "request-chrome-extension" }} RequestChromeExtensionEvent
  * @typedef {{ kind: "set-onboarding-install-options"; payload: import('../types/onboarding.ts').OnboardingInstallOptions }} SetOnboardingInstallOptionsEvent

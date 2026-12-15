@@ -31,6 +31,8 @@ export class OnboardingPage {
             requestDockOptIn: {},
             requestImport: { enabled: true },
             shouldShowTopSitesPicker: { show: true },
+            requestSearchOrChatMode: { mode: 'both' },
+            setDownloadReason: {},
             stepCompleted: {},
             telemetryEvent: {},
             setAdBlocking: {},
@@ -79,6 +81,14 @@ export class OnboardingPage {
      */
     withTopSitesPickerAnswer(answer) {
         this.defaultResponses = { ...this.defaultResponses, shouldShowTopSitesPicker: answer };
+        this.mocks.defaultResponses(this.defaultResponses);
+    }
+
+    /**
+     * @param {import('../types/onboarding.ts').SearchOrChatMode} answer
+     */
+    withSearchOrChatModeAnswer(answer) {
+        this.defaultResponses = { ...this.defaultResponses, requestSearchOrChatMode: answer };
         this.mocks.defaultResponses(this.defaultResponses);
     }
 
