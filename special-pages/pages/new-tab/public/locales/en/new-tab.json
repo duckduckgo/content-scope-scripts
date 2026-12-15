@@ -293,9 +293,9 @@
     "title": "{types} or {last}",
     "note": "List of supported file formats in an unsupported-file-type error. {types} contains every format except the final one, separated by commas. {last} is the final format. Example: PNG, JPG, WebP or PDF."
   },
-  "omnibar_attachmentsUnavailable": {
-    "title": "Attachments are temporarily unavailable. Please try again later.",
-    "description": "Shown when file attachments are temporarily unavailable."
+  "omnibar_featureUnavailable": {
+    "title": "This feature is temporarily unavailable. Please try again later.",
+    "note": "Notice shown when a Duck.ai feature is temporarily unavailable and the user can try again later."
   },
   "omnibar_attachmentMessageTooLong": {
     "title": "That message is too long to send with attachments.",

@@ -393,7 +393,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
         fileUnsupported: supportedTypes
             ? t('omnibar_attachmentFileUnsupported', { types: supportedTypes })
             : t('omnibar_attachmentFileUnsupportedGeneric'),
-        attachmentsUnavailable: t('omnibar_attachmentsUnavailable'),
+        attachmentsUnavailable: t('omnibar_featureUnavailable'),
     };
     /** @type {NoticePresentation[]} */
     const notices = error
