@@ -18152,7 +18152,7 @@ function load(args) {
   const importConfig = {
     trackerLookup: void 0,
     injectName: "apple-isolated",
-    contentScopeScriptsVersion: "24.11.0"
+    contentScopeScriptsVersion: "24.12.0"
   };
   const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
   const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

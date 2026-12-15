@@ -4206,6 +4206,12 @@ body[data-rebrand=true] [data-theme=light] .NextSteps_card {
   max-height: 100%;
   object-fit: contain;
 }
+.NextStepsListCard_sized {
+  width: calc(var(--card-image-size) * var(--px-in-rem));
+  height: calc(var(--card-image-size) * var(--px-in-rem));
+  max-width: none;
+  max-height: none;
+}
 .NextStepsListCard_content {
   flex: 3;
   display: flex;
@@ -4321,7 +4327,7 @@ body[data-rebrand=true] .NextStepsListCard_imageContainer {
   min-height: 0;
   min-width: 0;
 }
-body[data-rebrand=true] .NextStepsListCard_image {
+body[data-rebrand=true] .NextStepsListCard_image:not(.NextStepsListCard_sized) {
   height: auto;
   max-height: var(--next-steps-list-rebrand-illustration-size);
   width: auto;

@@ -8837,6 +8837,7 @@
         dismissBtn: "NextStepsListCard_dismissBtn",
         imageContainer: "NextStepsListCard_imageContainer",
         image: "NextStepsListCard_image",
+        sized: "NextStepsListCard_sized",
         content: "NextStepsListCard_content",
         title: "NextStepsListCard_title",
         description: "NextStepsListCard_description",
@@ -8849,11 +8850,34 @@
   });
 
   // pages/new-tab/app/next-steps-list/components/NextStepsListCard.js
-  function CardBody({ title, description, primaryButtonText, secondaryButtonText, imageSrc, onPrimaryClick, onSecondaryClick }) {
+  function CardBody({
+    title,
+    description,
+    primaryButtonText,
+    secondaryButtonText,
+    imageSrc,
+    fallbackImageSrc,
+    imageSize,
+    onPrimaryClick,
+    onSecondaryClick
+  }) {
     const platformName = usePlatformName();
     const primaryButton = /* @__PURE__ */ k(Button, { className: (0, import_classnames9.default)(NextStepsListCard_default.actionButton, NextStepsListCard_default.primaryButton), variant: "accentBrand", size: "lg", onClick: onPrimaryClick }, primaryButtonText);
     const secondaryButton = /* @__PURE__ */ k(Button, { className: (0, import_classnames9.default)(NextStepsListCard_default.actionButton, NextStepsListCard_default.secondaryButton), variant: "standard", size: "lg", onClick: onSecondaryClick }, secondaryButtonText);
-    return /* @__PURE__ */ k(S, null, /* @__PURE__ */ k("div", { class: NextStepsListCard_default.imageContainer }, imageSrc && /* @__PURE__ */ k("img", { src: imageSrc, alt: "", class: NextStepsListCard_default.image })), /* @__PURE__ */ k("div", { class: NextStepsListCard_default.content }, /* @__PURE__ */ k("h3", { class: NextStepsListCard_default.title }, title), /* @__PURE__ */ k("p", { class: NextStepsListCard_default.description }, description), /* @__PURE__ */ k("div", { class: NextStepsListCard_default.buttonRow }, platformName === "windows" ? /* @__PURE__ */ k(S, null, primaryButton, secondaryButton) : /* @__PURE__ */ k(S, null, secondaryButton, primaryButton))));
+    return /* @__PURE__ */ k(S, null, /* @__PURE__ */ k("div", { class: NextStepsListCard_default.imageContainer }, imageSrc && /* @__PURE__ */ k(CardImage, { key: imageSrc, src: imageSrc, fallbackSrc: fallbackImageSrc, size: imageSize })), /* @__PURE__ */ k("div", { class: NextStepsListCard_default.content }, /* @__PURE__ */ k("h3", { class: NextStepsListCard_default.title }, title), /* @__PURE__ */ k("p", { class: NextStepsListCard_default.description }, description), /* @__PURE__ */ k("div", { class: NextStepsListCard_default.buttonRow }, platformName === "windows" ? /* @__PURE__ */ k(S, null, primaryButton, secondaryButton) : /* @__PURE__ */ k(S, null, secondaryButton, primaryButton))));
+  }
+  function CardImage({ src, fallbackSrc, size }) {
+    const [failed, setFailed] = d2(false);
+    return /* @__PURE__ */ k(
+      "img",
+      {
+        src: failed && fallbackSrc ? fallbackSrc : src,
+        alt: "",
+        class: (0, import_classnames9.default)(NextStepsListCard_default.image, size && NextStepsListCard_default.sized),
+        style: size ? { "--card-image-size": size } : void 0,
+        onError: () => setFailed(true)
+      }
+    );
   }
   function NextStepsListBubbleHeader() {
     const { t: t4 } = useTypedTranslationWith(
@@ -8883,6 +8907,8 @@
     primaryButtonText,
     secondaryButtonText,
     imageSrc,
+    fallbackImageSrc,
+    imageSize,
     nextCard,
     onPrimaryAction,
     onSecondaryAction
@@ -8911,7 +8937,9 @@
         description,
         primaryButtonText,
         secondaryButtonText,
-        imageSrc
+        imageSrc,
+        fallbackImageSrc,
+        imageSize
       });
       if (nextCard) {
         setPromotingCard(nextCard);
@@ -8926,7 +8954,9 @@
         description: nextCard.description,
         primaryButtonText: nextCard.primaryButtonText,
         secondaryButtonText: nextCard.secondaryButtonText,
-        imageSrc: nextCard.imageSrc
+        imageSrc: nextCard.imageSrc,
+        fallbackImageSrc: nextCard.fallbackImageSrc,
+        imageSize: nextCard.imageSize
       }
     ))), promotingCard && /* @__PURE__ */ k("div", { key: `promoting-${promotingCard.itemId}`, class: (0, import_classnames9.default)(NextStepsListCard_default.card, NextStepsListCard_default.promoting) }, /* @__PURE__ */ k(
       CardBody,
@@ -8935,7 +8965,9 @@
         description: promotingCard.description,
         primaryButtonText: promotingCard.primaryButtonText,
         secondaryButtonText: promotingCard.secondaryButtonText,
-        imageSrc: promotingCard.imageSrc
+        imageSrc: promotingCard.imageSrc,
+        fallbackImageSrc: promotingCard.fallbackImageSrc,
+        imageSize: promotingCard.imageSize
       }
     )), dismissingCard && /* @__PURE__ */ k("div", { key: `dismissing-${dismissingCard.itemId}`, class: (0, import_classnames9.default)(NextStepsListCard_default.card, NextStepsListCard_default.dismissing) }, /* @__PURE__ */ k(
       CardBody,
@@ -8944,7 +8976,9 @@
         description: dismissingCard.description,
         primaryButtonText: dismissingCard.primaryButtonText,
         secondaryButtonText: dismissingCard.secondaryButtonText,
-        imageSrc: dismissingCard.imageSrc
+        imageSrc: dismissingCard.imageSrc,
+        fallbackImageSrc: dismissingCard.fallbackImageSrc,
+        imageSize: dismissingCard.imageSize
       }
     )), /* @__PURE__ */ k(
       "div",
@@ -8963,6 +8997,8 @@
           primaryButtonText,
           secondaryButtonText,
           imageSrc,
+          fallbackImageSrc,
+          imageSize,
           onPrimaryClick: isTransitioning ? void 0 : onPrimaryAction,
           onSecondaryClick: isTransitioning ? void 0 : handleSecondaryAction
         }
@@ -8987,12 +9023,15 @@
 
   // pages/new-tab/app/next-steps-list/next-steps-list.data.js
   function getIconPath(iconName, theme, isRebrandEnabled = false) {
+    if (singleIconPaths[iconName]) {
+      return singleIconPaths[iconName];
+    }
     if (isRebrandEnabled && rebrandIconPaths[iconName]) {
       return rebrandIconPaths[iconName];
     }
     return `./next-steps-list/${iconName}-${theme}.png`;
   }
-  var variants2, rebrandIconPaths;
+  var variants2, singleIconPaths, rebrandIconPaths;
   var init_next_steps_list_data = __esm({
     "pages/new-tab/app/next-steps-list/next-steps-list.data.js"() {
       "use strict";
@@ -9076,7 +9115,28 @@
           title: t4("nextStepsList_sync_title"),
           summary: t4("nextStepsList_sync_summary"),
           actionText: t4("nextStepsList_sync_actionText")
+        }),
+        /** @param {(translationId: keyof enStrings) => string} t */
+        passwordManagerDiscover: (t4) => ({
+          id: "passwordManagerDiscover",
+          icon: "extensions",
+          imageSize: 112,
+          title: t4("nextStepsList_passwordManagerDiscover_title"),
+          summary: t4("nextStepsList_passwordManagerDiscover_summary"),
+          actionText: t4("nextStepsList_passwordManagerDiscover_actionText")
+        }),
+        /** @param {(translationId: keyof enStrings) => string} t */
+        passwordManagerInstall: (t4) => ({
+          id: "passwordManagerInstall",
+          icon: "extensions",
+          imageSize: 80,
+          title: t4("nextStepsList_passwordManagerInstall_title"),
+          summary: t4("nextStepsList_passwordManagerInstall_summary"),
+          actionText: t4("nextStepsList_passwordManagerInstall_actionText")
         })
+      };
+      singleIconPaths = {
+        extensions: "./icons/Extension-Feature-112.svg"
       };
       rebrandIconPaths = {
         "add-dock": "./icons/Dock-Add-Mac-96.svg",
@@ -9106,22 +9166,28 @@
     const theme = themeSignal.value;
     const useRebrandAssets = useNewTabPageRebranding();
     if (state.status === "ready" && state.data.content && state.data.content.length > 0) {
-      const items = state.data.content.filter((x5) => x5.id in variants2);
+      const items = state.data.content.filter(
+        (x5) => x5.id in variants2 && (x5.id !== "passwordManagerInstall" || x5.replacements?.extensionName && x5.replacements?.browserName)
+      );
       if (items.length === 0) return null;
+      const translatorFor = (item) => (id) => t4(id, item.replacements);
       const displayedItemId = items[0].id;
-      const { title, summary, actionText, icon } = variants2[displayedItemId](t4);
+      const { title, summary, actionText, icon, imageSize } = variants2[displayedItemId](translatorFor(items[0]));
       const iconPath = getIconPath(icon, theme, useRebrandAssets);
       let nextCard = null;
       if (items.length > 1) {
         const nextItemId = items[1].id;
-        const nextVariant = variants2[nextItemId](t4);
+        const nextVariant = variants2[nextItemId](translatorFor(items[1]));
+        const nextIconPath = getIconPath(nextVariant.icon, theme, useRebrandAssets);
         nextCard = {
           itemId: nextItemId,
           title: nextVariant.title,
           description: nextVariant.summary,
           primaryButtonText: nextVariant.actionText,
           secondaryButtonText: t4("nextStepsList_maybeLater"),
-          imageSrc: getIconPath(nextVariant.icon, theme, useRebrandAssets)
+          imageSrc: items[1].iconUri || nextIconPath,
+          fallbackImageSrc: nextIconPath,
+          imageSize: nextVariant.imageSize
         };
       }
       return /* @__PURE__ */ k(
@@ -9132,7 +9198,9 @@
           description: summary,
           primaryButtonText: actionText,
           secondaryButtonText: t4("nextStepsList_maybeLater"),
-          imageSrc: iconPath,
+          imageSrc: items[0].iconUri || iconPath,
+          fallbackImageSrc: iconPath,
+          imageSize,
           nextCard,
           onPrimaryAction: () => action(displayedItemId),
           onSecondaryAction: () => dismiss(displayedItemId)
@@ -40436,6 +40504,30 @@
       title: "Sync Now",
       note: "Button text of the Next Steps List card for syncing data across devices"
     },
+    nextStepsList_passwordManagerDiscover_title: {
+      title: "Add your password manager",
+      note: "Title of the Next Steps List card that points to the password manager extensions DuckDuckGo supports"
+    },
+    nextStepsList_passwordManagerDiscover_summary: {
+      title: "Extensions like 1Password now work in DuckDuckGo.",
+      note: "Summary of the Next Steps List card that points to the password manager extensions DuckDuckGo supports. 1Password is a product name and must not be translated."
+    },
+    nextStepsList_passwordManagerDiscover_actionText: {
+      title: "View Extensions",
+      note: "Button text of the Next Steps List card that opens the browser's Extensions settings"
+    },
+    nextStepsList_passwordManagerInstall_title: {
+      title: "You used {extensionName} in {browserName}",
+      note: "Title of the Next Steps List card shown when a password manager extension was found in another browser. {extensionName} is the extension name, e.g. 1Password. {browserName} is the browser name, e.g. Chrome."
+    },
+    nextStepsList_passwordManagerInstall_summary: {
+      title: "Want to install it here too?",
+      note: "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser"
+    },
+    nextStepsList_passwordManagerInstall_actionText: {
+      title: "Add Extension",
+      note: "Button text of the Next Steps List card that opens the password manager extension's store page"
+    },
     nextSteps_sectionTitle: {
       title: "Next Steps",
       note: "Text that goes in the Next Steps bubble above the first card"
@@ -45419,6 +45511,25 @@
     }
   };
 
+  // pages/new-tab/app/next-steps-list/mocks/passwordManagerInstall.data.js
+  var passwordManagerInstallExamples = {
+    onePassword: {
+      replacements: { extensionName: "1Password", browserName: "Chrome" },
+      iconUri: "https://staticcdn.duckduckgo.com/d5c04536-5379-4709-8d19-d13fdd456ff6/extensions/onepassword-80.png"
+    },
+    bitwarden: {
+      replacements: { extensionName: "Bitwarden", browserName: "Firefox" },
+      iconUri: "https://staticcdn.duckduckgo.com/d5c04536-5379-4709-8d19-d13fdd456ff6/extensions/bitwarden-80.png"
+    },
+    broken_icon: {
+      replacements: { extensionName: "Bitwarden", browserName: "Firefox" },
+      iconUri: "./icons/does-not-exist.png"
+    },
+    no_icon: {
+      replacements: { extensionName: "Bitwarden", browserName: "Firefox" }
+    }
+  };
+
   // pages/new-tab/app/protections/mocks/protections.mocks.js
   var protectionsMocks = {
     empty: {
@@ -47021,10 +47132,13 @@ This is placeholder content used by the NTP mock transport so the attach-tabs fe
             const ids = nextStepsIds.length > 0 ? nextStepsIds : nextStepsListIds;
             if (ids.length) {
               data2 = {
-                content: ids.map((id) => ({ id: (
-                  /** @type {any} */
-                  id
-                ) }))
+                content: ids.map((id) => ({
+                  id: (
+                    /** @type {any} */
+                    id
+                  ),
+                  ...id === "passwordManagerInstall" && passwordManagerInstallExamples[url7.searchParams.get("pm-install") ?? "onePassword"]
+                }))
               };
               write("nextSteps_data", data2);
             }

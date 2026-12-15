@@ -1,1 +1,1 @@
-- Run site permission features in SVG documents (#3189)
+- Next Step Cards: Password Manager Extensions (#3317)
