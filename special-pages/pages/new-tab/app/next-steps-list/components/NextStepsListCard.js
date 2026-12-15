@@ -84,10 +84,14 @@ function CardBody({
  */
 function CardImage({ src, fallbackSrc, size }) {
     const [failed, setFailed] = useState(false);
-    // A set size wins over the deck's image cap, so a larger image overflows its column evenly instead of shrinking
-    const style = size ? { width: size, height: size, maxWidth: 'none', maxHeight: 'none' } : undefined;
     return (
-        <img src={failed && fallbackSrc ? fallbackSrc : src} alt="" class={styles.image} style={style} onError={() => setFailed(true)} />
+        <img
+            src={failed && fallbackSrc ? fallbackSrc : src}
+            alt=""
+            class={cn(styles.image, size && styles.sized)}
+            style={size ? { '--card-image-size': size } : undefined}
+            onError={() => setFailed(true)}
+        />
     );
 }
 
