@@ -489,6 +489,21 @@ test.describe('onboarding v4', () => {
             ]);
         });
 
+        test('A reason with no step the page can show counts as unknown', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons({
+                privateAIChat: { steps: ['aiModel', 'newTabMode'] },
+                noAI: { steps: ['customize'] },
+            });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s customize a few things…' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'noAI' } },
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'customize' } },
+            ]);
+        });
+
         test.describe('With two or more known reasons', () => {
             const reasons = {
                 blockAds: { steps: ['searchOrChat', 'addressBarMode'] },

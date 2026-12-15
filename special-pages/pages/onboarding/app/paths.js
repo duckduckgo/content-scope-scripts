@@ -46,11 +46,12 @@ export function parseReasonPaths(downloadReasonPaths, { order, before }) {
 }
 
 /**
- * The reasons in `reasonPaths`, in the page's order.
+ * The reasons in `reasonPaths` that have a step to show, in the page's order.
+ * A reason whose path is empty is left out, since picking it would lead nowhere.
  *
  * @param {ReasonPaths<string>} reasonPaths
  * @return {DownloadReason[]}
  */
 export function knownReasons(reasonPaths) {
-    return DOWNLOAD_REASONS.filter((reason) => reasonPaths[reason]);
+    return DOWNLOAD_REASONS.filter((reason) => reasonPaths[reason]?.length);
 }
