@@ -562,7 +562,26 @@ test.describe('onboarding v4', () => {
                 ]);
             });
 
-            test('When requestSearchOrChatMode gets no answer, searchOrChat still shows after the timeout', async ({
+            for (const { mode, heading, tabs, placeholder } of [
+                { mode: 'search', heading: 'Now, try a private search!', tabs: [], placeholder: 'Search Privately' },
+                { mode: 'duckAi', heading: /Try a search or AI chat/, tabs: ['Ask AI'], placeholder: 'Ask anything privately' },
+                { mode: 'both', heading: /Try a search or AI chat/, tabs: ['Search'], placeholder: 'Search Privately' },
+            ]) {
+                test(`searchOrChat follows native’s ${mode} mode`, async ({ page }, workerInfo) => {
+                    const onboarding = OnboardingV4Page.create(page, workerInfo);
+                    onboarding.withSearchOrChatModeAnswer({ mode: /** @type {any} */ (mode) });
+                    await onboarding.goToGetStartedWithReasons(reasons);
+                    await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                    await page.getByRole('button', { name: 'Block ads' }).click();
+                    await page.getByRole('button', { name: 'Next' }).click();
+
+                    await page.getByRole('heading', { name: heading }).waitFor({ timeout: 1000 });
+                    await expect(page.getByRole('tab', { selected: true })).toHaveText(tabs);
+                    await expect(page.getByRole('textbox', { name: placeholder })).toBeVisible();
+                });
+            }
+
+            test('When requestSearchOrChatMode gets no answer, searchOrChat shows search only after the timeout', async ({
                 page,
             }, workerInfo) => {
                 test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
@@ -573,7 +592,9 @@ test.describe('onboarding v4', () => {
                 await page.getByRole('button', { name: 'Block ads' }).click();
                 await page.getByRole('button', { name: 'Next' }).click();
 
-                await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 4000 });
+                // The `search` fallback leaves Duck.ai out
+                await page.getByRole('heading', { name: 'Now, try a private search!' }).waitFor({ timeout: 4000 });
+                await expect(page.getByRole('tab')).toHaveCount(0);
                 const sent = await onboarding.sentMessages(['stepCompleted']);
                 expect(sent[sent.length - 1]).toEqual({ method: 'stepCompleted', params: { id: 'addressBarMode', next: 'searchOrChat' } });
             });

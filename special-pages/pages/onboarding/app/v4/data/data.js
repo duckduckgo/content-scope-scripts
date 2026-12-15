@@ -175,16 +175,25 @@ export const stepsConfig = {
     },
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t, globalState, submitQuery, onTitleComplete }) => {
-        // "Search Only" on addressBarMode leaves Duck.ai out. If that step wasn't shown, offer both.
+        // In the segmented flow native picks the mode: `search` leaves Duck.ai out, `duckAi` starts on Ask AI.
+        // "Search Only" on addressBarMode leaves Duck.ai out too. Without either, offer both.
+        const nativeMode = globalState.stepData.searchOrChat?.mode;
         /** @type {import('../../types').SearchOrChatVariant} */
-        const variant = globalState.values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
+        const variant =
+            nativeMode === 'search' || globalState.values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
         const title = variant === 'searchOnly' ? t('searchOrChat_searchOnly_title') : t('searchOrChat_title');
         return {
             topBubble: {
                 content: <StepHeader title={title} onTitleComplete={onTitleComplete} />,
             },
             bottomBubble: {
-                content: <SearchOrChatContent variant={variant} submitQuery={submitQuery} />,
+                content: (
+                    <SearchOrChatContent
+                        variant={variant}
+                        initialMode={variant === 'searchAndDuckAi' && nativeMode === 'duckAi' ? 'duckAi' : 'search'}
+                        submitQuery={submitQuery}
+                    />
+                ),
             },
         };
     },

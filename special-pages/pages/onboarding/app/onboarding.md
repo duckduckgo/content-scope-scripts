@@ -95,6 +95,8 @@ When the request fails, times out or the answer isn't usable:
 - `requestAISearchSettings` and `requestAdBlockingSettings`: the page shows the step with the design's starting values.
 - `requestSearchOrChatMode`: the page uses `search`.
 
+On `searchOrChat`, `search` shows search alone, with no Ask AI tab. `duckAi` shows both tabs and starts on Ask AI, and `both` starts on Search. After Search Only on `addressBarMode`, the page shows search alone whatever the mode.
+
 Outside the segmented flow, the page doesn't send these requests.
 
 ### `requestSetAsDefault`

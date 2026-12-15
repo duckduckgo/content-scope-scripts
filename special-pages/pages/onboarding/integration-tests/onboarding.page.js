@@ -85,6 +85,14 @@ export class OnboardingPage {
     }
 
     /**
+     * @param {import('../types/onboarding.ts').SearchOrChatMode} answer
+     */
+    withSearchOrChatModeAnswer(answer) {
+        this.defaultResponses = { ...this.defaultResponses, requestSearchOrChatMode: answer };
+        this.mocks.defaultResponses(this.defaultResponses);
+    }
+
+    /**
      * Push an onConfigUpdate subscription event (e.g. stepDefinitions.customize.rows for integration tests).
      * @param {{ stepDefinitions?: Record<string, any>; exclude?: string[] }} payload
      */
