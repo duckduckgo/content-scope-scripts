@@ -18138,19 +18138,24 @@ img { display: block; width: 16px; height: 16px; }
   var alwaysInitFeatures = /* @__PURE__ */ new Set(["cookie"]);
   var performanceMonitor = new PerformanceMonitor();
   var isHTMLDocument = document instanceof HTMLDocument || document instanceof XMLDocument && document.createElement("div") instanceof HTMLDivElement;
+  var isSVGDocument = document instanceof XMLDocument && document.contentType === "image/svg+xml" && document.documentElement?.localName === "svg" && document.documentElement.namespaceURI === "http://www.w3.org/2000/svg";
+  var svgFeatures = /* @__PURE__ */ new Set(["sitePermissionsGeolocation", "sitePermissionsMediaCapture", "sitePermissionsGeolocationPolicy"]);
   function load(args) {
     const mark = performanceMonitor.mark("load");
-    if (!isHTMLDocument) {
+    if (!isHTMLDocument && !isSVGDocument) {
       return;
     }
     const importConfig = {
       trackerLookup: void 0,
       injectName: "apple-isolated",
-      contentScopeScriptsVersion: "24.10.0"
+      contentScopeScriptsVersion: "24.11.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
     for (const featureName of bundledFeatureNames) {
+      if (!isHTMLDocument && !svgFeatures.has(featureName)) {
+        continue;
+      }
       if (featuresToLoad.includes(featureName)) {
         const ContentFeature2 = ddg_platformFeatures_default["ddg_feature_" + featureName];
         if (!ContentFeature2) {
@@ -18178,7 +18183,7 @@ img { display: block; width: 16px; height: 16px; }
   async function init(args) {
     const mark = performanceMonitor.mark("init");
     initArgs = args;
-    if (!isHTMLDocument) {
+    if (!isHTMLDocument && !isSVGDocument) {
       return;
     }
     if (args.messageSecret) {

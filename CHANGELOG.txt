@@ -1,1 +1,1 @@
-- Bundle iOS site permission scripts as content-scope features (#3180)
+- Run site permission features in SVG documents (#3189)
