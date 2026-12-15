@@ -7,6 +7,7 @@
 
 /**
  * Every download reason the page has a card for, in the order it shows them.
+ * Native picks which of these appear, through `init.paths.downloadReason`; the page owns this order, as it does `STEPS_ORDER`.
  * @type {DownloadReason[]}
  */
 export const DOWNLOAD_REASONS = ['browserPrivately', 'privateAIChat', 'noAI', 'blockAds'];
