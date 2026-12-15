@@ -267,6 +267,26 @@ export class OnboardingV4Page extends OnboardingPage {
         await page.getByRole('textbox').waitFor({ timeout: 1000 });
     }
 
+    /**
+     * Opens getStarted with downloadReason in steps and the given reasons in `paths.downloadReason`.
+     * @param {Record<string, { steps: string[] }>} downloadReasonPaths
+     * @param {{ steps?: string[] }} [options]
+     */
+    async goToGetStartedWithReasons(downloadReasonPaths, { steps = ['welcome', 'getStarted', 'downloadReason'] } = {}) {
+        this.withInitData({ stepDefinitions: null, steps, paths: { downloadReason: downloadReasonPaths } });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'getStarted' });
+    }
+
+    /**
+     * The named messages the page sent, in the order it sent them.
+     * @param {string[]} names
+     */
+    async sentMessages(names) {
+        const calls = await this.mocks.outgoing({ names });
+        return calls.map((call) => ({ method: call.payload.method, params: call.payload.params }));
+    }
+
     async hasAdditionalInformationV4() {
         const { page } = this;
         await expect(page.getByText('Set things up just the way you want.')).toBeVisible();
