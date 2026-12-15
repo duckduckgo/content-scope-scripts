@@ -17303,7 +17303,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: void 0,
       injectName: "android",
-      contentScopeScriptsVersion: "24.8.0"
+      contentScopeScriptsVersion: "24.9.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

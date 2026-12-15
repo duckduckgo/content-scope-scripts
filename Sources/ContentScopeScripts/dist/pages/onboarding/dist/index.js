@@ -18465,6 +18465,99 @@
     return x2(SettingsContext).typingEffect;
   }
 
+  // pages/onboarding/app/step-requests.js
+  var SKIP = { show: false };
+  var isBoolean = (value2) => typeof value2 === "boolean";
+  var STEP_REQUESTS = {
+    topSitesPicker: {
+      // native enrols the user in the picker experiment when asked
+      segmentedOnly: false,
+      ask: (messaging2) => messaging2.shouldShowTopSitesPicker(),
+      parse: (answer) => {
+        if (answer?.show !== true) return SKIP;
+        return {
+          show: true,
+          data: { existingFavorites: Array.isArray(answer.existingFavorites) ? answer.existingFavorites : void 0 }
+        };
+      },
+      fallback: SKIP
+    },
+    aiModel: {
+      segmentedOnly: true,
+      ask: (messaging2) => messaging2.requestAIModels(),
+      parse: (answer) => Array.isArray(answer?.models) && answer.models.length > 0 ? { show: true, data: answer } : null,
+      fallback: SKIP
+    },
+    aiSearchSettings: {
+      segmentedOnly: true,
+      ask: (messaging2) => messaging2.requestAISearchSettings(),
+      parse: (answer) => isBoolean(answer?.searchAssist) && isBoolean(answer?.hideAIImages) ? { show: true, data: answer } : null,
+      // the noAI defaults, which the design starts from
+      fallback: { show: true, data: { searchAssist: false, hideAIImages: true } }
+    },
+    adBlocking: {
+      segmentedOnly: true,
+      ask: (messaging2) => messaging2.requestAdBlockingSettings(),
+      parse: (answer) => isBoolean(answer?.youTubeAdBlocking) && isBoolean(answer?.cookiePopUpProtection) && isBoolean(answer?.acceptSomeCookies) ? { show: true, data: answer } : null,
+      // the blockAds defaults, which the design starts from
+      fallback: { show: true, data: { youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false } }
+    },
+    searchOrChat: {
+      segmentedOnly: true,
+      ask: (messaging2) => messaging2.requestSearchOrChatMode(),
+      parse: (answer) => ["search", "duckAi", "both"].includes(answer?.mode) ? { show: true, data: answer } : null,
+      // the one mode that can't show AI to someone who just turned it off
+      fallback: { show: true, data: { mode: "search" } }
+    }
+  };
+  var STEP_REQUEST_TIMEOUT_MS = 2e3;
+  function stepRequestFor(id, segmented) {
+    const request = STEP_REQUESTS[
+      /** @type {keyof StepData} */
+      id
+    ];
+    if (!request) return null;
+    if (request.segmentedOnly && !segmented) return null;
+    return request;
+  }
+  async function askStep(id, request, messaging2, timeoutMs) {
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
+    });
+    try {
+      const answer = await Promise.race([request.ask(messaging2), timeout]);
+      if (answer === TIMED_OUT) {
+        console.warn(`the ${id} request got no answer within ${timeoutMs}ms, using its fallback`);
+        return request.fallback;
+      }
+      return request.parse(answer) ?? request.fallback;
+    } catch (e3) {
+      console.warn(`the ${id} request failed, using its fallback`, e3);
+      return request.fallback;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  var TIMED_OUT = /* @__PURE__ */ Symbol("timed out");
+  async function prepareNextStep({ order, from, segmented, messaging: messaging2, timeoutMs = STEP_REQUEST_TIMEOUT_MS }) {
+    const skipped = [];
+    for (const id of order.slice(order.indexOf(from) + 1)) {
+      const request = stepRequestFor(id, segmented);
+      if (!request) return { skipped, next: id, data: {} };
+      const answer = await askStep(
+        /** @type {keyof StepData} */
+        id,
+        request,
+        messaging2,
+        timeoutMs
+      );
+      if (answer.show) return { skipped, next: id, data: { [id]: answer.data } };
+      skipped.push(id);
+    }
+    return { skipped, next: null, data: {} };
+  }
+
   // pages/onboarding/app/global.js
   var GlobalContext = X(
     /** @type {GlobalState} */
@@ -18488,13 +18581,22 @@
         }
       }
       let nextOrder = state.order;
+      let nextReasonPaths = state.reasonPaths;
       if (action.exclude) {
-        nextOrder = state.order.filter((id) => id === state.activeStep || !action.exclude?.includes(id));
+        const exclude = action.exclude;
+        nextOrder = state.order.filter((id) => id === state.activeStep || !exclude.includes(id));
+        nextReasonPaths = Object.fromEntries(
+          Object.entries(state.reasonPaths).map(([reason, steps]) => [
+            reason,
+            steps.filter((id) => id === state.activeStep || !exclude.includes(id))
+          ])
+        );
       }
       return {
         ...state,
         stepDefinitions: nextStepDefs,
         order: nextOrder,
+        reasonPaths: nextReasonPaths,
         step: nextStepDefs[state.activeStep] ?? state.step
       };
     }
@@ -18502,8 +18604,14 @@
       case "idle": {
         switch (action.kind) {
           case "update-system-value":
-          case "top-sites-picker-ask": {
+          case "prepare-next": {
             return { ...state, status: { kind: "executing", action } };
+          }
+          case "choose-download-reason": {
+            const path = state.reasonPaths[action.reason];
+            if (state.activeStep !== "downloadReason" || !path) return state;
+            const order = [...state.order.slice(0, state.order.indexOf("downloadReason") + 1), ...path];
+            return { ...state, order, nextStep: path[0], downloadReason: action.reason };
           }
           case "error-boundary": {
             return { ...state, status: { kind: "fatal", action } };
@@ -18554,9 +18662,9 @@
         }
       }
       case "executing": {
-        if (state.status.action.kind === "top-sites-picker-ask") {
-          if (action.kind !== "top-sites-picker-answer") return state;
-          return { ...applyTopSitesPickerAnswer(state, action), status: { kind: "idle" } };
+        if (state.status.action.kind === "prepare-next") {
+          if (action.kind !== "next-prepared") return state;
+          return { ...applyPreparedNext(state, action), status: { kind: "idle" } };
         }
         switch (action.kind) {
           case "telemetry":
@@ -18618,21 +18726,29 @@
     }
     return state;
   }
-  function applyTopSitesPickerAnswer(state, action) {
-    if (!action.show) {
-      return { ...state, order: state.order.filter((id) => id !== "topSitesPicker") };
-    }
-    const topSitesPicker = state.stepDefinitions.topSitesPicker;
-    if (!action.existingFavorites || topSitesPicker?.id !== "topSitesPicker") return state;
-    return {
+  function applyPreparedNext(state, action) {
+    const next = {
       ...state,
-      stepDefinitions: {
-        ...state.stepDefinitions,
-        topSitesPicker: { ...topSitesPicker, existingFavorites: action.existingFavorites }
-      }
+      order: state.order.filter((id) => !action.skipped.includes(id)),
+      stepData: { ...state.stepData, ...action.data }
+    };
+    const existingFavorites = action.data.topSitesPicker?.existingFavorites;
+    const topSitesPicker = state.stepDefinitions.topSitesPicker;
+    if (!existingFavorites || topSitesPicker?.id !== "topSitesPicker") return next;
+    return {
+      ...next,
+      stepDefinitions: { ...state.stepDefinitions, topSitesPicker: { ...topSitesPicker, existingFavorites } }
     };
   }
-  function GlobalProvider({ order, children, stepDefinitions: stepDefinitions2, messaging: messaging2, firstPage = "welcome" }) {
+  function GlobalProvider({
+    order,
+    children,
+    stepDefinitions: stepDefinitions2,
+    messaging: messaging2,
+    firstPage = "welcome",
+    reasonPaths = {},
+    downloadReason = null
+  }) {
     const [state, dispatch] = y2(reducer, {
       status: { kind: "idle" },
       order,
@@ -18644,6 +18760,9 @@
       activeStepVisible: false,
       exiting: false,
       overlay: null,
+      reasonPaths,
+      downloadReason,
+      stepData: {},
       values: {},
       UIValues: {
         dock: "idle",
@@ -18663,23 +18782,32 @@
     const platform = usePlatformName();
     const proxy = q2(
       (msg) => {
-        if (msg.kind === "advance" && nextStepId(state.order, state.activeStep) === "topSitesPicker") {
-          dispatch({ kind: "top-sites-picker-ask" });
-          askTopSitesPicker(messaging2).then((answer) => {
-            const nextOrder = answer.show ? state.order : state.order.filter((id) => id !== "topSitesPicker");
-            dispatch({ kind: "top-sites-picker-answer", ...answer });
-            if (nextStepId(nextOrder, state.activeStep) === null) {
+        if (msg.kind === "advance" && state.downloadReason && entersPath(state)) {
+          messaging2.setDownloadReason({ reason: state.downloadReason });
+        }
+        const segmented = state.downloadReason !== null;
+        const upcoming = nextStepId(state.order, state.activeStep);
+        if (msg.kind === "advance" && upcoming && stepRequestFor(upcoming, segmented)) {
+          dispatch({ kind: "prepare-next" });
+          prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging: messaging2 }).then((prepared) => {
+            dispatch({ kind: "next-prepared", ...prepared });
+            if (prepared.next === null) {
               messaging2.dismissToAddressBar();
               return;
             }
             dispatch({ kind: "advance" });
-            reportStepCompleted(state, nextOrder, messaging2);
-          }).catch((e3) => console.warn("handling the picker answer failed", e3));
+            reportStepCompleted(
+              state,
+              /** @type {import('./types').Step['id']} */
+              prepared.next,
+              messaging2
+            );
+          }).catch((e3) => console.warn("preparing the next step failed", e3));
           return;
         }
         dispatch(msg);
         if (msg.kind === "advance") {
-          reportStepCompleted(state, state.order, messaging2);
+          reportStepCompleted(state, upcoming, messaging2);
         }
         if (msg.kind === "show-overlay" && msg.overlay === "dock-instructions") {
           messaging2.telemetryEvent({ attributes: { name: "dock_instructions_shown" } });
@@ -18758,35 +18886,18 @@
   function nextStepId(order, activeStep) {
     return order[order.indexOf(activeStep) + 1] ?? null;
   }
-  function reportStepCompleted(state, order, messaging2) {
-    const next = nextStepId(order, state.activeStep);
+  function entersPath(state) {
+    const path = state.downloadReason ? state.reasonPaths[state.downloadReason] ?? [] : [];
+    const beforePath = state.order.filter((id) => !path.includes(id));
+    return beforePath[beforePath.length - 1] === state.activeStep;
+  }
+  function reportStepCompleted(state, next, messaging2) {
     messaging2.stepCompleted({ id: state.activeStep, next });
     if (next) {
       const nextStepDef = state.stepDefinitions[next];
       if (nextStepDef?.kind === "settings" && nextStepDef.rows[0]) {
         messaging2.telemetryEvent({ attributes: { name: "row_shown", value: nextStepDef.rows[0] } });
       }
-    }
-  }
-  var PICKER_ANSWER_TIMEOUT_MS = 2e3;
-  async function askTopSitesPicker(messaging2, timeoutMs = PICKER_ANSWER_TIMEOUT_MS) {
-    let timer;
-    const timeout = new Promise((resolve) => {
-      timer = setTimeout(() => resolve(null), timeoutMs);
-    });
-    try {
-      const answer = await Promise.race([messaging2.shouldShowTopSitesPicker(), timeout]);
-      if (answer === null) console.warn(`shouldShowTopSitesPicker got no answer within ${timeoutMs}ms, skipping the picker`);
-      if (answer?.show !== true) return { show: false };
-      return {
-        show: true,
-        existingFavorites: Array.isArray(answer.existingFavorites) ? answer.existingFavorites : void 0
-      };
-    } catch (e3) {
-      console.warn("shouldShowTopSitesPicker failed, skipping the picker", e3);
-      return { show: false };
-    } finally {
-      clearTimeout(timer);
     }
   }
   async function handleSystemSettingUpdate(action, messaging2, platform) {
@@ -20265,6 +20376,7 @@
   var EVERY_PAGE_ID = [
     "welcome",
     "getStarted",
+    "downloadReason",
     "systemSettings",
     "makeDefaultSingle",
     "duckPlayerSingle",
@@ -20276,6 +20388,7 @@
   var STEPS_ORDER = [
     "welcome",
     "getStarted",
+    "downloadReason",
     "makeDefaultSingle",
     "systemSettings",
     "duckPlayerSingle",
@@ -20284,7 +20397,7 @@
     "addressBarMode",
     "searchOrChat"
   ];
-  var OPT_IN_STEPS = ["topSitesPicker", "searchOrChat"];
+  var OPT_IN_STEPS = ["downloadReason", "topSitesPicker", "searchOrChat"];
   var ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
   function useTypedTranslation() {
     return {
@@ -20413,6 +20526,7 @@
   var backgroundForStep = {
     welcome: "background-01",
     getStarted: "background-01",
+    downloadReason: "background-01",
     makeDefaultSingle: "background-01",
     systemSettings: "background-02",
     duckPlayerSingle: "background-02",
@@ -22268,13 +22382,10 @@
       { label: t3("searchOrChat_surpriseMe"), query: `!image ${t3("searchOrChat_searchSurpriseQuery")}`, icon: "surprise" }
     ];
   }
-  function SearchOrChatContent({ variant, submitQuery }) {
+  function SearchOrChatContent({ variant, initialMode = "search", submitQuery }) {
     const { t: t3 } = useTypedTranslation();
     const { activeStepVisible } = useGlobalState();
-    const [mode, setMode] = d2(
-      /** @type {QueryMode} */
-      "search"
-    );
+    const [mode, setMode] = d2(initialMode);
     const [text2, setText] = d2("");
     const [submitted, setSubmitted] = d2(false);
     const inputRef = A2(
@@ -22515,6 +22626,55 @@
     ));
   }
 
+  // pages/onboarding/app/paths.js
+  var DOWNLOAD_REASONS_ORDER = ["browserPrivately", "privateAIChat", "noAI", "blockAds"];
+  function parseReasonPaths(downloadReasonPaths, { order, before }) {
+    if (!downloadReasonPaths || typeof downloadReasonPaths !== "object") return {};
+    const result = {};
+    for (const [reason, path] of Object.entries(downloadReasonPaths)) {
+      if (!DOWNLOAD_REASONS_ORDER.includes(
+        /** @type {DownloadReason} */
+        reason
+      )) {
+        console.warn("ignoring unknown download reason:", reason);
+        continue;
+      }
+      const steps = Array.isArray(path?.steps) ? path.steps : [];
+      const unknown = steps.filter((id) => !order.includes(
+        /** @type {StepId} */
+        id
+      ));
+      if (unknown.length > 0) console.warn(`ignoring unknown steps in the ${reason} path:`, unknown);
+      result[
+        /** @type {DownloadReason} */
+        reason
+      ] = order.filter((id) => steps.includes(id) && !before.includes(id));
+    }
+    return result;
+  }
+  function knownReasons(reasonPaths) {
+    return DOWNLOAD_REASONS_ORDER.filter((reason) => reasonPaths[reason]?.length);
+  }
+
+  // pages/onboarding/app/v4/components/DownloadReasonContent.js
+  var PLACEHOLDER_LABELS = {
+    browserPrivately: "Browse privately",
+    privateAIChat: "Private AI chat",
+    noAI: "Search without AI",
+    blockAds: "Block ads"
+  };
+  function DownloadReasonContent({ chooseDownloadReason, advance }) {
+    const { reasonPaths } = useGlobalState();
+    const chosen = A2(false);
+    const choose = (reason) => {
+      if (chosen.current) return;
+      chosen.current = true;
+      chooseDownloadReason(reason);
+      advance();
+    };
+    return /* @__PURE__ */ k(Container, null, knownReasons(reasonPaths).map((reason) => /* @__PURE__ */ k(Button, { key: reason, variant: "secondary", onClick: () => choose(reason) }, PLACEHOLDER_LABELS[reason])));
+  }
+
   // pages/onboarding/app/v4/data/data.js
   var stepsConfig = {
     welcome: ({ advance }) => {
@@ -22605,6 +22765,18 @@
         bounceKey: `${activeStep}-${activeRow}`
       };
     },
+    // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
+    // The title is a stand-in until the Download reason screen brings the design and translated copy.
+    downloadReason: ({ enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+      return {
+        topBubble: {
+          content: /* @__PURE__ */ k(StepHeader, { title: "Set things up your way", onTitleComplete })
+        },
+        bottomBubble: {
+          content: /* @__PURE__ */ k(DownloadReasonContent, { chooseDownloadReason, advance: enqueueNext })
+        }
+      };
+    },
     topSitesPicker: ({ t: t3, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
       const { order, activeStep } = globalState;
       const step = (
@@ -22645,14 +22817,22 @@
     },
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t: t3, globalState, submitQuery, onTitleComplete }) => {
-      const variant = globalState.values["address-bar-mode"]?.enabled === false ? "searchOnly" : "searchAndDuckAi";
+      const nativeMode = globalState.stepData.searchOrChat?.mode;
+      const variant = nativeMode === "search" || globalState.values["address-bar-mode"]?.enabled === false ? "searchOnly" : "searchAndDuckAi";
       const title = variant === "searchOnly" ? t3("searchOrChat_searchOnly_title") : t3("searchOrChat_title");
       return {
         topBubble: {
           content: /* @__PURE__ */ k(StepHeader, { title, onTitleComplete })
         },
         bottomBubble: {
-          content: /* @__PURE__ */ k(SearchOrChatContent, { variant, submitQuery })
+          content: /* @__PURE__ */ k(
+            SearchOrChatContent,
+            {
+              variant,
+              initialMode: variant === "searchAndDuckAi" && nativeMode === "duckAi" ? "duckAi" : "search",
+              submitQuery
+            }
+          )
         }
       };
     }
@@ -22791,6 +22971,10 @@
       id: "searchOrChat",
       kind: "info"
     },
+    downloadReason: {
+      id: "downloadReason",
+      kind: "info"
+    },
     topSitesPicker: {
       id: "topSitesPicker",
       kind: "info",
@@ -22848,9 +23032,10 @@
   };
 
   // pages/onboarding/app/v4/hooks/useStepConfig.js
-  var STEPS_WITHOUT_PROGRESS = ["welcome", "getStarted", "searchOrChat"];
-  function calculateProgress(order, activeStep) {
-    const progressSteps = order.filter((id) => !STEPS_WITHOUT_PROGRESS.includes(id));
+  var STEPS_WITHOUT_PROGRESS = ["welcome", "getStarted", "downloadReason", "searchOrChat"];
+  function calculateProgress({ order, activeStep, downloadReason, reasonPaths }) {
+    const path = downloadReason ? reasonPaths[downloadReason] : null;
+    const progressSteps = order.filter((id) => !STEPS_WITHOUT_PROGRESS.includes(id) && (!path || path.includes(id)));
     return {
       current: progressSteps.indexOf(activeStep) + 1,
       total: progressSteps.length
@@ -22862,8 +23047,8 @@
     const isShortViewport = useMediaQuery("(max-height: 549px)");
     const dispatch = x2(GlobalDispatch);
     const { t: t3 } = useTypedTranslation();
-    const { order, activeStep } = globalState;
-    const progress = calculateProgress(order, activeStep);
+    const { activeStep } = globalState;
+    const progress = calculateProgress(globalState);
     const advance = () => {
       dispatch({ kind: "advance" });
     };
@@ -22872,6 +23057,7 @@
     const submitQuery = (params) => dispatch({ kind: "submit-query", params });
     const addFavorites = (params) => dispatch({ kind: "add-favorites", params });
     const onTitleComplete = () => dispatch({ kind: "title-complete" });
+    const chooseDownloadReason = (reason) => dispatch({ kind: "choose-download-reason", reason });
     const updateSystemValue = (id, payload, current) => dispatch({
       kind: "update-system-value",
       id,
@@ -22889,6 +23075,7 @@
       submitQuery,
       addFavorites,
       onTitleComplete,
+      chooseDownloadReason,
       updateSystemValue,
       isShortViewport
     };
@@ -23071,6 +23258,8 @@
      * @param {import('./types.js').Step['id']} [params.first] - choose which screen to start on
      * @param {import('./types.js').StepDefinitions} [params.stepDefinitions] - individual data for each step, eg: which rows to show
      * @param {'title'|null} [params.typingEffect] - typing effect variant for titles
+     * @param {import('./paths.js').ReasonPaths<import('./types.js').Step['id']>} [params.reasonPaths] - the known download reasons and their steps
+     * @param {import('./types.js').DownloadReason | null} [params.downloadReason] - set when native sent a single reason
      */
     constructor({
       platform = { name: "macos" },
@@ -23079,7 +23268,9 @@
       first = "welcome",
       exclude = [],
       hasSteps = false,
-      typingEffect = "title"
+      typingEffect = "title",
+      reasonPaths = {},
+      downloadReason = null
     } = {}) {
       this.platform = platform;
       this.order = order;
@@ -23088,6 +23279,8 @@
       this.exclude = exclude;
       this.hasSteps = hasSteps;
       this.typingEffect = typingEffect;
+      this.reasonPaths = reasonPaths;
+      this.downloadReason = downloadReason;
     }
     withPlatformName(name2) {
       const valid = ["windows", "macos", "ios", "android"];
@@ -23147,6 +23340,33 @@
       const order = STEPS_ORDER.filter((id) => steps.includes(id));
       if (order.length === 0) return this;
       return new _Settings({ ...this, order, exclude: [], hasSteps: true });
+    }
+    /**
+     * Sets up the segmented flow from `init.paths.downloadReason`, when `downloadReason` is in the order:
+     * - no known reason: today's onboarding, without the reason screen
+     * - one: no reason screen; that reason's steps follow straight on
+     * - two or more: the reason screen ends the order, and picking a reason adds its steps
+     *
+     * @param {import('../types/onboarding.ts').Paths | null | undefined} paths
+     * @return {Settings}
+     */
+    withPaths(paths) {
+      const at = this.order.indexOf("downloadReason");
+      if (at === -1) return this;
+      const before = this.order.slice(0, at);
+      const reasonPaths = parseReasonPaths(paths?.downloadReason, {
+        order: STEPS_ORDER.slice(STEPS_ORDER.indexOf("downloadReason") + 1),
+        before
+      });
+      const reasons = knownReasons(reasonPaths);
+      if (reasons.length === 0) {
+        return new _Settings({ ...this, order: this.order.filter((id) => id !== "downloadReason") });
+      }
+      if (reasons.length === 1) {
+        const [reason] = reasons;
+        return new _Settings({ ...this, order: [...before, ...reasonPaths[reason] ?? []], reasonPaths, downloadReason: reason });
+      }
+      return new _Settings({ ...this, order: [...before, "downloadReason"], reasonPaths });
     }
     /**
      * @param {string[]|null|undefined} exclude
@@ -23214,8 +23434,12 @@
       if (!stepDefinitions2) return this;
       if (!Object.keys(stepDefinitions2)?.length) return this;
       const nextSteps = { ...this.stepDefinitions };
+      const pathSteps = Object.values(this.reasonPaths).flat();
       for (const [key2, value2] of Object.entries(stepDefinitions2 || {})) {
         if (!this.order.includes(
+          /** @type {any} */
+          key2
+        ) && !pathSteps.includes(
           /** @type {any} */
           key2
         )) {
@@ -23261,7 +23485,7 @@
       console.error("Could not load locale", environment.locale, e3);
       return onboarding_default;
     });
-    const settings = new Settings().withPlatformName(baseEnvironment2.injectName).withPlatformName(init2.platform?.name).withPlatformName(baseEnvironment2.urlParams.get("platform")).withSteps(init2.steps).withSteps(environment.urlParams.getAll("steps")).withStepDefinitions(init2.stepDefinitions).withResolvedSiteUrls({ locale: environment.locale, region: environment.urlParams.get("region") ?? init2.region }).withExcludedScreens(init2.exclude).withExcludedScreens(environment.urlParams.getAll("exclude")).withFirst(environment.urlParams.get("page")).withTypingEffect(environment.urlParams.get("typingEffect"));
+    const settings = new Settings().withPlatformName(baseEnvironment2.injectName).withPlatformName(init2.platform?.name).withPlatformName(baseEnvironment2.urlParams.get("platform")).withSteps(init2.steps).withSteps(environment.urlParams.getAll("steps")).withPaths(init2.paths).withStepDefinitions(init2.stepDefinitions).withResolvedSiteUrls({ locale: environment.locale, region: environment.urlParams.get("region") ?? init2.region }).withExcludedScreens(init2.exclude).withExcludedScreens(environment.urlParams.getAll("exclude")).withFirst(environment.urlParams.get("page")).withTypingEffect(environment.urlParams.get("typingEffect"));
     const root2 = document.querySelector("#app");
     if (!root2) throw new Error("could not render, root element missing");
     if (environment.display === "app") {
@@ -23272,7 +23496,9 @@
             messaging: onboarding2,
             order: settings.order,
             stepDefinitions: settings.stepDefinitions,
-            firstPage: settings.first
+            firstPage: settings.first,
+            reasonPaths: settings.reasonPaths,
+            downloadReason: settings.downloadReason
           },
           /* @__PURE__ */ k(App, null, environment.env === "development" && /* @__PURE__ */ k(SkipLink, null))
         )))),
@@ -23579,6 +23805,29 @@
      */
     shouldShowTopSitesPicker() {
       return this.messaging.request("shouldShowTopSitesPicker");
+    }
+    /**
+     * Native stores the reason and applies its defaults.
+     * @param {import('../types/onboarding.ts').SetDownloadReason} params
+     */
+    setDownloadReason(params) {
+      this.messaging.notify("setDownloadReason", params);
+    }
+    /** @returns {Promise<import('../types/onboarding.ts').AIModels>} */
+    requestAIModels() {
+      return this.messaging.request("requestAIModels");
+    }
+    /** @returns {Promise<import('../types/onboarding.ts').AISearchSettings>} */
+    requestAISearchSettings() {
+      return this.messaging.request("requestAISearchSettings");
+    }
+    /** @returns {Promise<import('../types/onboarding.ts').AdBlockingSettings>} */
+    requestAdBlockingSettings() {
+      return this.messaging.request("requestAdBlockingSettings");
+    }
+    /** @returns {Promise<import('../types/onboarding.ts').SearchOrChatMode>} */
+    requestSearchOrChatMode() {
+      return this.messaging.request("requestSearchOrChatMode");
     }
     /**
      * Sent when the user wants to set DuckDuckGo as their default browser. The UI will remain
