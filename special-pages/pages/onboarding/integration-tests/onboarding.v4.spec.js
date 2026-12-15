@@ -504,6 +504,24 @@ test.describe('onboarding v4', () => {
             ]);
         });
 
+        test('When a config update excludes the path step the user is on, Next doesn’t send the reason again', async ({
+            page,
+        }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons({ noAI: { steps: ['addressBarMode', 'searchOrChat'] } });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+
+            await onboarding.pushConfigUpdate({ exclude: ['addressBarMode'] });
+            await expect(page.getByText('1 of 1')).toBeVisible();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Try a search or AI chat' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setDownloadReason'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'noAI' } },
+            ]);
+        });
+
         test.describe('With two or more known reasons', () => {
             const reasons = {
                 blockAds: { steps: ['searchOrChat', 'addressBarMode'] },

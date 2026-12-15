@@ -42,8 +42,12 @@ export function reducer(state, action) {
             const exclude = action.exclude;
             // Keep the active step so advancing from it still finds the next one
             nextOrder = state.order.filter((id) => id === state.activeStep || !exclude.includes(id));
+            // Paths keep it too, so they agree with the order on which step is active
             nextReasonPaths = Object.fromEntries(
-                Object.entries(state.reasonPaths).map(([reason, steps]) => [reason, steps.filter((id) => !exclude.includes(id))]),
+                Object.entries(state.reasonPaths).map(([reason, steps]) => [
+                    reason,
+                    steps.filter((id) => id === state.activeStep || !exclude.includes(id)),
+                ]),
             );
         }
         return {
