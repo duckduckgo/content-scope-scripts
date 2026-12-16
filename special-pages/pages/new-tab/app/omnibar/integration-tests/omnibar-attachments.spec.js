@@ -916,6 +916,36 @@ test.describe('omnibar file attachment', () => {
         await expect(omnibar.chatSubmitButton()).toBeEnabled();
     });
 
+    test('shows the Windows picker size error alongside the file privacy notice', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxFileSizeMB': '1',
+                'omnibar.showAttachmentPrivacyDisclaimer': 'true',
+                'omnibar.enableAttachTabs': 'true',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.fileInput().setInputFiles({ name: 'small.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        const privacy = page.locator('#omnibar-attachment-privacy-disclaimer');
+        await expect(privacy).toBeVisible();
+        await omnibar.attachMenuButton().click();
+        const picker = page.waitForEvent('filechooser');
+        await page.getByRole('menuitem', { name: 'Add Images or PDFs' }).click();
+        await (
+            await picker
+        ).setFiles({ name: 'downloaded.pdf', mimeType: 'application/octet-stream', buffer: Buffer.alloc(2 * 1024 * 1024) });
+        await expect(page.getByRole('alert')).toHaveText('This file is too large. The maximum file size is 1MB.');
+        await expect(privacy).toBeVisible();
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        const [event] = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 1 });
+        expect(event.payload.params).toEqual({ error: 'fileTooLarge', reason: 'size_exceeded' });
+    });
+
     test('reports when the server cannot accept file attachments', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.openPage({

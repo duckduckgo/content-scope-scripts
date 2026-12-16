@@ -34,7 +34,7 @@ export function visibleAttachmentError(ranked, hasRequired, now) {
     const hasPersistent = ranked.some((error) => error.active === true);
     for (let index = ranked.length - 1; index >= 0; index--) {
         const error = ranked[index];
-        if (hasRequired && !hasPersistent && error.id !== 'pageFileTooLarge') continue;
+        if (hasRequired && !hasPersistent && error.id !== 'pageFileTooLarge' && error.id !== 'fileTooLarge') continue;
         if (error.expiresAt > now) return error;
     }
     return undefined;
