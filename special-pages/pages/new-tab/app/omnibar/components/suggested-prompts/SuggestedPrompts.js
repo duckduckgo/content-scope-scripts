@@ -59,6 +59,7 @@ const TABS = [
  * @param {boolean} [props.enableVoiceChatAccess] - Adds a Voice Chat chip, shown on narrow windows only.
  * @param {import('preact').RefObject<HTMLDivElement>} [props.containerRef] - Lets the omnibar treat focus in the chips as its own.
  * @param {(event: FocusEvent) => void} [props.onBlurCapture]
+ * @param {boolean} [props.contextualPromptsShown] - The composer's contextual prompt chips are showing, so only How Duck.ai Works stays.
  */
 export function SuggestedPrompts({
     onSubmit,
@@ -67,6 +68,7 @@ export function SuggestedPrompts({
     enableVoiceChatAccess = false,
     containerRef: providedRef,
     onBlurCapture,
+    contextualPromptsShown = false,
 }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
@@ -91,7 +93,9 @@ export function SuggestedPrompts({
     const containerRef = providedRef ?? ownRef;
     const fileInputRef = useRef(/** @type {HTMLInputElement|null} */ (null));
 
-    const tabs = canGenerateImages ? TABS : TABS.filter((tab) => tab.id !== 'create-image');
+    const tabs = TABS.filter((tab) =>
+        contextualPromptsShown ? tab.id === 'how-duckai-works' : canGenerateImages || tab.id !== 'create-image',
+    );
     const { activeTabId, renderedTabId, panelExiting, swap, openTab, close, handleTabKeyDown, tabRef, endPanelExit, endSwap } =
         useSuggestedPromptTabs({ tabIds: tabs.map((tab) => tab.id), containerRef });
 

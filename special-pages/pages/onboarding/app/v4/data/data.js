@@ -12,6 +12,7 @@ import { FadeTransition } from '../components/FadeTransition';
 import { DockInstructionsContent } from '../components/DockInstructionsContent';
 import { SearchOrChatContent } from '../components/SearchOrChatContent';
 import { TopSitesPickerContent } from '../components/TopSitesPickerContent';
+import { DownloadReasonContent } from '../components/DownloadReasonContent';
 
 /**
  * This sets up individual steps in the v4 (bubbles) version of onboarding
@@ -123,6 +124,18 @@ export const stepsConfig = {
             bounceKey: `${activeStep}-${activeRow}`,
         };
     },
+    // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
+    // The title is a stand-in until the Download reason screen brings the design and translated copy.
+    downloadReason: ({ enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+        return {
+            topBubble: {
+                content: <StepHeader title="Set things up your way" onTitleComplete={onTitleComplete} />,
+            },
+            bottomBubble: {
+                content: <DownloadReasonContent chooseDownloadReason={chooseDownloadReason} advance={enqueueNext} />,
+            },
+        };
+    },
     topSitesPicker: ({ t, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
         const { order, activeStep } = globalState;
         const step = /** @type {import('../../types').TopSitesPickerStep} */ (globalState.step);
@@ -162,16 +175,25 @@ export const stepsConfig = {
     },
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t, globalState, submitQuery, onTitleComplete }) => {
-        // "Search Only" on addressBarMode leaves Duck.ai out. If that step wasn't shown, offer both.
+        // In the segmented flow native picks the mode: `search` leaves Duck.ai out, `duckAi` starts on Ask AI.
+        // "Search Only" on addressBarMode leaves Duck.ai out too. Without either, offer both.
+        const nativeMode = globalState.stepData.searchOrChat?.mode;
         /** @type {import('../../types').SearchOrChatVariant} */
-        const variant = globalState.values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
+        const variant =
+            nativeMode === 'search' || globalState.values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
         const title = variant === 'searchOnly' ? t('searchOrChat_searchOnly_title') : t('searchOrChat_title');
         return {
             topBubble: {
                 content: <StepHeader title={title} onTitleComplete={onTitleComplete} />,
             },
             bottomBubble: {
-                content: <SearchOrChatContent variant={variant} submitQuery={submitQuery} />,
+                content: (
+                    <SearchOrChatContent
+                        variant={variant}
+                        initialMode={variant === 'searchAndDuckAi' && nativeMode === 'duckAi' ? 'duckAi' : 'search'}
+                        submitQuery={submitQuery}
+                    />
+                ),
             },
         };
     },
@@ -324,6 +346,10 @@ export const stepDefinitions = {
     },
     searchOrChat: {
         id: 'searchOrChat',
+        kind: 'info',
+    },
+    downloadReason: {
+        id: 'downloadReason',
         kind: 'info',
     },
     topSitesPicker: {

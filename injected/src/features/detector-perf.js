@@ -22,6 +22,16 @@ const DEFAULT_COMBINED_THRESHOLDS_MS = [100, 250, 500];
 const DEFAULT_MAX_SEVERE_PER_PAGE = 10;
 
 /**
+ * Breakage reports travel in a URL of limited length, and an entry for every
+ * detector that ran would take most of it. Reports therefore list only
+ * detectors whose total time in the frame reached the minimum, slowest first,
+ * up to the cap. Remote config can change both; a cap of 0 leaves detector
+ * timing out of breakage reports.
+ */
+const DEFAULT_BREAKAGE_REPORT_MAX_DETECTORS = 5;
+const DEFAULT_BREAKAGE_REPORT_MIN_TOTAL_MS = 8;
+
+/**
  * Detector group and detailed identities use alphanumeric segments separated
  * by `.`, `_` or `-`. Group names appear in periodic event names, while exact
  * config IDs appear in breakage reports and single-run severe-event data.
@@ -54,6 +64,7 @@ const DEBUG_STATS_EVENT_TYPE = `${EVENT_PREFIX}DebugStats`;
 
 /**
  * @typedef {{ runs: number, totalMs: number, worstMs: number }} DetectorStats
+ * @typedef {{ combinedTotalMs: number, detectorsRan: number, detectors: Record<string, DetectorStats> }} BreakageReportStats
  * @typedef {{ singleRunThresholdsMs: number[], totalPerPageThresholdsMs: number[] }} DetectorThresholds
  * @typedef {'single' | 'total' | 'combined'} SevereKind
  */
@@ -140,7 +151,7 @@ function roundMs(ms) {
  * production builds).
  */
 export default class DetectorPerf extends ContentFeature {
-    _exposedMethods = this._declareExposedMethods(['record', 'getStats']);
+    _exposedMethods = this._declareExposedMethods(['record', 'getStats', 'getBreakageReportStats']);
 
     /**
      * `detectorPerf` is bundled as a platform-specific dependency so it remains
@@ -195,6 +206,12 @@ export default class DetectorPerf extends ContentFeature {
     /** @type {number} */
     #maxSeverePerPage = DEFAULT_MAX_SEVERE_PER_PAGE;
 
+    /** @type {number} */
+    #breakageReportMaxDetectors = DEFAULT_BREAKAGE_REPORT_MAX_DETECTORS;
+
+    /** @type {number} */
+    #breakageReportMinTotalMs = DEFAULT_BREAKAGE_REPORT_MIN_TOTAL_MS;
+
     /**
      * Severe emissions in this frame, kept only under the debug flag for the
      * debug stats broadcast. Empty in production.
@@ -206,6 +223,7 @@ export default class DetectorPerf extends ContentFeature {
         if (!hasOwnProperty.call(this.featureSettings ?? {}, this.name)) return;
         this.#active = true;
         this._readThresholdSettings();
+        this._readBreakageReportSettings();
 
         // Page denominator: this top frame was observed, even if no detector
         // ever runs. Fired at init like every other event fires at occurrence,
@@ -266,6 +284,18 @@ export default class DetectorPerf extends ContentFeature {
         const maxSevere = this.getFeatureSetting('maxSeverePerPage');
         if (typeof maxSevere === 'number' && Number.isFinite(maxSevere) && maxSevere > 0) {
             this.#maxSeverePerPage = Math.floor(maxSevere);
+        }
+    }
+
+    _readBreakageReportSettings() {
+        const maxDetectors = this.getFeatureSetting('breakageReportMaxDetectors');
+        if (typeof maxDetectors === 'number' && Number.isFinite(maxDetectors) && maxDetectors >= 0) {
+            this.#breakageReportMaxDetectors = Math.floor(maxDetectors);
+        }
+
+        const minTotalMs = this.getFeatureSetting('breakageReportMinTotalMs');
+        if (typeof minTotalMs === 'number' && Number.isFinite(minTotalMs) && minTotalMs >= 0) {
+            this.#breakageReportMinTotalMs = minTotalMs;
         }
     }
 
@@ -378,6 +408,33 @@ export default class DetectorPerf extends ContentFeature {
             };
         }
         return { combinedTotalMs: roundMs(this.#combinedTotalMs), detectors };
+    }
+
+    /**
+     * Bounded snapshot for breakage reports. Lists the detectors whose total
+     * time in the frame reached `breakageReportMinTotalMs`, slowest first, up
+     * to `breakageReportMaxDetectors`. `detectorsRan` counts every detector
+     * that ran in the frame, listed or not. Returns undefined when the cap is
+     * 0, so the report carries no detector timing.
+     *
+     * @returns {BreakageReportStats | undefined}
+     */
+    getBreakageReportStats() {
+        if (!this.#active || this.#breakageReportMaxDetectors === 0) return undefined;
+
+        /** @type {Array<[string, DetectorStats]>} */
+        const listed = [];
+        for (const [name, stats] of this.#detectorsDetailed) {
+            if (stats.totalMs >= this.#breakageReportMinTotalMs) listed.push([name, stats]);
+        }
+        listed.sort(([nameA, a], [nameB, b]) => b.totalMs - a.totalMs || (nameA < nameB ? -1 : 1));
+
+        /** @type {Record<string, DetectorStats>} */
+        const detectors = {};
+        for (const [name, stats] of listed.slice(0, this.#breakageReportMaxDetectors)) {
+            detectors[name] = { runs: stats.runs, totalMs: roundMs(stats.totalMs), worstMs: roundMs(stats.worstMs) };
+        }
+        return { combinedTotalMs: roundMs(this.#combinedTotalMs), detectorsRan: this.#detectorsDetailed.size, detectors };
     }
 
     /**

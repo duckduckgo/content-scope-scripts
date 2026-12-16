@@ -664,6 +664,14 @@
     "title" : "Visualiza uma sala de estar moderna.",
     "description" : "The message sent to Duck.ai's image generator when the Design Your Space card is selected."
   },
+  "omnibar_modelBadgePlus" : {
+    "title" : "Plus",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
+  },
+  "omnibar_modelBadgePro" : {
+    "title" : "Pro",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
+  },
   "nextStepsList_sectionTitle" : {
     "title" : "Passos seguintes",
     "note" : "Text that goes in the Next Steps bubble label above the card"
@@ -1111,13 +1119,5 @@
   "activity_show_less_history" : {
     "title" : "Ocultar itens adicionais",
     "note" : "Button label that hides the expanded browsing history items."
-  },
-  "omnibar_modelBadgePlus" : {
-    "title" : "Plus",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
-  },
-  "omnibar_modelBadgePro" : {
-    "title" : "Pro",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
   }
 }

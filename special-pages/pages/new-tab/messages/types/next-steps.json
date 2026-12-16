@@ -32,8 +32,21 @@
                                     "addAppToDockMac",
                                     "pinAppToTaskbarWindows",
                                     "subscription",
-                                    "youtubeAdBlocking"
+                                    "youtubeAdBlocking",
+                                    "passwordManagerDiscover",
+                                    "passwordManagerInstall"
                                 ]
+                            },
+                            "replacements": {
+                                "description": "Values for the placeholders in the card's copy",
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "string"
+                                }
+                            },
+                            "iconUri": {
+                                "description": "An image to show in place of the card's own illustration",
+                                "type": "string"
                             }
                         }
                     }

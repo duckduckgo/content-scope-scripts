@@ -182,7 +182,7 @@
     "description": "First line of the Duck.ai terms disclaimer shown under the Duck.ai chat input until the user accepts Duck.ai's terms. Followed on the next line by omnibar_termsDisclaimerAgree."
   },
   "omnibar_termsDisclaimerAgree": {
-    "title": "By clicking “{actionLabel}” you agree to our <a>Privacy Policy and Terms of Service</a>.",
+    "title": "By clicking ‘{actionLabel}’ you agree to our <a>Privacy Policy and Terms of Service</a>.",
     "note": "Second line of the Duck.ai terms disclaimer, shown below omnibar_termsDisclaimerAnonymized. {actionLabel} is replaced with the label of the send button: omnibar_termsAskButtonLabel ('Ask') for chat, or omnibar_termsCreateButtonLabel ('Create') for image creation. Keep {actionLabel} unchanged, inside your language's quotation marks. The <a> tag is a link to the Privacy Policy and Terms of Service page, please preserve it."
   },
   "omnibar_termsAskButtonLabel": {
@@ -800,6 +800,30 @@
   "nextStepsList_sync_actionText": {
     "title": "Sync Now",
     "note": "Button text of the Next Steps List card for syncing data across devices"
+  },
+  "nextStepsList_passwordManagerDiscover_title": {
+    "title": "Add your password manager",
+    "note": "Title of the Next Steps List card that points to the password manager extensions DuckDuckGo supports"
+  },
+  "nextStepsList_passwordManagerDiscover_summary": {
+    "title": "Extensions like 1Password now work in DuckDuckGo.",
+    "note": "Summary of the Next Steps List card that points to the password manager extensions DuckDuckGo supports. 1Password is a product name and must not be translated."
+  },
+  "nextStepsList_passwordManagerDiscover_actionText": {
+    "title": "View Extensions",
+    "note": "Button text of the Next Steps List card that opens the browser's Extensions settings"
+  },
+  "nextStepsList_passwordManagerInstall_title": {
+    "title": "You used {extensionName} in {browserName}",
+    "note": "Title of the Next Steps List card shown when a password manager extension was found in another browser. {extensionName} is the extension name, e.g. 1Password. {browserName} is the browser name, e.g. Chrome."
+  },
+  "nextStepsList_passwordManagerInstall_summary": {
+    "title": "Want to install it here too?",
+    "note": "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser"
+  },
+  "nextStepsList_passwordManagerInstall_actionText": {
+    "title": "Add Extension",
+    "note": "Button text of the Next Steps List card that opens the password manager extension's store page"
   },
   "nextSteps_sectionTitle": {
     "title": "Next Steps",
