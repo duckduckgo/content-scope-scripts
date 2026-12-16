@@ -25,16 +25,16 @@ export function rankAttachmentErrors(previous, conditions, now) {
 }
 
 /**
- * Required notices hide temporary errors when no persistent error is active.
+ * Only size rejections can appear alongside required notices when no persistent error is active.
  * @param {RankedAttachmentError[]} ranked
  * @param {boolean} hasRequired
  * @param {number} now
  */
 export function visibleAttachmentError(ranked, hasRequired, now) {
     const hasPersistent = ranked.some((error) => error.active === true);
-    if (hasRequired && !hasPersistent) return undefined;
     for (let index = ranked.length - 1; index >= 0; index--) {
         const error = ranked[index];
+        if (hasRequired && !hasPersistent && error.id !== 'pageFileTooLarge') continue;
         if (error.expiresAt > now) return error;
     }
     return undefined;

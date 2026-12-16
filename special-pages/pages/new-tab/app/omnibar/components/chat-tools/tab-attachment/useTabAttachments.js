@@ -2,6 +2,8 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hoo
 import { usePlatformName } from '../../../../settings.provider';
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
+import { base64ByteLength } from '../attachments/attachmentText.js';
+import { MAX_FILE_SIZE_MB } from '../file-attachment/useFileAttachments.js';
 
 const { useStateWithLocalPersistence } = TabAttachments;
 
@@ -15,7 +17,8 @@ const { useStateWithLocalPersistence } = TabAttachments;
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const removeClosedTabs = usePlatformName() === 'windows';
-    const { getOpenTabs, getTabContent } = useContext(OmnibarContext);
+    const { getOpenTabs, getTabContent, state } = useContext(OmnibarContext);
+    const maxFileSizeMB = state.config?.attachmentLimits?.files?.maxFileSizeMB ?? MAX_FILE_SIZE_MB;
     const [attachedTabs, setAttachedTabs] = useStateWithLocalPersistence(tabId);
     const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<AttachedTabEntry | null> }>} */ (new Map()));
     const selection = useRef({ version: 0 }).current;
@@ -99,8 +102,12 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             setPendingCount(pending.current.size);
             const content = response?.pageContext;
             const error = response?.error;
-            if (!content || error) {
-                setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
+            const exceedsPlanLimit =
+                content?.mimeType === 'application/pdf' &&
+                typeof content.data === 'string' &&
+                base64ByteLength(content.data) > maxFileSizeMB * 1024 * 1024;
+            if (!content || error || exceedsPlanLimit) {
+                setTabReadError({ id: error === 'fileTooLarge' || exceedsPlanLimit ? 'pageFileTooLarge' : 'pageRead' });
                 return null;
             }
             const entry = { ...tab, addedAtRelative, pageContext: { ...content, tabId: id } };

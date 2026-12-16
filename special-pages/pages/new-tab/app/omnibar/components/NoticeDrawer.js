@@ -424,10 +424,12 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             : t('omnibar_attachmentFileUnsupportedGeneric'),
         attachmentsUnavailable: t('omnibar_featureUnavailable'),
     };
+    const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+    const requiredNotices = regularNotices[0]?.type === 'required' && error?.active !== true ? regularNotices : [];
     /** @type {NoticePresentation[]} */
     const notices = error
-        ? [{ type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
-        : visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
+        : regularNotices;
     const topType = notices[0]?.type;
 
     // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.

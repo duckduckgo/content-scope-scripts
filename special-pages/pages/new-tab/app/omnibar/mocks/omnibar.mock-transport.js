@@ -723,7 +723,13 @@ export function omnibarMockTransport() {
                         return { pageContext: null, error: 'fileTooLarge' };
                     }
                     const unreadable = url.searchParams.get('omnibar.unreadableTab') === msg.params.tabId;
-                    return { pageContext: unreadable ? null : getMockTabContent(msg.params.tabId) };
+                    const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
+                    if (pageContext && url.searchParams.get('omnibar.pdfTabs')?.split(',').includes(msg.params.tabId)) {
+                        const size = Number(url.searchParams.get('omnibar.pdfTabBytes')) || 0;
+                        const data = url.searchParams.get('omnibar.pdfTabData') ?? btoa('x'.repeat(size));
+                        return { pageContext: { ...pageContext, mimeType: 'application/pdf', data } };
+                    }
+                    return { pageContext };
                 }
                 default: {
                     throw new Error('unhandled request' + msg);

@@ -138,24 +138,35 @@ test.describe('omnibar tab attachment', () => {
         expect(params.pageContext?.[0].title).toBe('Starbucks Coffee Company');
     });
 
-    test('reports file size when native rejects an oversized PDF tab', async ({ page }, workerInfo) => {
-        const { ntp, omnibar } = setup(page, workerInfo);
-        await ntp.openPage({
-            additional: {
-                'omnibar.mode': 'ai',
-                'omnibar.enableAttachTabs': 'true',
-                'omnibar.selectedModelId': 'openai_gpt-oss-120b',
-                'omnibar.oversizedTab': 'tab-2',
-                'omnibar.fileMaxFileSizeMB': '25',
-            },
+    for (const nativeRejects of [true, false]) {
+        test(`shows the plan file size error for an oversized Windows PDF tab (native rejects: ${nativeRejects})`, async ({
+            page,
+        }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    ...(nativeRejects
+                        ? { 'omnibar.oversizedTab': 'tab-2' }
+                        : { 'omnibar.pdfTabs': 'tab-2', 'omnibar.pdfTabBytes': '2097152' }),
+                    'omnibar.fileMaxFileSizeMB': '1',
+                    'omnibar.requiresAiTermsAcceptance': 'true',
+                },
+            });
+            await omnibar.ready();
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+                'This file is too large. The maximum file size is 1MB.',
+            );
+            await expect(page.locator('#omnibar-terms-disclaimer')).toBeVisible();
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            const [event] = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 1 });
+            expect(event.payload.params).toEqual({ error: 'fileTooLarge', reason: 'size_exceeded' });
         });
-        await omnibar.ready();
-        await omnibar.attachTab('Starbucks Coffee Company');
-        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
-            'This file is too large. The maximum file size is 25MB.',
-        );
-        await expect(omnibar.tabChip()).toHaveCount(0);
-    });
+    }
 
     test('removes a closed Windows tab from the draft and submission', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
