@@ -123,11 +123,12 @@ export class OnboardingPage {
     }
 
     /**
-     * Native stores the reason and applies its defaults.
+     * Native stores the reason and applies its defaults, then replies {}.
      * @param {import('../types/onboarding.ts').SetDownloadReason} params
+     * @returns {Promise<import('../types/onboarding.ts').SetDownloadReasonRequest['result']>}
      */
     setDownloadReason(params) {
-        this.messaging.notify('setDownloadReason', params);
+        return this.messaging.request('setDownloadReason', params);
     }
 
     /** @returns {Promise<import('../types/onboarding.ts').AIModels>} */

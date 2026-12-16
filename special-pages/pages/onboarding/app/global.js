@@ -1,7 +1,7 @@
 import { createContext, h } from 'preact';
 import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
-import { prepareNextStep, stepRequestFor } from './step-requests.js';
+import { awaitReply, prepareNextStep, stepRequestFor } from './step-requests.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -280,16 +280,18 @@ export function GlobalProvider({
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
-            if (msg.kind === 'advance' && state.downloadReason && entersPath(state)) {
-                messaging.setDownloadReason({ reason: state.downloadReason });
-            }
-
-            // A step with a request is asked before it's shown, and before the step leaving for it reports `next`
+            // Before the step leaving for the next one reports `next`, the page waits for native to apply the reason,
+            // then asks the next step's request, if it has one.
+            const reason = msg.kind === 'advance' && state.downloadReason && entersPath(state) ? state.downloadReason : null;
             const segmented = state.downloadReason !== null;
             const upcoming = nextStepId(state.order, state.activeStep);
-            if (msg.kind === 'advance' && upcoming && stepRequestFor(upcoming, segmented)) {
+            if (msg.kind === 'advance' && (reason || (upcoming && stepRequestFor(upcoming, segmented)))) {
                 dispatch({ kind: 'prepare-next' });
-                prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging })
+                const prepare = async () => {
+                    if (reason) await awaitReply('setDownloadReason', () => messaging.setDownloadReason({ reason }));
+                    return prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging });
+                };
+                prepare()
                     // eslint-disable-next-line promise/prefer-await-to-then
                     .then((prepared) => {
                         dispatch({ kind: 'next-prepared', ...prepared });

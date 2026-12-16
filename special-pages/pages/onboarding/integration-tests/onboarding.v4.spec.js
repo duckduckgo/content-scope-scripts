@@ -590,6 +590,34 @@ test.describe('onboarding v4', () => {
                 ]);
             });
 
+            test('Next waits for native to reply to setDownloadReason, and moves on after the timeout when it doesn’t', async ({
+                page,
+            }, workerInfo) => {
+                test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                onboarding.holdRequests(['setDownloadReason']);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByText('Block ads and pop-ups').click();
+                await page.getByRole('button', { name: 'Next' }).click();
+
+                // without a reply, the page is still on the reason screen and hasn't reported the step
+                await expect
+                    .poll(() => onboarding.sentMessages(['setDownloadReason', 'stepCompleted']), { timeout: 1000 })
+                    .toEqual([
+                        { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                        { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                    ]);
+                await expect(page.getByRole('heading', { name: 'Set things up your way' })).toBeVisible();
+
+                await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 4000 });
+                expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                    { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                    { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                    { method: 'stepCompleted', params: { id: 'downloadReason', next: 'addressBarMode' } },
+                ]);
+            });
+
             test('When requestSearchOrChatMode gets no answer, the search version of searchOrChat shows after the timeout', async ({
                 page,
             }, workerInfo) => {

@@ -40,7 +40,7 @@ Each entry in `stepDefinitions` is merged over the page's default definition for
 
 - No known reason: the page leaves out `downloadReason` and shows the rest of `steps`.
 - One known reason: the page leaves out the reason screen and goes straight into that path. It sends `setDownloadReason` when the user leaves the step before, such as `getStarted`.
-- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason`, then `stepCompleted`, then shows that path's steps.
+- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason` and waits for the reply, then sends `stepCompleted` and shows that path's steps.
 
 In the segmented flow, the progress counter counts only the chosen path's steps. The reason screen and `searchOrChat` show no counter. `resume` isn't read yet.
 
@@ -99,6 +99,17 @@ On `searchOrChat`, `search` shows search alone and `duckAi` shows Duck.ai alone 
 
 Outside the segmented flow, the page doesn't send these requests.
 
+### `setDownloadReason`
+{@link "Onboarding Messages".SetDownloadReasonRequest}
+
+Sent once, when the user moves into a reason's path. Native stores the reason, applies its defaults, then replies `{}`. The page waits for the reply before it sends any request for the next step or `stepCompleted`, so native applies the reason first. If the request fails or gets no reply within 2 seconds, the page moves on anyway.
+
+```json
+{
+  "reason": "noAI"
+}
+```
+
 ### `requestSetAsDefault`
 {@link "Onboarding Messages".RequestSetAsDefaultRequest}
 
@@ -147,17 +158,6 @@ Sent when the user turns a setting on or off. Each one sends a {@link "Onboardin
 ```json
 {
   "enabled": true
-}
-```
-
-### `setDownloadReason`
-{@link "Onboarding Messages".SetDownloadReasonNotification}
-
-Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
-
-```json
-{
-  "reason": "noAI"
 }
 ```
 

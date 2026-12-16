@@ -100,6 +100,28 @@ export function stepRequestFor(id, segmented) {
 }
 
 /**
+ * Resolves with the promise's value, or with TIMED_OUT when it hasn't settled within timeoutMs.
+ *
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {number} timeoutMs
+ * @return {Promise<T | typeof TIMED_OUT>}
+ */
+async function withTimeout(promise, timeoutMs) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    /** @type {Promise<typeof TIMED_OUT>} */
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
+    });
+    try {
+        return await Promise.race([promise, timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
  * @template {keyof StepData} Id
  * @param {Id} id
  * @param {StepRequest<Id>} request
@@ -108,13 +130,8 @@ export function stepRequestFor(id, segmented) {
  * @return {Promise<StepAnswer<Id>>}
  */
 async function askStep(id, request, messaging, timeoutMs) {
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
-    let timer;
-    const timeout = new Promise((resolve) => {
-        timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
-    });
     try {
-        const answer = await Promise.race([request.ask(messaging), timeout]);
+        const answer = await withTimeout(request.ask(messaging), timeoutMs);
         if (answer === TIMED_OUT) {
             console.warn(`the ${id} request got no answer within ${timeoutMs}ms, using its fallback`);
             return request.fallback;
@@ -123,8 +140,26 @@ async function askStep(id, request, messaging, timeoutMs) {
     } catch (e) {
         console.warn(`the ${id} request failed, using its fallback`, e);
         return request.fallback;
-    } finally {
-        clearTimeout(timer);
+    }
+}
+
+/**
+ * Waits for native's reply to a setX request sent on the same click as the page's next message,
+ * so native applies it before handling that message. Resolves when the reply comes, the request
+ * fails, or timeoutMs passes, so the page always moves on.
+ *
+ * @param {string} name - the message name, for the warning
+ * @param {() => Promise<unknown>} send
+ * @param {number} [timeoutMs]
+ * @return {Promise<void>}
+ */
+export async function awaitReply(name, send, timeoutMs = STEP_REQUEST_TIMEOUT_MS) {
+    try {
+        if ((await withTimeout(send(), timeoutMs)) === TIMED_OUT) {
+            console.warn(`${name} got no reply within ${timeoutMs}ms, moving on`);
+        }
+    } catch (e) {
+        console.warn(`${name} failed, moving on`, e);
     }
 }
 
