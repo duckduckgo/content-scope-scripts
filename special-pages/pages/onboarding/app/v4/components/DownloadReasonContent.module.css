@@ -28,6 +28,13 @@
         border-color: var(--color-white-at-12);
     }
 
+    &:hover {
+        background: var(--ds-accent-alt-glow-secondary);
+        box-shadow:
+            0 0.182px 0.729px 0 rgba(0, 0, 0, 0.16),
+            0 0.729px 2.917px 0 rgba(0, 0, 0, 0.06);
+    }
+
     &:has(.input:checked) {
         border-color: var(--ds-accent-primary);
         background: var(--ds-accent-alt-glow-secondary);
