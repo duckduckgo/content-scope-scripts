@@ -1,5 +1,6 @@
 import { h, Fragment } from 'preact';
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useMediaQuery } from '../../../../../shared/hooks/useMediaQuery.js';
 import cn from 'classnames';
 import { DismissButton } from '../../components/DismissButton';
 import { ChevronSmall, InfoIcon, ShieldCheckIcon } from '../../components/Icons';
@@ -424,18 +425,26 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             : t('omnibar_attachmentFileUnsupportedGeneric'),
         attachmentsUnavailable: t('omnibar_featureUnavailable'),
     };
+    const errorMessage = error ? messages[error.id] : undefined;
+    const [lastErrorMessage, setLastErrorMessage] = useState(errorMessage);
+    const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    useLayoutEffect(() => {
+        if (errorMessage !== undefined || reducedMotion) setLastErrorMessage(errorMessage);
+    }, [errorMessage, reducedMotion]);
+    const exiting = !error && !reducedMotion && lastErrorMessage !== undefined;
+
     const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
     const requiredNotices = regularNotices[0]?.type === 'required' && error?.active !== true ? regularNotices : [];
     /** @type {NoticePresentation[]} */
     const notices = error
-        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
+        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: errorMessage, secondaryText: null }]
         : regularNotices;
-    const topType = notices[0]?.type;
+    const topType = notices[0]?.type ?? (exiting ? 'action' : undefined);
 
     // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.
     const drawerRef = useReservedHeight(topType === 'required' || (reserveSpace && topType !== undefined), onReservedHeightChange);
 
-    const isRevealed = topType !== undefined && (revealed || topType !== 'informational');
+    const isRevealed = topType !== undefined && (revealed || exiting || topType !== 'informational');
     const [shownAtMount] = useState(isRevealed);
 
     const launcherPromoVisible = isRevealed && launcherPromo !== null && notices.includes(launcherPromo);
@@ -466,6 +475,28 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
                 {notices.map((presentation, index) => (
                     <NoticeRow key={index} presentation={presentation} />
                 ))}
+                {exiting && (
+                    <div
+                        class={styles.exitingError}
+                        aria-hidden="true"
+                        data-notice-exiting=""
+                        onAnimationEnd={(event) => {
+                            if (event.target === event.currentTarget) setLastErrorMessage(undefined);
+                        }}
+                    >
+                        <div class={styles.exitingErrorClip}>
+                            <NoticeRow
+                                presentation={{
+                                    type: 'action',
+                                    icon: 'alert',
+                                    isError: true,
+                                    message: lastErrorMessage,
+                                    secondaryText: null,
+                                }}
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

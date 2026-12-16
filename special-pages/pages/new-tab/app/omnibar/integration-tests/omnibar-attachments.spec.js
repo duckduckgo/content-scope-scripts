@@ -195,6 +195,40 @@ test.describe('omnibar tab attachment', () => {
         await expect(alert).toHaveText(message);
     });
 
+    for (const reducedMotion of /** @type {const} */ (['no-preference', 'reduce'])) {
+        test(`dismisses the Windows drawer error with ${reducedMotion} motion preference`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.emulateMedia({ reducedMotion });
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.fileMaxPerConversation': '1',
+                },
+            });
+            await omnibar.ready();
+            await omnibar
+                .fileInput()
+                .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
+            const drawer = page.getByTestId('notice-drawer');
+            await expect(drawer.getByRole('alert')).toHaveText('You can only add 1 files per conversation.');
+            await page.evaluate(() => {
+                document.addEventListener('animationstart', (event) => {
+                    if (event.target instanceof Element && event.target.matches('[data-notice-exiting]')) {
+                        document.documentElement.dataset.errorExitAnimated = 'true';
+                    }
+                });
+            });
+            await omnibar.removeFileButton('b.pdf').click();
+            await expect(drawer.getByRole('alert')).toHaveCount(0);
+            await expect(drawer.locator('[data-notice-exiting]')).toHaveCount(0);
+            const animated = await page.locator('html').getAttribute('data-error-exit-animated');
+            expect(animated).toBe(reducedMotion === 'reduce' ? null : 'true');
+        });
+    }
+
     test('removes a closed Windows tab from the draft and submission', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
