@@ -45,7 +45,6 @@ export interface OnboardingMessages {
     | SetAdBlockingNotification
     | SetBookmarksBarNotification
     | SetCookiePopUpProtectionNotification
-    | SetDownloadReasonNotification
     | SetDuckAiInAddressBarNotification
     | SetHideAIImagesNotification
     | SetOnboardingInstallOptionsNotification
@@ -65,6 +64,7 @@ export interface OnboardingMessages {
     | RequestSearchOrChatModeRequest
     | RequestSetAsDefaultRequest
     | SetAiModelRequest
+    | SetDownloadReasonRequest
     | SetDuckAiEnabledRequest
     | SetNewTabOpensDuckAiRequest
     | ShouldShowTopSitesPickerRequest;
@@ -192,19 +192,6 @@ export interface SetCookiePopUpProtectionNotification {
    * Sent on toggle in adBlocking.
    */
   params: SystemValue;
-}
-/**
- * Generated from @see "../messages/setDownloadReason.notify.json"
- */
-export interface SetDownloadReasonNotification {
-  method: "setDownloadReason";
-  params: SetDownloadReason;
-}
-/**
- * Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults.
- */
-export interface SetDownloadReason {
-  reason: DownloadReason;
 }
 /**
  * Generated from @see "../messages/setDuckAiInAddressBar.notify.json"
@@ -567,6 +554,22 @@ export interface SetAIModel {
    * The id of the picked model, from requestAIModels
    */
   model: string;
+}
+/**
+ * Generated from @see "../messages/setDownloadReason.request.json"
+ */
+export interface SetDownloadReasonRequest {
+  method: "setDownloadReason";
+  params: SetDownloadReason;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults.
+ */
+export interface SetDownloadReason {
+  reason: DownloadReason;
 }
 /**
  * Generated from @see "../messages/setDuckAiEnabled.request.json"

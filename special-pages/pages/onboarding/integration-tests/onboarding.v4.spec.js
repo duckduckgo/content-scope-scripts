@@ -489,6 +489,38 @@ test.describe('onboarding v4', () => {
             ]);
         });
 
+        test('The next step’s request waits for native to answer setDownloadReason', async ({ page }, workerInfo) => {
+            test.skip(workerInfo.project.name !== 'windows', 'delayRequests works on the Windows transport only');
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.delayRequests(['setDownloadReason']);
+            await onboarding.goToGetStartedWithReasons({ blockAds: { steps: ['searchOrChat'] } });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await expect(page.getByRole('heading', { name: 'Try a search or AI chat' })).not.toBeVisible();
+            expect(await onboarding.sentMessages(['requestSearchOrChatMode', 'stepCompleted'])).toEqual([]);
+
+            await onboarding.releaseDelayedRequests();
+            await page.getByRole('heading', { name: 'Try a search or AI chat' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setDownloadReason', 'requestSearchOrChatMode', 'stepCompleted'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                { method: 'requestSearchOrChatMode', params: {} },
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'searchOrChat' } },
+            ]);
+        });
+
+        test('When setDownloadReason fails, the page still asks for and shows the next step', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            // a null answer makes the request reject
+            onboarding.withResponse('setDownloadReason', null);
+            await onboarding.goToGetStartedWithReasons({ blockAds: { steps: ['searchOrChat'] } });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Try a search or AI chat' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'searchOrChat' } },
+            ]);
+        });
+
         test.describe('With two or more known reasons', () => {
             const reasons = {
                 blockAds: { steps: ['searchOrChat', 'addressBarMode'] },

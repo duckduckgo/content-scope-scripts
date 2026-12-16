@@ -106,7 +106,18 @@ Sent when the user wants to make DuckDuckGo the default browser. The page shows 
 
 ### Requests the page waits on before leaving a step
 
-Native handles each message in its own task, so two messages sent on one click can reach it out of order. `setDuckAiEnabled`, `setNewTabOpensDuckAi` and `setAiModel` change what native reports next, so they are requests. Native answers `{}` once it has applied the change. The page sends the step's next message, `stepCompleted` or a request for the next step, only after that answer. When the next step has no request, the step moves on screen straight away; otherwise the page shows it once both answers are in. If the request fails, or gets no answer within 2 seconds, the page sends its next message anyway.
+Native handles each message in its own task, so two messages sent on one click can reach it out of order. `setDownloadReason`, `setDuckAiEnabled`, `setNewTabOpensDuckAi` and `setAiModel` change what native reports next, so they are requests. Native answers `{}` once it has applied the change. The page sends the step's next message, `stepCompleted` or a request for the next step, only after that answer. When the next step has no request, the step moves on screen straight away; otherwise the page shows it once both answers are in. If the request fails, or gets no answer within 2 seconds, the page sends its next message anyway.
+
+### `setDownloadReason`
+{@link "Onboarding Messages".SetDownloadReasonRequest}
+
+Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
+
+```json
+{
+  "reason": "noAI"
+}
+```
 
 ### `setDuckAiEnabled`, `setNewTabOpensDuckAi`
 - {@link "Onboarding Messages".SetDuckAiEnabledRequest}
@@ -195,17 +206,6 @@ Sent from the `aiSearchSettings` step each time the user flips the matching swit
 - {@link "Onboarding Messages".SetAcceptSomeCookiesNotification}
 
 Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone. "Accept some cookies" shows only while "Reject optional cookies" is on. Turning "Reject optional cookies" off also turns it off on the page, with no `setAcceptSomeCookies` sent: native clears that setting itself when protection goes off.
-
-### `setDownloadReason`
-{@link "Onboarding Messages".SetDownloadReasonNotification}
-
-Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
-
-```json
-{
-  "reason": "noAI"
-}
-```
 
 ### `setOnboardingInstallOptions`
 {@link "Onboarding Messages".SetOnboardingInstallOptionsNotification}

@@ -286,7 +286,7 @@ export function GlobalProvider({
                 answers.current = Promise.all([answers.current, answered(method, sent)]);
             };
             if (msg.kind === 'advance' && state.downloadReason && entersPath(state)) {
-                messaging.setDownloadReason({ reason: state.downloadReason });
+                awaitBeforeLeaving('setDownloadReason', messaging.setDownloadReason({ reason: state.downloadReason }));
             }
             const beforeLeaving = answers.current;
 
