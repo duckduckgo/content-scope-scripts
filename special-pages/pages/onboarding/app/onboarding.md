@@ -106,7 +106,7 @@ Sent when the user wants to make DuckDuckGo the default browser. The page shows 
 
 ### Requests the page waits on before leaving a step
 
-Native handles each message in its own task, so two messages sent on one click can reach it out of order. `setDuckAiEnabled` and `setNewTabOpensDuckAi` change what native reports next, so they are requests. Native answers `{}` once it has applied the change. The page sends the step's next message, `stepCompleted` or a request for the next step, only after that answer. When the next step has no request, the step moves on screen straight away; otherwise the page shows it once both answers are in. If the request fails, or gets no answer within 2 seconds, the page sends its next message anyway.
+Native handles each message in its own task, so two messages sent on one click can reach it out of order. `setDuckAiEnabled`, `setNewTabOpensDuckAi` and `setAiModel` change what native reports next, so they are requests. Native answers `{}` once it has applied the change. The page sends the step's next message, `stepCompleted` or a request for the next step, only after that answer. When the next step has no request, the step moves on screen straight away; otherwise the page shows it once both answers are in. If the request fails, or gets no answer within 2 seconds, the page sends its next message anyway.
 
 ### `setDuckAiEnabled`, `setNewTabOpensDuckAi`
 - {@link "Onboarding Messages".SetDuckAiEnabledRequest}
@@ -117,6 +117,17 @@ Sent once when the user presses one of the two buttons on the `keepDuckAI` step 
 ```json
 {
   "enabled": true
+}
+```
+
+### `setAiModel`
+{@link "Onboarding Messages".SetAiModelRequest}
+
+Sent once when the user presses Next on the `aiModel` step, and answered before that step's `stepCompleted`. Native resolves the model `id` to the model used for the onboarding chat.
+
+```json
+{
+  "model": "claude"
 }
 ```
 

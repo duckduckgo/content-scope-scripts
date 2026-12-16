@@ -297,9 +297,10 @@ export class OnboardingPage {
      * Sent when the user presses Next on the aiModel step, with the starting pick too.
      *
      * @param {import('../types/onboarding.ts').SetAIModel} params
+     * @returns {Promise<import('../types/onboarding.ts').SetAiModelRequest['result']>}
      */
     setAiModel(params) {
-        this.messaging.notify('setAiModel', params);
+        return this.messaging.request('setAiModel', params);
     }
 
     /**

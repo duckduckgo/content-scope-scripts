@@ -609,6 +609,43 @@ test.describe('onboarding v4', () => {
             expect(await onboarding.sentMessages(['setAiModel'])).toEqual([{ method: 'setAiModel', params: { model: 'chatgpt' } }]);
         });
 
+        test('stepCompleted waits for native to answer setAiModel', async ({ page }, workerInfo) => {
+            test.skip(workerInfo.project.name !== 'windows', 'delayRequests works on the Windows transport only');
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAIModels', { models: [chatgpt] });
+            onboarding.delayRequests(['setAiModel']);
+            await goToAIModel(onboarding);
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiModel' } },
+            ]);
+
+            await onboarding.releaseDelayedRequests();
+            await expect
+                .poll(() => onboarding.sentMessages(['setAiModel', 'stepCompleted']))
+                .toEqual([
+                    { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiModel' } },
+                    { method: 'setAiModel', params: { model: 'chatgpt' } },
+                    { method: 'stepCompleted', params: { id: 'aiModel', next: 'systemSettings' } },
+                ]);
+        });
+
+        test('When setAiModel fails, the page still moves on and sends stepCompleted', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAIModels', { models: [chatgpt] });
+            // a null answer makes the request reject
+            onboarding.withResponse('setAiModel', null);
+            await goToAIModel(onboarding);
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+            await expect
+                .poll(() => onboarding.sentMessages(['stepCompleted']))
+                .toContainEqual({ method: 'stepCompleted', params: { id: 'aiModel', next: 'systemSettings' } });
+        });
+
         test('Models the page has no icon for are left out', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             onboarding.withResponse('requestAIModels', { models: [{ id: 'llama', name: 'Llama' }, gemma] });
