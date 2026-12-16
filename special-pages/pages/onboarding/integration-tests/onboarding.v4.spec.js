@@ -546,6 +546,27 @@ test.describe('onboarding v4', () => {
                 await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'downloadReason' });
             });
 
+            test('When a config update removes the selected reason, Next waits for another choice', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await onboarding.goToGetStartedWithReasons({ ...reasons, noAI: { steps: ['customize'] } });
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByText('Disable AI features').click();
+                const next = page.getByRole('button', { name: 'Next' });
+                await expect(next).toBeEnabled();
+
+                await onboarding.pushConfigUpdate({ exclude: ['customize'] });
+                await expect(page.getByRole('radio', { name: 'Disable AI features' })).toHaveCount(0);
+                await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+                await expect(next).toBeDisabled();
+
+                await page.getByText('Block ads and pop-ups').click();
+                await next.click();
+                await expect(page.getByRole('heading', { name: 'Want easy access to private AI Chat?' })).toBeVisible();
+                expect(await onboarding.sentMessages(['setDownloadReason'])).toEqual([
+                    { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                ]);
+            });
+
             test('Picking a reason sends it, then shows its steps and counts only those', async ({ page }, workerInfo) => {
                 const onboarding = OnboardingV4Page.create(page, workerInfo);
                 await onboarding.goToGetStartedWithReasons(reasons);
