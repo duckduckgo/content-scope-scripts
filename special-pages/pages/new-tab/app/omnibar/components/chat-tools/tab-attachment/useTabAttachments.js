@@ -3,7 +3,8 @@ import { usePlatformName } from '../../../../settings.provider';
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
 import { base64ByteLength } from '../attachments/attachmentText.js';
-import { MAX_FILE_SIZE_MB } from '../file-attachment/useFileAttachments.js';
+import { inspectPdfAttachment } from '../file-attachment/inspectPdfAttachment.js';
+import { MAX_FILES, MAX_FILE_SIZE_MB, MAX_PDF_PAGES } from '../file-attachment/useFileAttachments.js';
 
 const { useStateWithLocalPersistence } = TabAttachments;
 
@@ -12,18 +13,27 @@ const { useStateWithLocalPersistence } = TabAttachments;
  * @typedef {import('../../../../../types/new-tab.js').PageContext} PageContext
  * @typedef {TabMetadata & { addedAtRelative: number }} AttachedTab
  * @typedef {AttachedTab & { pageContext: PageContext }} AttachedTabEntry
+ * @typedef {'pageRead' | 'pageFileTooLarge' | NonNullable<Awaited<ReturnType<typeof inspectPdfAttachment>>>} TabReadError
  */
+
+/** @param {PageContext} pageContext */
+export function isPdfPageContext(pageContext) {
+    return pageContext.mimeType === 'application/pdf';
+}
 
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const removeClosedTabs = usePlatformName() === 'windows';
     const { getOpenTabs, getTabContent, state } = useContext(OmnibarContext);
-    const maxFileSizeMB = state.config?.attachmentLimits?.files?.maxFileSizeMB ?? MAX_FILE_SIZE_MB;
+    const fileLimits = state.config?.attachmentLimits?.files;
+    const maxFileSizeMB = fileLimits?.maxFileSizeMB ?? MAX_FILE_SIZE_MB;
+    const maxPagesPerFile = fileLimits?.maxPagesPerFile ?? MAX_PDF_PAGES;
+    const maxFiles = fileLimits?.maxPerConversation ?? MAX_FILES;
     const [attachedTabs, setAttachedTabs] = useStateWithLocalPersistence(tabId);
     const pending = useRef(/** @type {Map<string, { token: object, promise: Promise<AttachedTabEntry | null> }>} */ (new Map()));
     const selection = useRef({ version: 0 }).current;
     const [pendingCount, setPendingCount] = useState(0);
-    const [tabReadError, setTabReadError] = useState(/** @type {{ id: 'pageRead' | 'pageFileTooLarge' } | null} */ (null));
+    const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError } | null} */ (null));
 
     useEffect(() => {
         const reads = pending.current;
@@ -98,16 +108,24 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             }
 
             if (pending.current.get(id)?.token !== token) return null;
+            const content = response?.pageContext;
+            /** @type {TabReadError | null} */
+            let rejection = response?.error === 'fileTooLarge' ? 'pageFileTooLarge' : null;
+            if (!rejection && content && isPdfPageContext(content)) {
+                if (!content.data) {
+                    rejection = 'fileUnreadable';
+                } else if (base64ByteLength(content.data) > maxFileSizeMB * 1024 * 1024) {
+                    rejection = 'pageFileTooLarge';
+                } else {
+                    rejection = await inspectPdfAttachment(content.data, maxPagesPerFile);
+                }
+            }
+
+            if (pending.current.get(id)?.token !== token) return null;
             pending.current.delete(id);
             setPendingCount(pending.current.size);
-            const content = response?.pageContext;
-            const error = response?.error;
-            const exceedsPlanLimit =
-                content?.mimeType === 'application/pdf' &&
-                typeof content.data === 'string' &&
-                base64ByteLength(content.data) > maxFileSizeMB * 1024 * 1024;
-            if (!content || error || exceedsPlanLimit) {
-                setTabReadError({ id: error === 'fileTooLarge' || exceedsPlanLimit ? 'pageFileTooLarge' : 'pageRead' });
+            if (!content || rejection) {
+                setTabReadError({ id: rejection ?? 'pageRead' });
                 return null;
             }
             const entry = { ...tab, addedAtRelative, pageContext: { ...content, tabId: id } };
@@ -127,9 +145,10 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
 
     /**
      * Snapshot the selection when Send is pressed, and wait for its outstanding reads.
+     * @param {number} fileCount Number of picked files included in this submission.
      * @returns {Promise<{pageContext: PageContext[]} | null>} Null aborts submission.
      */
-    const getTabsForSubmission = async () => {
+    const getTabsForSubmission = async (fileCount) => {
         const version = selection.version;
         const reads = [...pending.current.entries()];
         const results = reads.length ? await Promise.all(reads.map(async ([id, { promise }]) => ({ id, entry: await promise }))) : [];
@@ -145,11 +164,11 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         const completed = results.filter(({ id }) => !openIds || openIds.has(id));
         if (completed.some(({ entry }) => entry === null) || ready.length + completed.length > maxTabs) return null;
 
-        return {
-            pageContext: [...ready, ...completed.flatMap(({ entry }) => (entry ? [entry] : []))]
-                .sort((first, second) => first.addedAtRelative - second.addedAtRelative)
-                .map((tab) => tab.pageContext),
-        };
+        const pageContext = [...ready, ...completed.flatMap(({ entry }) => (entry ? [entry] : []))]
+            .sort((first, second) => first.addedAtRelative - second.addedAtRelative)
+            .map((tab) => tab.pageContext);
+        if (fileCount + pageContext.filter(isPdfPageContext).length > maxFiles) return null;
+        return { pageContext };
     };
 
     return {

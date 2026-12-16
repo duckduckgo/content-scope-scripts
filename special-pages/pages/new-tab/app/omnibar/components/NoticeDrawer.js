@@ -33,6 +33,7 @@ const ATTACHMENT_ERROR_REASONS = /** @type {const} */ ({
     fileTooLarge: 'size_exceeded',
     fileTooManyPages: 'count_exceeded',
     fileUnreadable: 'unreadable',
+    fileEncrypted: 'unreadable',
     fileUnsupported: 'unsupported_type',
     imageLimit: 'count_exceeded',
     imageRead: 'unreadable',
@@ -399,7 +400,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             : error && ATTACHMENT_ERROR_REASONS[error.id];
     useEffect(() => {
         if (!error || !reason) return;
-        const id = error.id === 'pageFileTooLarge' ? 'fileTooLarge' : error.id;
+        const id = error.id === 'pageFileTooLarge' ? 'fileTooLarge' : error.id === 'fileEncrypted' ? 'fileUnreadable' : error.id;
         messaging.messaging.notify('omnibar_attachmentErrorShown', { error: id, reason });
     }, [error, reason, messaging]);
 
@@ -420,6 +421,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
         messageTooLong: t('omnibar_attachmentMessageTooLong'),
         fileTooManyPages: t('omnibar_attachmentFileTooManyPages', { limit: String(fileState.maxPagesPerFile) }),
         fileUnreadable: t('omnibar_attachmentFileUnreadable'),
+        fileEncrypted: t('omnibar_attachmentFileEncrypted'),
         fileUnsupported: supportedTypes
             ? t('omnibar_attachmentFileUnsupported', { types: supportedTypes })
             : t('omnibar_attachmentFileUnsupportedGeneric'),
@@ -434,7 +436,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     const exiting = !error && !reducedMotion && lastErrorMessage !== undefined;
 
     const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
-    const requiredNotices = regularNotices[0]?.type === 'required' && error?.active !== true ? regularNotices : [];
+    const requiredNotices = regularNotices[0]?.type === 'required' && !hasBlockingError ? regularNotices : [];
     /** @type {NoticePresentation[]} */
     const notices = error
         ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: errorMessage, secondaryText: null }]

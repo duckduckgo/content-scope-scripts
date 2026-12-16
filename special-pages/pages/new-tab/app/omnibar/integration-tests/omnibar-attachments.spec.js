@@ -229,6 +229,83 @@ test.describe('omnibar tab attachment', () => {
         });
     }
 
+    for (const encrypted of [false, true]) {
+        test(`shows matching Windows PDF tab and picker errors (encrypted: ${encrypted})`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            const pdf = await PDFDocument.create();
+            pdf.addPage();
+            if (encrypted) {
+                // The trailer entry is enough for the PDF parser to identify an encrypted document.
+                pdf.context.trailerInfo.Encrypt = pdf.context.register(pdf.context.obj({}));
+            } else {
+                pdf.addPage();
+            }
+            const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }));
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.fileMaxPagesPerFile': '1',
+                    'omnibar.pdfTabs': 'tab-2',
+                    'omnibar.pdfTabData': bytes.toString('base64'),
+                },
+            });
+            await omnibar.ready();
+            const alert = page.getByTestId('notice-drawer').getByRole('alert');
+            const message = encrypted
+                ? "We can't read the files added because at least one of them is encrypted."
+                : 'One of the files added has more pages than we support. Please add files with 1 pages or fewer.';
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(alert).toHaveText(message);
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 1 });
+            await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: bytes });
+            const events = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 2 });
+            expect(events[1].payload.params).toEqual(events[0].payload.params);
+            await expect(alert).toHaveText(message);
+            await expect(omnibar.fileChip()).toHaveCount(0);
+        });
+    }
+
+    test('counts Windows PDF tabs and picked files against the same plan cap', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxPerConversation': '1',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': PDF_BYTES.toString('base64'),
+                'omnibar.tabReadDelay': '800',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.fileInput().setInputFiles({ name: 'small.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await omnibar.attachTab('MacBook Neo - Apple');
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize these' });
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await omnibar.chatInput().press('Enter');
+        await expect(omnibar.tabChip()).toHaveCount(2);
+        await expect(omnibar.fileLimitWarning()).toBeVisible();
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.removeTabButton('Starbucks Coffee Company').click();
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        await omnibar.submitChat();
+        const submitted = await omnibar.lastSubmitChatParams();
+        expect(submitted.files).toHaveLength(1);
+        expect(submitted.pageContext?.map(({ title }) => title)).toEqual(['MacBook Neo - Apple']);
+    });
+
     test('removes a closed Windows tab from the draft and submission', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();

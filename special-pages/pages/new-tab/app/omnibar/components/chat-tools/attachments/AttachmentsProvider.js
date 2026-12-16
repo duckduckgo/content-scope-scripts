@@ -10,6 +10,7 @@ import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from '../
 import { useAttachmentErrors } from './useAttachmentErrors';
 import { useTextPasted } from '../text-pasted/useTextPasted';
 import { getSupportedAttachmentTypeLabels } from '../tab-attachment/fileChannels';
+import { isPdfPageContext } from '../tab-attachment/useTabAttachments.js';
 
 /**
  * @typedef {{
@@ -70,9 +71,11 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
         maxCharacters: generalPromptLimit,
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
+    const pickedFileCount = canAttachFiles ? fileState.attachedFiles.length : 0;
+    const pdfTabCount = canAttachTabs ? tabAttachments.attachedTabs.filter((tab) => isPdfPageContext(tab.pageContext)).length : 0;
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
-        { id: 'fileLimit', active: canAttachFiles && fileState.fileLimitExceeded },
+        { id: 'fileLimit', active: pickedFileCount + pdfTabCount > fileState.maxFiles },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
         {
             id: 'promptLength',
@@ -93,6 +96,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
         { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
         { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
         { id: 'fileUnreadable', active: fileState.fileErrors.fileUnreadable ?? null },
+        { id: 'fileEncrypted', active: fileState.fileErrors.fileEncrypted ?? null },
         {
             id: 'fileUnsupported',
             active: (!imageGenerationActive && fileState.hasUnsupportedFiles) || fileState.fileErrors.fileUnsupported || null,
