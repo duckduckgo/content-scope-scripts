@@ -1,5 +1,5 @@
 import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import styles from './App.module.css';
 import { useGlobalDispatch, useGlobalState } from '../global';
 import { useEnv } from '../../../../shared/components/EnvironmentProvider';
@@ -20,19 +20,23 @@ export function App({ children }) {
     const globalState = useGlobalState();
     const dispatch = useGlobalDispatch();
 
-    // Captured once, so a config update mid-flow can't undo the colour the user picked
-    const [startVariant] = useState(() => {
-        const customize = globalState.stepDefinitions.customize;
-        const variant = customize?.id === 'customize' ? customize.themeVariant : undefined;
-        return variant && THEME_VARIANTS.includes(variant) ? variant : undefined;
-    });
+    const { activeStep, activeRow, exiting } = globalState;
 
-    // Starts the page on the browser's colour; the theme row's picks change it from there
+    const customize = globalState.stepDefinitions.customize;
+    const sentVariant = customize?.id === 'customize' ? customize.themeVariant : undefined;
+    const browserVariant = sentVariant && THEME_VARIANTS.includes(sentVariant) ? sentVariant : undefined;
+
+    // Native sends the browser's colour in init or in a config update. The page follows it until
+    // the theme row shows; from then the row owns the colour, so an update can't undo a pick.
+    const rowOwnsColour = useRef(false);
+    const themeRowIndex = customize?.id === 'customize' ? customize.rows.indexOf('theme') : -1;
+    if (activeStep === 'customize' && themeRowIndex !== -1 && activeRow >= themeRowIndex) {
+        rowOwnsColour.current = true;
+    }
+
     useEffect(() => {
-        if (startVariant) document.body.dataset.themeVariant = startVariant;
-    }, [startVariant]);
-
-    const { activeStep, exiting } = globalState;
+        if (browserVariant && !rowOwnsColour.current) document.body.dataset.themeVariant = browserVariant;
+    }, [browserVariant]);
 
     const didCatch = ({ error }) => {
         const message = error?.message || 'unknown';

@@ -1148,6 +1148,32 @@ test.describe('onboarding v4', () => {
 
             await onboarding.didSetThemeVariants(['rose', 'violet']);
         });
+
+        test('When native sends the colour in a config update, then the page and the row start on it', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            // ▶️ The colour arrives after init, as Windows sends it
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'violet' } } });
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'violet');
+
+            for (let i = 0; i < 3; i++) {
+                await onboarding.skippedCurrent();
+            }
+            await onboarding.themeIsSelected('Violet');
+
+            // ▶️ Once the row shows, an update no longer moves the page off the user's pick
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'green' } } });
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'violet']);
+        });
     });
 
     test.describe('Given native lists a row this page does not know', () => {

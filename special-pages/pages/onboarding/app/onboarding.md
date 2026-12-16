@@ -36,15 +36,7 @@ The page shows only the steps listed in `steps`, in its own order, and ignores u
 
 Each entry in `stepDefinitions` is merged over the page's default definition for that step, which is how native picks the rows of a settings step.
 
-`paths.downloadReason` turns on the segmented flow when `steps` lists `downloadReason`. It has one entry per reason native supports, each with the `steps` of that reason's path. The page ignores unknown reasons and unknown steps one by one, shows each path's steps in its own order, and leaves out steps already shown before the reason screen.
-
-- No known reason: the page leaves out `downloadReason` and shows the rest of `steps`.
-- One known reason: the page leaves out the reason screen and goes straight into that path. It sends `setDownloadReason` when the user leaves the step before, such as `getStarted`.
-- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason`, then `stepCompleted`, then shows that path's steps.
-
-In the segmented flow, the progress counter counts only the chosen path's steps. The reason screen and `searchOrChat` show no counter. `resume` isn't read yet.
-
-The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, and the row starts on it. Without it, the row starts on `default`.
+The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, in `init` or in an `onConfigUpdate`. The page and the row start on it. Without it, the row starts on `default`. The page follows updates to it until the theme row shows. After that, updates don't change the colour, so they can't undo the user's pick.
 
 ```json
 {
@@ -56,6 +48,14 @@ The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Na
   }
 }
 ```
+
+`paths.downloadReason` turns on the segmented flow when `steps` lists `downloadReason`. It has one entry per reason native supports, each with the `steps` of that reason's path. The page ignores unknown reasons and unknown steps one by one, shows each path's steps in its own order, and leaves out steps already shown before the reason screen.
+
+- No known reason: the page leaves out `downloadReason` and shows the rest of `steps`.
+- One known reason: the page leaves out the reason screen and goes straight into that path. It sends `setDownloadReason` when the user leaves the step before, such as `getStarted`.
+- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason`, then `stepCompleted`, then shows that path's steps.
+
+In the segmented flow, the progress counter counts only the chosen path's steps. The reason screen and `searchOrChat` show no counter. `resume` isn't read yet.
 
 Every field is optional. Without `stepDefinitions` the page uses its default step definitions, and without `locale` it stays on English unless the `locale` URL param overrides it.
 
@@ -163,17 +163,6 @@ Sent when the user turns a setting on or off. Each one sends a {@link "Onboardin
 }
 ```
 
-### `setDownloadReason`
-{@link "Onboarding Messages".SetDownloadReasonNotification}
-
-Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
-
-```json
-{
-  "reason": "noAI"
-}
-```
-
 ### `setThemeVariant`
 {@link "Onboarding Messages".SetThemeVariantNotification}
 
@@ -182,6 +171,17 @@ Sent each time the user picks a colour on the theme row, so the browser previews
 ```json
 {
   "themeVariant": "green"
+}
+```
+
+### `setDownloadReason`
+{@link "Onboarding Messages".SetDownloadReasonNotification}
+
+Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
+
+```json
+{
+  "reason": "noAI"
 }
 ```
 
