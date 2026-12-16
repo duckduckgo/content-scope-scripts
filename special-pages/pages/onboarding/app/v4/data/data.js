@@ -14,6 +14,10 @@ import { SearchOrChatContent } from '../components/SearchOrChatContent';
 import { TopSitesPickerContent } from '../components/TopSitesPickerContent';
 import { DownloadReasonContent } from '../components/DownloadReasonContent';
 import { ToggleListContent } from '../components/ToggleListContent';
+import { ChoiceContent } from '../components/ChoiceContent';
+import { DuckAIModelsIllustration } from '../components/DuckAIModelsIllustration';
+import { AddressBarPreview } from '../components/AddressBarPreview';
+import { useEnv } from '../../../../../shared/components/EnvironmentProvider';
 import { AD_BLOCKING_DEFAULTS, AI_SEARCH_SETTINGS_DEFAULTS } from '../../step-requests.js';
 
 /**
@@ -256,6 +260,46 @@ export const stepsConfig = {
             showProgress: true,
         };
     },
+    newTabMode: ({ t, enqueueNext, onTitleComplete, setSetting }) => ({
+        topBubble: {
+            content: <StepHeader title={t('newTabMode_title')} subtitle={t('newTabMode_subtitle')} onTitleComplete={onTitleComplete} />,
+            tail: 'right',
+        },
+        bottomBubble: {
+            content: (
+                <ChoiceContent
+                    illustration={<NewTabModeIllustration />}
+                    declineLabel={t('newTabMode_notNow')}
+                    acceptLabel={t('newTabMode_openWithAiChat')}
+                    choose={(enabled) => {
+                        setSetting('setNewTabOpensDuckAi', enabled);
+                        enqueueNext();
+                    }}
+                />
+            ),
+        },
+        showProgress: true,
+    }),
+    keepDuckAI: ({ t, enqueueNext, onTitleComplete, setSetting }) => ({
+        topBubble: {
+            content: <StepHeader title={t('keepDuckAI_title')} subtitle={t('keepDuckAI_subtitle')} onTitleComplete={onTitleComplete} />,
+            tail: 'right',
+        },
+        bottomBubble: {
+            content: (
+                <ChoiceContent
+                    illustration={<DuckAIModelsIllustration />}
+                    declineLabel={t('keepDuckAI_keepOff')}
+                    acceptLabel={t('keepDuckAI_turnOn')}
+                    choose={(enabled) => {
+                        setSetting('setDuckAiEnabled', enabled);
+                        enqueueNext();
+                    }}
+                />
+            ),
+        },
+        showProgress: true,
+    }),
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t, globalState, submitQuery, onTitleComplete }) => {
         // "Search Only" on addressBarMode leaves Duck.ai out. If that step wasn't shown, offer both.
@@ -434,6 +478,14 @@ export const stepDefinitions = {
         id: 'adBlocking',
         kind: 'info',
     },
+    keepDuckAI: {
+        id: 'keepDuckAI',
+        kind: 'info',
+    },
+    newTabMode: {
+        id: 'newTabMode',
+        kind: 'info',
+    },
     topSitesPicker: {
         id: 'topSitesPicker',
         kind: 'info',
@@ -489,3 +541,9 @@ export const stepDefinitions = {
         existingFavorites: [],
     },
 };
+
+/** The address bar preview from addressBarMode, with both search and Duck.ai shown. */
+function NewTabModeIllustration() {
+    const { isDarkMode } = useEnv();
+    return <AddressBarPreview isReduced={false} isDarkMode={isDarkMode} selected="chat" />;
+}

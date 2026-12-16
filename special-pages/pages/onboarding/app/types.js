@@ -36,6 +36,8 @@ import { useContext } from 'preact/hooks';
  *   | DownloadReasonStep
  *   | AISearchSettingsStep
  *   | AdBlockingStep
+ *   | KeepDuckAIStep
+ *   | NewTabModeStep
  * } Step
  * @typedef {Record<Step['id'], Step>} StepDefinitions
  * @typedef {{ kind: 'info'; id: 'welcome' }} WelcomeStep
@@ -51,6 +53,8 @@ import { useContext } from 'preact/hooks';
  * @typedef {{ kind: 'info'; id: 'downloadReason' }} DownloadReasonStep
  * @typedef {{ kind: 'info'; id: 'aiSearchSettings' }} AISearchSettingsStep
  * @typedef {{ kind: 'info'; id: 'adBlocking' }} AdBlockingStep
+ * @typedef {{ kind: 'info'; id: 'keepDuckAI' }} KeepDuckAIStep
+ * @typedef {{ kind: 'info'; id: 'newTabMode' }} NewTabModeStep
  * @typedef {import('../types/onboarding.ts').TopSitesPickerSite} TopSitesPickerSite
  * @typedef {import('../types/onboarding.ts').DownloadReason} DownloadReason
  */
@@ -66,8 +70,10 @@ export const EVERY_PAGE_ID = [
     'adBlocking',
     'duckPlayerSingle',
     'customize',
+    'newTabMode',
     'topSitesPicker',
     'addressBarMode',
+    'keepDuckAI',
     'searchOrChat',
 ];
 
@@ -85,13 +91,15 @@ export const STEPS_ORDER = [
     'systemSettings',
     'duckPlayerSingle',
     'customize',
+    'newTabMode',
     'topSitesPicker',
     'addressBarMode',
+    'keepDuckAI',
     'searchOrChat',
 ];
 
 /** @type {Step['id'][]} */
-const OPT_IN_STEPS = ['downloadReason', 'aiSearchSettings', 'adBlocking', 'topSitesPicker', 'searchOrChat'];
+const OPT_IN_STEPS = ['downloadReason', 'aiSearchSettings', 'adBlocking', 'newTabMode', 'topSitesPicker', 'keepDuckAI', 'searchOrChat'];
 
 /**
  * Today's onboarding. Used when native doesn't send `steps`, so it never includes steps a client must opt into.
@@ -175,7 +183,7 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @typedef {{ kind: "submit-query"; params: SubmitQueryParams }} SubmitQueryEvent
  * @typedef {{ kind: "add-favorites"; params: AddFavoritesParams }} AddFavoritesEvent
  * @typedef {{ kind: "set-setting"; method: SettingMethod; enabled: boolean }} SetSettingEvent - a toggle that native applies at once
- * @typedef {'setSearchAssist' | 'setHideAIImages' | 'setAdBlocking' | 'setCookiePopUpProtection' | 'setAcceptSomeCookies'} SettingMethod
+ * @typedef {'setSearchAssist' | 'setHideAIImages' | 'setAdBlocking' | 'setCookiePopUpProtection' | 'setAcceptSomeCookies' | 'setDuckAiEnabled' | 'setNewTabOpensDuckAi'} SettingMethod
  */
 
 /**
