@@ -168,6 +168,33 @@ test.describe('omnibar tab attachment', () => {
         });
     }
 
+    test('expires the Windows PDF tab size notice after six seconds and shows it again on retry', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.oversizedTab': 'tab-2',
+                'omnibar.fileMaxFileSizeMB': '25',
+            },
+        });
+        await omnibar.ready();
+        const alert = page.getByTestId('notice-drawer').getByRole('alert');
+        const message = 'This file is too large. The maximum file size is 25MB.';
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(alert).toHaveText(message);
+        await page.clock.fastForward(5000);
+        await expect(alert).toHaveText(message);
+        await page.clock.fastForward(1100);
+        await expect(alert).toHaveCount(0);
+        await expect(omnibar.tabChip()).toHaveCount(0);
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(alert).toHaveText(message);
+    });
+
     test('removes a closed Windows tab from the draft and submission', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
