@@ -22,23 +22,26 @@ export function DownloadReasonContent({ chooseDownloadReason, advance }) {
     const [picked, setPicked] = useState(/** @type {import('../../types').DownloadReason | null} */ (null));
     const chosen = useRef(false);
 
+    const reasons = knownReasons(reasonPaths);
+    const selected = reasons.find((reason) => reason === picked);
+
     const next = () => {
-        if (!picked || chosen.current) return;
+        if (!selected || chosen.current) return;
         chosen.current = true;
-        chooseDownloadReason(picked);
+        chooseDownloadReason(selected);
         advance();
     };
 
     return (
         <Container>
             <div role="radiogroup" aria-label={t('downloadReason_title')} class={styles.reasons}>
-                {knownReasons(reasonPaths).map((reason) => (
+                {reasons.map((reason) => (
                     <label key={reason} class={styles.reason}>
                         <input
                             type="radio"
                             name={name}
                             value={reason}
-                            checked={reason === picked}
+                            checked={reason === selected}
                             onChange={() => setPicked(reason)}
                             class={styles.input}
                         />
@@ -47,7 +50,7 @@ export function DownloadReasonContent({ chooseDownloadReason, advance }) {
                     </label>
                 ))}
             </div>
-            <Button class={styles.next} disabled={!picked} onClick={next}>
+            <Button class={styles.next} disabled={!selected} onClick={next}>
                 {t('nextButton')}
             </Button>
         </Container>
