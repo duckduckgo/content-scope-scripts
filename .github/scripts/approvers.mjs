@@ -1,0 +1,285 @@
+// Rules behind .github/workflows/approvers.yml, which approves as dax on behalf of the owners in .github/APPROVERS.
+import { DAX_USERNAME } from './review-helpers.mjs';
+
+/** @typedef {{ pattern: string, regex: RegExp, owners: string[] }} OwnersRule */
+/**
+ * @typedef {object} Review
+ * @property {number} [id]
+ * @property {{ login: string } | null} user
+ * @property {string} state
+ * @property {string | null} [commit_id]
+ * @property {string | null} [body]
+ */
+/**
+ * Each owner, a team or a user written in lower case with its leading at sign, to the lower case logins in it.
+ * @typedef {Map<string, string[]>} MembersOf
+ */
+
+export const DAX = DAX_USERNAME;
+const DAX_OWNER = `@${DAX}`;
+
+// Marks dax approvals given on behalf of an owner, so they can be told apart from approvals dax gives with no human.
+export const ON_BEHALF_MARKER = '<!-- approvers:on-behalf -->';
+
+// Accounts that are never requested, on top of the REVIEWER_DENY_LIST Actions variable.
+export const BOT_ACCOUNTS = [DAX, 'daxmobile'];
+
+// Needs approval alongside the PR's files, so dax approves only once an approval would pass review_validation without dax.
+export const REVIEW_VALIDATION = '<review_validation>';
+
+/** @param {string} name */
+const normalise = (name) => name.toLowerCase();
+
+/**
+ * @param {string} text
+ * @returns {OwnersRule[]}
+ */
+export function parseOwnersFile(text) {
+    /** @type {OwnersRule[]} */
+    const rules = [];
+    for (const rawLine of text.split('\n')) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        const [pattern, ...owners] = line.split(/\s+/);
+        rules.push({ pattern, regex: patternToRegex(pattern), owners: owners.map(normalise) });
+    }
+    return rules;
+}
+
+/**
+ * The teams in .github/REQUIRED_TEAMS as the owners of REVIEW_VALIDATION, after the APPROVERS rules.
+ * @param {OwnersRule[]} approverRules
+ * @param {string} org
+ * @param {string[]} requiredTeams
+ * @returns {OwnersRule[]}
+ */
+export function withReviewValidation(approverRules, org, requiredTeams) {
+    return [
+        ...approverRules,
+        {
+            pattern: REVIEW_VALIDATION,
+            regex: /^<review_validation>$/,
+            owners: requiredTeams.map((team) => normalise(`@${org}/${team}`)),
+        },
+    ];
+}
+
+const OWNER_FORMAT = /^@[a-z0-9-]+(\/[a-z0-9_.-]+)?$/;
+
+// Problems GitHub would report for a CODEOWNERS file, plus patterns that match none of the given files.
+/**
+ * @param {string} text
+ * @param {string[]} files
+ * @returns {string[]}
+ */
+export function validateOwnersFile(text, files) {
+    /** @type {string[]} */
+    const errors = [];
+    text.split('\n').forEach((rawLine, index) => {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) return;
+        const [pattern, ...owners] = line.split(/\s+/);
+        const where = `line ${index + 1} (${pattern})`;
+        if (!owners.length) errors.push(`${where}: no owners`);
+        for (const owner of owners) {
+            if (!OWNER_FORMAT.test(normalise(owner))) errors.push(`${where}: "${owner}" is not @user or @org/team`);
+        }
+        const regex = patternToRegex(pattern);
+        if (!files.some((file) => regex.test(file))) errors.push(`${where}: matches no files`);
+    });
+    return errors;
+}
+
+// CODEOWNERS uses gitignore rules: a slash anywhere but the end anchors the pattern to the repo root,
+// `*` stays within one path segment, `**` crosses segments, and a matched directory covers everything under it.
+/**
+ * @param {string} pattern
+ * @returns {RegExp}
+ */
+export function patternToRegex(pattern) {
+    const dirOnly = pattern.endsWith('/');
+    let body = pattern.replace(/^\//, '').replace(/\/$/, '');
+    const anchored = pattern.startsWith('/') || body.includes('/');
+    body = body
+        .split(/(\*\*\/?|\*|\?)/)
+        .map((part) => {
+            if (part === '**/') return '(?:.*/)?';
+            if (part === '**') return '.*';
+            if (part === '*') return '[^/]*';
+            if (part === '?') return '[^/]';
+            return part.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+        })
+        .join('');
+    const prefix = anchored ? '^' : '^(?:.*/)?';
+    const suffix = dirOnly ? '/.*$' : '(?:/.*)?$';
+    return new RegExp(prefix + body + suffix);
+}
+
+/**
+ * @param {OwnersRule[]} rules
+ * @param {string} file
+ * @returns {string[] | null}
+ */
+export function ownersFor(rules, file) {
+    /** @type {string[] | null} */
+    let owners = null;
+    for (const rule of rules) {
+        if (rule.regex.test(file)) owners = rule.owners;
+    }
+    return owners;
+}
+
+// Files dax is a code owner of: dax's approval satisfies GitHub for them, so dax gives it only as APPROVERS allows.
+/**
+ * @param {OwnersRule[]} codeownersRules
+ * @param {string[]} files
+ */
+export function filesNeedingApprovers(codeownersRules, files) {
+    return files.filter((file) => (ownersFor(codeownersRules, file) || []).includes(DAX_OWNER));
+}
+
+/**
+ * @param {OwnersRule[]} approverRules
+ * @param {string} file
+ * @returns {string[]}
+ */
+export function humanOwnersFor(approverRules, file) {
+    return (ownersFor(approverRules, file) || []).filter((owner) => owner !== DAX_OWNER);
+}
+
+/**
+ * @param {OwnersRule[]} approverRules
+ * @param {string[]} files
+ * @returns {string[]}
+ */
+export function ownersToResolve(approverRules, files) {
+    return [...new Set(files.flatMap((file) => humanOwnersFor(approverRules, file)))];
+}
+
+/**
+ * @param {OwnersRule[]} approverRules
+ * @param {MembersOf} membersOf
+ * @param {string} login
+ * @param {string} file
+ */
+function canApprove(approverRules, membersOf, login, file) {
+    return humanOwnersFor(approverRules, file).some((owner) => (membersOf.get(owner) || []).includes(normalise(login)));
+}
+
+/**
+ * @param {OwnersRule[]} approverRules
+ * @param {MembersOf} membersOf
+ * @param {string[]} files
+ * @param {string[]} logins
+ * @returns {string[]}
+ */
+export function uncoveredFiles(approverRules, membersOf, files, logins) {
+    return files.filter((file) => !logins.some((login) => canApprove(approverRules, membersOf, login, file)));
+}
+
+// Each user's latest approve or request-changes review. Comments do not replace an earlier verdict, as on GitHub.
+/**
+ * @param {Review[]} reviews
+ * @returns {Map<string, Review>}
+ */
+export function latestReviewStates(reviews) {
+    /** @type {Map<string, Review>} */
+    const latest = new Map();
+    for (const review of reviews) {
+        if (!review.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) continue;
+        latest.set(normalise(review.user.login), review);
+    }
+    return latest;
+}
+
+// Branch protection keeps approvals after new pushes, so an approval of any commit counts until it is replaced.
+/**
+ * @param {Review[]} reviews
+ * @param {string[]} excluded
+ * @returns {string[]}
+ */
+export function currentApprovers(reviews, excluded) {
+    const skip = new Set([...excluded.map(normalise), DAX]);
+    /** @type {string[]} */
+    const approvers = [];
+    for (const [login, review] of latestReviewStates(reviews)) {
+        if (!skip.has(login) && review.state === 'APPROVED') approvers.push(login);
+    }
+    return approvers;
+}
+
+// Files on a line with @daxtheduck, where an approval dax gives with no human stands.
+/**
+ * @param {OwnersRule[]} approverRules
+ * @param {string} file
+ */
+export function isAutoApprovable(approverRules, file) {
+    return (ownersFor(approverRules, file) || []).includes(DAX_OWNER);
+}
+
+// Picks the fewest people to cover every file. Owners other than the broad fallback teams come first,
+// then whoever covers the most files, then whoever can approve the most of allFiles, then whoever has the fewest
+// open review requests.
+/**
+ * @param {{ approverRules: OwnersRule[], membersOf: MembersOf, files: string[], allFiles?: string[], excluded: string[], openRequests: Map<string, number>, fallbackOwners: string[] }} options
+ * @returns {{ reviewers: string[], unassignable: string[] }}
+ */
+export function pickReviewers({ approverRules, membersOf, files, allFiles = files, excluded, openRequests, fallbackOwners }) {
+    const skip = new Set(excluded.map(normalise));
+    /** @type {Set<string>} */
+    const candidates = new Set();
+    for (const file of files) {
+        for (const owner of humanOwnersFor(approverRules, file)) {
+            for (const login of membersOf.get(owner) || []) {
+                if (!skip.has(login) && !login.endsWith('[bot]')) candidates.add(login);
+            }
+        }
+    }
+
+    /** @type {string[]} */
+    const picked = [];
+    let remaining = [...files];
+    while (remaining.length) {
+        /** @type {Candidate | null} */
+        let best = null;
+        for (const login of candidates) {
+            let covered = 0;
+            let specific = 0;
+            for (const file of remaining) {
+                const owners = humanOwnersFor(approverRules, file).filter((owner) => (membersOf.get(owner) || []).includes(login));
+                if (!owners.length) continue;
+                covered++;
+                if (owners.some((owner) => !fallbackOwners.includes(owner))) specific++;
+            }
+            if (!covered) continue;
+            const owns = allFiles.length - uncoveredFiles(approverRules, membersOf, allFiles, [login]).length;
+            const score = { login, specific, covered, owns, load: openRequests.get(login) || 0 };
+            if (!best || compareCandidates(score, best) < 0) best = score;
+        }
+        if (!best) break;
+        picked.push(best.login);
+        candidates.delete(best.login);
+        remaining = uncoveredFiles(approverRules, membersOf, remaining, [best.login]);
+    }
+    return { reviewers: picked, unassignable: remaining };
+}
+
+/**
+ * @typedef {{ login: string, specific: number, covered: number, owns: number, load: number }} Candidate
+ * @param {Candidate} a
+ * @param {Candidate} b
+ */
+function compareCandidates(a, b) {
+    return b.specific - a.specific || b.covered - a.covered || b.owns - a.owns || a.load - b.load || a.login.localeCompare(b.login);
+}
+
+/**
+ * @param {string | undefined} value
+ * @returns {string[]}
+ */
+export function parseDenyList(value) {
+    return (value || '')
+        .split(/[\s,]+/)
+        .map((login) => normalise(login.replace(/^@/, '')))
+        .filter(Boolean);
+}
