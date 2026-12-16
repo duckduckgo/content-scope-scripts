@@ -207,6 +207,8 @@ Sent when the user opts in to installing the Chrome search extension. The page m
 
 Lets native fire a pixel for a UI interaction. See {@link "Onboarding Messages".TelemetryEvent} for every event.
 
+On a settings step, the page sends `row_shown` when a row becomes active. When the user leaves the row, it sends `row_completed` if they clicked the row's action button or Next, and `row_skipped` if they clicked Skip.
+
 ```json
 {
   "attributes": {

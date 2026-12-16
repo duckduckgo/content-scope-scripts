@@ -325,6 +325,9 @@ export function GlobalProvider({
             if (msg.kind === 'update-system-value' && !msg.payload.enabled && msg.current) {
                 messaging.telemetryEvent({ attributes: { name: 'row_skipped', value: msg.id } });
             }
+            if (msg.kind === 'update-system-value' && msg.payload.enabled && msg.current && state.step?.kind === 'settings') {
+                messaging.telemetryEvent({ attributes: { name: 'row_completed', value: msg.id } });
+            }
             if (msg.kind === 'telemetry') {
                 messaging.telemetryEvent({ attributes: msg.attributes });
             }

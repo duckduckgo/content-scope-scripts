@@ -361,7 +361,7 @@ export interface TelemetryEventNotification {
   params: TelemetryEvent;
 }
 export interface TelemetryEvent {
-  attributes: DockInstructionsShown | RowShown | RowSkipped | DuckPlayerToggled;
+  attributes: DockInstructionsShown | RowShown | RowSkipped | RowCompleted | DuckPlayerToggled;
 }
 export interface DockInstructionsShown {
   name: "dock_instructions_shown";
@@ -377,6 +377,13 @@ export interface RowSkipped {
   name: "row_skipped";
   /**
    * The row ID that was skipped
+   */
+  value: string;
+}
+export interface RowCompleted {
+  name: "row_completed";
+  /**
+   * The row ID that the user accepted, by clicking its action button or Next
    */
   value: string;
 }

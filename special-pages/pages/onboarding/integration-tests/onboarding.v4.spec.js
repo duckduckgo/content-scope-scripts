@@ -838,7 +838,11 @@ test.describe('onboarding v4', () => {
             await onboarding.showDockInstructions();
             await onboarding.dismissDockInstructions();
 
-            await onboarding.didFireTelemetryEvents([{ name: 'dock_instructions_shown' }, { name: 'row_shown', value: 'import' }]);
+            await onboarding.didFireTelemetryEvents([
+                { name: 'dock_instructions_shown' },
+                { name: 'row_completed', value: 'dock-instructions' },
+                { name: 'row_shown', value: 'import' },
+            ]);
         });
 
         test('When I skip dock-instructions, it sends row_shown for import', async ({ page }, workerInfo) => {
@@ -1077,6 +1081,15 @@ test.describe('onboarding v4', () => {
             // ▶️ Each new pick is sent once, and Next sends nothing more
             await onboarding.didSetThemeVariants(['green', 'rose']);
             await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_completed', value: 'theme' },
+            ]);
         });
 
         test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
