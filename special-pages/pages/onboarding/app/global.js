@@ -1,7 +1,7 @@
 import { createContext, h } from 'preact';
-import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useReducer, useRef } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
-import { prepareNextStep, stepRequestFor } from './step-requests.js';
+import { answered, prepareNextStep, stepRequestFor } from './step-requests.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -274,18 +274,30 @@ export function GlobalProvider({
 
     const platform = usePlatformName();
 
+    /**
+     * Native handles each message in its own task, so two messages from one click can reach it out of order.
+     * Choices native must apply first are requests; leaving the step waits for their answers.
+     */
+    const answers = useRef(/** @type {Promise<unknown>} */ (Promise.resolve()));
+
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
+            const awaitBeforeLeaving = (/** @type {string} */ method, /** @type {Promise<unknown>} */ sent) => {
+                answers.current = Promise.all([answers.current, answered(method, sent)]);
+            };
             if (msg.kind === 'advance' && state.downloadReason && entersPath(state)) {
-                messaging.setDownloadReason({ reason: state.downloadReason });
+                awaitBeforeLeaving('setDownloadReason', messaging.setDownloadReason({ reason: state.downloadReason }));
             }
+            const beforeLeaving = answers.current;
 
             // A step with a request is asked before it's shown, and before the step leaving for it reports `next`
             const segmented = state.downloadReason !== null;
             const upcoming = nextStepId(state.order, state.activeStep);
             if (msg.kind === 'advance' && upcoming && stepRequestFor(upcoming, segmented)) {
                 dispatch({ kind: 'prepare-next' });
-                prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging })
+                beforeLeaving
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .then(() => prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging }))
                     // eslint-disable-next-line promise/prefer-await-to-then
                     .then((prepared) => {
                         dispatch({ kind: 'next-prepared', ...prepared });
@@ -310,7 +322,8 @@ export function GlobalProvider({
              * Side effects that don't impact global state (advance to non-customize step, or other message kinds).
              */
             if (msg.kind === 'advance') {
-                reportStepCompleted(state, upcoming, messaging);
+                // eslint-disable-next-line promise/prefer-await-to-then
+                beforeLeaving.then(() => reportStepCompleted(state, upcoming, messaging));
             }
             if (msg.kind === 'show-overlay' && msg.overlay === 'dock-instructions') {
                 messaging.telemetryEvent({ attributes: { name: 'dock_instructions_shown' } });
@@ -334,10 +347,11 @@ export function GlobalProvider({
                 messaging.addFavorites(msg.params);
             }
             if (msg.kind === 'set-setting') {
-                messaging[msg.method]({ enabled: msg.enabled });
+                const sent = messaging[msg.method]({ enabled: msg.enabled });
+                if (sent) awaitBeforeLeaving(msg.method, sent);
             }
             if (msg.kind === 'set-ai-model') {
-                messaging.setAiModel({ model: msg.model });
+                awaitBeforeLeaving('setAiModel', messaging.setAiModel({ model: msg.model }));
             }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();

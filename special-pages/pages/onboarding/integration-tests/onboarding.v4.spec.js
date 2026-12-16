@@ -800,6 +800,83 @@ test.describe('onboarding v4', () => {
         });
     });
 
+    test.describe('Given a choice native must apply before the page moves on', () => {
+        const chatgpt = { id: 'chatgpt', name: 'ChatGPT' };
+        const aiModelPath = { privateAIChat: { steps: ['aiModel', 'systemSettings'] } };
+
+        test('stepCompleted waits for native to answer setAiModel', async ({ page }, workerInfo) => {
+            test.skip(workerInfo.project.name !== 'windows', 'delayRequests works on the Windows transport only');
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAIModels', { models: [chatgpt] });
+            onboarding.delayRequests(['setAiModel']);
+            await onboarding.goToGetStartedWithReasons(aiModelPath);
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiModel' } },
+            ]);
+
+            await onboarding.releaseDelayedRequests();
+            await expect
+                .poll(() => onboarding.sentMessages(['setAiModel', 'stepCompleted']))
+                .toEqual([
+                    { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiModel' } },
+                    { method: 'setAiModel', params: { model: 'chatgpt' } },
+                    { method: 'stepCompleted', params: { id: 'aiModel', next: 'systemSettings' } },
+                ]);
+        });
+
+        test('The next step’s request waits for native to answer setDownloadReason', async ({ page }, workerInfo) => {
+            test.skip(workerInfo.project.name !== 'windows', 'delayRequests works on the Windows transport only');
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAIModels', { models: [chatgpt] });
+            onboarding.delayRequests(['setDownloadReason']);
+            await onboarding.goToGetStartedWithReasons(aiModelPath);
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await expect(page.getByRole('heading', { name: 'Pick an AI to try first' })).not.toBeVisible();
+            expect(await onboarding.sentMessages(['requestAIModels', 'stepCompleted'])).toEqual([]);
+
+            await onboarding.releaseDelayedRequests();
+            await page.getByRole('heading', { name: 'Pick an AI to try first' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setDownloadReason', 'requestAIModels', 'stepCompleted'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'privateAIChat' } },
+                { method: 'requestAIModels', params: {} },
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiModel' } },
+            ]);
+        });
+
+        test('When setAiModel fails, the page still moves on and sends stepCompleted', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAIModels', { models: [chatgpt] });
+            // a null answer makes the request reject
+            onboarding.withResponse('setAiModel', null);
+            await onboarding.goToGetStartedWithReasons(aiModelPath);
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s get you set up!' }).waitFor({ timeout: 1000 });
+            await expect
+                .poll(() => onboarding.sentMessages(['stepCompleted']))
+                .toContainEqual({ method: 'stepCompleted', params: { id: 'aiModel', next: 'systemSettings' } });
+        });
+
+        test('When setDownloadReason fails, the page still asks for and shows the next step', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withResponse('requestAIModels', { models: [chatgpt] });
+            onboarding.withResponse('setDownloadReason', null);
+            await onboarding.goToGetStartedWithReasons(aiModelPath);
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Pick an AI to try first' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'aiModel' } },
+            ]);
+        });
+    });
+
     const choiceSteps = [
         {
             id: 'keepDuckAI',
@@ -856,6 +933,23 @@ test.describe('onboarding v4', () => {
                     ]);
                 });
             }
+
+            test(`The next step’s request waits for native to answer ${step.method}`, async ({ page }, workerInfo) => {
+                test.skip(workerInfo.project.name !== 'windows', 'delayRequests works on the Windows transport only');
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                onboarding.delayRequests([step.method]);
+                await goToStep(onboarding);
+                await page.getByRole('button', { name: step.buttons[1][0] }).click();
+
+                await onboarding.releaseDelayedRequests();
+                await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 1000 });
+                const sent = await onboarding.sentMessages([step.method, 'requestSearchOrChatMode', 'stepCompleted']);
+                expect(sent.slice(-3)).toEqual([
+                    { method: step.method, params: { enabled: true } },
+                    { method: 'requestSearchOrChatMode', params: {} },
+                    { method: 'stepCompleted', params: { id: step.id, next: 'searchOrChat' } },
+                ]);
+            });
 
             test('A double click sends one message', async ({ page }, workerInfo) => {
                 const onboarding = OnboardingV4Page.create(page, workerInfo);

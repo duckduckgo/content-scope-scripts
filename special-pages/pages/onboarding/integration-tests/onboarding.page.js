@@ -33,6 +33,9 @@ export class OnboardingPage {
             shouldShowTopSitesPicker: { show: true },
             requestSearchOrChatMode: { mode: 'both' },
             setDownloadReason: {},
+            setAiModel: {},
+            setDuckAiEnabled: {},
+            setNewTabOpensDuckAi: {},
             stepCompleted: {},
             telemetryEvent: {},
             setAdBlocking: {},
@@ -56,6 +59,32 @@ export class OnboardingPage {
          * @type {string[]}
          */
         this.heldRequestNames = [];
+        /**
+         * Names of requests that reach the mocked native layer only when the test calls `releaseDelayedRequests`.
+         * @type {string[]}
+         */
+        this.delayedRequestNames = [];
+    }
+
+    /**
+     * Keeps the named requests from reaching the mocked native layer, so they're neither recorded nor
+     * answered, until `releaseDelayedRequests`. Use it to check what the page sends while it waits for an answer.
+     *
+     * Call this before `openPage`. Windows transport only.
+     *
+     * @param {string[]} names
+     */
+    delayRequests(names) {
+        this.delayedRequestNames = names;
+    }
+
+    /**
+     * Waits until the page has sent a request held by `delayRequests`, then sends the held requests on to the
+     * mocked native layer, which records and answers them.
+     */
+    async releaseDelayedRequests() {
+        await this.page.waitForFunction(() => /** @type {any} */ (window).__delayedRequests.length > 0);
+        await this.page.evaluate(() => /** @type {any} */ (window).__releaseDelayedRequests());
     }
 
     /**
@@ -116,6 +145,9 @@ export class OnboardingPage {
         await this.mocks.install();
         if (this.heldRequestNames.length > 0) {
             await this.page.addInitScript(holdRequests, { names: this.heldRequestNames });
+        }
+        if (this.delayedRequestNames.length > 0) {
+            await this.page.addInitScript(delayRequests, { names: this.delayedRequestNames });
         }
         const searchParams = new URLSearchParams({ env, page, willThrow: String(willThrow) });
         if (debugState) {
@@ -429,6 +461,30 @@ function holdRequests(params) {
             const held = { ...input };
             delete held.Id;
             return send(held);
+        }
+        return send(input);
+    };
+}
+
+/**
+ * Runs in the page, after the messaging mock and before the application. Keeps the named requests
+ * until the test calls `window.__releaseDelayedRequests`, then sends them on in order.
+ *
+ * @param {{names: string[]}} params
+ */
+function delayRequests(params) {
+    const send = window.windowsInteropPostMessage;
+    if (typeof send !== 'function') {
+        throw new Error('delayRequests supports the Windows transport only');
+    }
+    /** @type {any[]} */
+    const delayed = [];
+    /** @type {any} */ (window).__delayedRequests = delayed;
+    /** @type {any} */ (window).__releaseDelayedRequests = () => delayed.splice(0).forEach((input) => send(input));
+    window.windowsInteropPostMessage = (input) => {
+        if (params.names.includes(input.Name) && 'Id' in input) {
+            delayed.push(input);
+            return;
         }
         return send(input);
     };

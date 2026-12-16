@@ -104,6 +104,44 @@ Outside the segmented flow, the page doesn't send these requests. If `steps` lis
 
 Sent when the user wants to make DuckDuckGo the default browser. The page shows a loading state until native responds, and ignores the response body.
 
+### Requests the page waits on before leaving a step
+
+Native handles each message in its own task, so two messages sent on one click can reach it out of order. `setDownloadReason`, `setDuckAiEnabled`, `setNewTabOpensDuckAi` and `setAiModel` change what native reports next, so they are requests. Native answers `{}` once it has applied the change. The page sends the step's next message, `stepCompleted` or a request for the next step, only after that answer. The step moves on screen straight away. If the request fails, or gets no answer within 2 seconds, the page sends its next message anyway.
+
+### `setDownloadReason`
+{@link "Onboarding Messages".SetDownloadReasonRequest}
+
+Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
+
+```json
+{
+  "reason": "noAI"
+}
+```
+
+### `setDuckAiEnabled`, `setNewTabOpensDuckAi`
+- {@link "Onboarding Messages".SetDuckAiEnabledRequest}
+- {@link "Onboarding Messages".SetNewTabOpensDuckAiRequest}
+
+Sent once when the user presses one of the two buttons on the `keepDuckAI` step (`setDuckAiEnabled`) or the `newTabMode` step (`setNewTabOpensDuckAi`), and answered before that step's `stepCompleted`. "Keep Duck.ai Off" and "Not Now" send `false`. "Turn Duck.ai On" and "Open tabs with AI chat" send `true`. The page asks native nothing before showing either step.
+
+```json
+{
+  "enabled": true
+}
+```
+
+### `setAiModel`
+{@link "Onboarding Messages".SetAiModelRequest}
+
+Sent once when the user presses Next on the `aiModel` step, and answered before that step's `stepCompleted`. Native resolves the model `id` to the model used for the onboarding chat.
+
+```json
+{
+  "model": "claude"
+}
+```
+
 ## Subscriptions
 
 ### `onConfigUpdate`
@@ -168,29 +206,6 @@ Sent from the `aiSearchSettings` step each time the user flips the matching swit
 - {@link "Onboarding Messages".SetAcceptSomeCookiesNotification}
 
 Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone. "Accept some cookies" shows only while "Reject optional cookies" is on. Turning "Reject optional cookies" off also turns it off on the page, with no `setAcceptSomeCookies` sent: native clears that setting itself when protection goes off.
-
-### `setDuckAiEnabled`, `setNewTabOpensDuckAi`
-- {@link "Onboarding Messages".SetDuckAiEnabledNotification}
-- {@link "Onboarding Messages".SetNewTabOpensDuckAiNotification}
-
-Sent once when the user presses one of the two buttons on the `keepDuckAI` step (`setDuckAiEnabled`) or the `newTabMode` step (`setNewTabOpensDuckAi`), just before that step's `stepCompleted`. "Keep Duck.ai Off" and "Not Now" send `false`. "Turn Duck.ai On" and "Open tabs with AI chat" send `true`. The page asks native nothing before showing either step.
-
-```json
-{
-  "enabled": true
-}
-```
-
-### `setDownloadReason`
-{@link "Onboarding Messages".SetDownloadReasonNotification}
-
-Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
-
-```json
-{
-  "reason": "noAI"
-}
-```
 
 ### `setOnboardingInstallOptions`
 {@link "Onboarding Messages".SetOnboardingInstallOptionsNotification}

@@ -125,9 +125,10 @@ export class OnboardingPage {
     /**
      * Native stores the reason and applies its defaults.
      * @param {import('../types/onboarding.ts').SetDownloadReason} params
+     * @returns {Promise<import('../types/onboarding.ts').SetDownloadReasonRequest['result']>}
      */
     setDownloadReason(params) {
-        this.messaging.notify('setDownloadReason', params);
+        return this.messaging.request('setDownloadReason', params);
     }
 
     /** @returns {Promise<import('../types/onboarding.ts').AIModels>} */
@@ -277,27 +278,30 @@ export class OnboardingPage {
      * Sent when the user presses a button on the keepDuckAI step: false for "Keep Duck.ai Off", true for "Turn Duck.ai On".
      *
      * @param {import('../types/onboarding.ts').SystemValue} params
+     * @returns {Promise<import('../types/onboarding.ts').SetDuckAiEnabledRequest['result']>}
      */
     setDuckAiEnabled(params) {
-        this.messaging.notify('setDuckAiEnabled', params);
+        return this.messaging.request('setDuckAiEnabled', params);
     }
 
     /**
      * Sent when the user presses a button on the newTabMode step: false for "Not Now", true for "Open tabs with AI chat".
      *
      * @param {import('../types/onboarding.ts').SystemValue} params
+     * @returns {Promise<import('../types/onboarding.ts').SetNewTabOpensDuckAiRequest['result']>}
      */
     setNewTabOpensDuckAi(params) {
-        this.messaging.notify('setNewTabOpensDuckAi', params);
+        return this.messaging.request('setNewTabOpensDuckAi', params);
     }
 
     /**
      * Sent when the user presses Next on the aiModel step, with the starting pick too.
      *
      * @param {import('../types/onboarding.ts').SetAIModel} params
+     * @returns {Promise<import('../types/onboarding.ts').SetAiModelRequest['result']>}
      */
     setAiModel(params) {
-        this.messaging.notify('setAiModel', params);
+        return this.messaging.request('setAiModel', params);
     }
 
     /**

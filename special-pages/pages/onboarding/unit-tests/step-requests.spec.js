@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareNextStep } from '../app/step-requests.js';
+import { answered, prepareNextStep } from '../app/step-requests.js';
 
 /**
  * A messaging stand-in whose requests answer from `answers`: a value resolves, an Error rejects,
@@ -112,4 +112,25 @@ test('skipping the last step leaves nothing next', async () => {
     const { messaging } = fakeMessaging({ shouldShowTopSitesPicker: { show: false } });
     const prepared = await prepareNextStep({ order: ['customize', 'topSitesPicker'], from: 'customize', segmented: false, messaging });
     assert.deepEqual(prepared, { skipped: ['topSitesPicker'], next: null, data: {} });
+});
+
+test('answered settles when native answers, fails, or gives no answer in time, so the page always moves on', async () => {
+    assert.equal(await answered('setAiModel', Promise.resolve({})), undefined);
+    assert.equal(await answered('setAiModel', Promise.reject(new Error('unknown error'))), undefined);
+    assert.equal(await answered('setAiModel', new Promise(() => {}), 20), undefined);
+});
+
+test('answered waits for the answer before it settles', async () => {
+    /** @type {(value: unknown) => void} */
+    let answer = () => {};
+    let settled = false;
+    const waiting = (async () => {
+        await answered('setAiModel', new Promise((resolve) => (answer = resolve)));
+        settled = true;
+    })();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(settled, false);
+    answer({});
+    await waiting;
+    assert.equal(settled, true);
 });
