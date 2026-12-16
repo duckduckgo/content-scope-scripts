@@ -114,13 +114,8 @@ export function stepRequestFor(id, segmented) {
  * @return {Promise<StepAnswer<Id>>}
  */
 async function askStep(id, request, messaging, timeoutMs) {
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
-    let timer;
-    const timeout = new Promise((resolve) => {
-        timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
-    });
     try {
-        const answer = await Promise.race([request.ask(messaging), timeout]);
+        const answer = await withTimeout(request.ask(messaging), timeoutMs);
         if (answer === TIMED_OUT) {
             console.warn(`the ${id} request got no answer within ${timeoutMs}ms, using its fallback`);
             return request.fallback;
@@ -129,6 +124,41 @@ async function askStep(id, request, messaging, timeoutMs) {
     } catch (e) {
         console.warn(`the ${id} request failed, using its fallback`, e);
         return request.fallback;
+    }
+}
+
+/**
+ * Waits for native to answer a request the page sent, so native has handled it before the page's next message.
+ * Never rejects: a failure, or no answer within `timeoutMs`, lets the page move on as if native had answered.
+ *
+ * @param {string} method
+ * @param {Promise<unknown>} sent
+ * @param {number} [timeoutMs]
+ * @return {Promise<void>}
+ */
+export async function answered(method, sent, timeoutMs = STEP_REQUEST_TIMEOUT_MS) {
+    try {
+        if ((await withTimeout(sent, timeoutMs)) === TIMED_OUT) {
+            console.warn(`${method} got no answer within ${timeoutMs}ms, moving on`);
+        }
+    } catch (e) {
+        console.warn(`${method} failed, moving on`, e);
+    }
+}
+
+/**
+ * @param {Promise<unknown>} promise
+ * @param {number} timeoutMs
+ * @return {Promise<unknown>} the answer, or TIMED_OUT
+ */
+async function withTimeout(promise, timeoutMs) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
+    });
+    try {
+        return await Promise.race([promise, timeout]);
     } finally {
         clearTimeout(timer);
     }

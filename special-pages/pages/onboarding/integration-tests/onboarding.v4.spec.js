@@ -750,6 +750,23 @@ test.describe('onboarding v4', () => {
                 });
             }
 
+            test(`The next step’s request waits for native to answer ${step.method}`, async ({ page }, workerInfo) => {
+                test.skip(workerInfo.project.name !== 'windows', 'delayRequests works on the Windows transport only');
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                onboarding.delayRequests([step.method]);
+                await goToStep(onboarding);
+                await page.getByRole('button', { name: step.buttons[1][0] }).click();
+
+                await onboarding.releaseDelayedRequests();
+                await page.getByRole('heading', { name: /Try a search/ }).waitFor({ timeout: 1000 });
+                const sent = await onboarding.sentMessages([step.method, 'requestSearchOrChatMode', 'stepCompleted']);
+                expect(sent.slice(-3)).toEqual([
+                    { method: step.method, params: { enabled: true } },
+                    { method: 'requestSearchOrChatMode', params: {} },
+                    { method: 'stepCompleted', params: { id: step.id, next: 'searchOrChat' } },
+                ]);
+            });
+
             test('A double click sends one message', async ({ page }, workerInfo) => {
                 const onboarding = OnboardingV4Page.create(page, workerInfo);
                 await goToStep(onboarding);

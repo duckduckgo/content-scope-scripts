@@ -277,18 +277,20 @@ export class OnboardingPage {
      * Sent when the user presses a button on the keepDuckAI step: false for "Keep Duck.ai Off", true for "Turn Duck.ai On".
      *
      * @param {import('../types/onboarding.ts').SystemValue} params
+     * @returns {Promise<import('../types/onboarding.ts').SetDuckAiEnabledRequest['result']>}
      */
     setDuckAiEnabled(params) {
-        this.messaging.notify('setDuckAiEnabled', params);
+        return this.messaging.request('setDuckAiEnabled', params);
     }
 
     /**
      * Sent when the user presses a button on the newTabMode step: false for "Not Now", true for "Open tabs with AI chat".
      *
      * @param {import('../types/onboarding.ts').SystemValue} params
+     * @returns {Promise<import('../types/onboarding.ts').SetNewTabOpensDuckAiRequest['result']>}
      */
     setNewTabOpensDuckAi(params) {
-        this.messaging.notify('setNewTabOpensDuckAi', params);
+        return this.messaging.request('setNewTabOpensDuckAi', params);
     }
 
     /**

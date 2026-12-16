@@ -47,10 +47,8 @@ export interface OnboardingMessages {
     | SetBookmarksBarNotification
     | SetCookiePopUpProtectionNotification
     | SetDownloadReasonNotification
-    | SetDuckAiEnabledNotification
     | SetDuckAiInAddressBarNotification
     | SetHideAIImagesNotification
-    | SetNewTabOpensDuckAiNotification
     | SetOnboardingInstallOptionsNotification
     | SetSearchAssistNotification
     | SetSessionRestoreNotification
@@ -67,6 +65,8 @@ export interface OnboardingMessages {
     | RequestImportRequest
     | RequestSearchOrChatModeRequest
     | RequestSetAsDefaultRequest
+    | SetDuckAiEnabledRequest
+    | SetNewTabOpensDuckAiRequest
     | ShouldShowTopSitesPickerRequest;
   subscriptions: OnConfigUpdateSubscription;
 }
@@ -223,16 +223,6 @@ export interface SetDownloadReason {
   reason: DownloadReason;
 }
 /**
- * Generated from @see "../messages/setDuckAiEnabled.notify.json"
- */
-export interface SetDuckAiEnabledNotification {
-  method: "setDuckAiEnabled";
-  /**
-   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.
-   */
-  params: SystemValue;
-}
-/**
  * Generated from @see "../messages/setDuckAiInAddressBar.notify.json"
  */
 export interface SetDuckAiInAddressBarNotification {
@@ -246,16 +236,6 @@ export interface SetHideAIImagesNotification {
   method: "setHideAIImages";
   /**
    * Sent on toggle in aiSearchSettings.
-   */
-  params: SystemValue;
-}
-/**
- * Generated from @see "../messages/setNewTabOpensDuckAi.notify.json"
- */
-export interface SetNewTabOpensDuckAiNotification {
-  method: "setNewTabOpensDuckAi";
-  /**
-   * Sent when the user presses a button on the newTabMode step.
    */
   params: SystemValue;
 }
@@ -581,6 +561,32 @@ export interface SearchOrChatMode {
  */
 export interface RequestSetAsDefaultRequest {
   method: "requestSetAsDefault";
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Generated from @see "../messages/setDuckAiEnabled.request.json"
+ */
+export interface SetDuckAiEnabledRequest {
+  method: "setDuckAiEnabled";
+  /**
+   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.
+   */
+  params: SystemValue;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Generated from @see "../messages/setNewTabOpensDuckAi.request.json"
+ */
+export interface SetNewTabOpensDuckAiRequest {
+  method: "setNewTabOpensDuckAi";
+  /**
+   * Sent when the user presses a button on the newTabMode step.
+   */
+  params: SystemValue;
   result: {
     [k: string]: unknown;
   };
