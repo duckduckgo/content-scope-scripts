@@ -43,7 +43,6 @@ export interface OnboardingMessages {
     | RequestChromeExtensionInstallNotification
     | SetAcceptSomeCookiesNotification
     | SetAdBlockingNotification
-    | SetAiModelNotification
     | SetBookmarksBarNotification
     | SetCookiePopUpProtectionNotification
     | SetDownloadReasonNotification
@@ -65,6 +64,7 @@ export interface OnboardingMessages {
     | RequestImportRequest
     | RequestSearchOrChatModeRequest
     | RequestSetAsDefaultRequest
+    | SetAiModelRequest
     | SetDuckAiEnabledRequest
     | SetNewTabOpensDuckAiRequest
     | ShouldShowTopSitesPickerRequest;
@@ -175,22 +175,6 @@ export interface SystemValue {
 export interface SetAdBlockingNotification {
   method: "setAdBlocking";
   params: SystemValue;
-}
-/**
- * Generated from @see "../messages/setAiModel.notify.json"
- */
-export interface SetAiModelNotification {
-  method: "setAiModel";
-  params: SetAIModel;
-}
-/**
- * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat.
- */
-export interface SetAIModel {
-  /**
-   * The id of the picked model, from requestAIModels
-   */
-  model: string;
 }
 /**
  * Generated from @see "../messages/setBookmarksBar.notify.json"
@@ -564,6 +548,25 @@ export interface RequestSetAsDefaultRequest {
   result: {
     [k: string]: unknown;
   };
+}
+/**
+ * Generated from @see "../messages/setAiModel.request.json"
+ */
+export interface SetAiModelRequest {
+  method: "setAiModel";
+  params: SetAIModel;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat.
+ */
+export interface SetAIModel {
+  /**
+   * The id of the picked model, from requestAIModels
+   */
+  model: string;
 }
 /**
  * Generated from @see "../messages/setDuckAiEnabled.request.json"

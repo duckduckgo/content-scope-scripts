@@ -58,6 +58,7 @@
  * @property {(reason: import('../../types').DownloadReason) => void} chooseDownloadReason - Picks the path to follow after the reason screen
  * @property {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} updateSystemValue - Dispatches a system value update
  * @property {(method: import('../../types').SettingMethod, enabled: boolean) => void} setSetting - Sends a toggle's new value to native
+ * @property {(model: string) => void} setAiModel - Sends the model picked on aiModel to native
  * @property {boolean} isShortViewport - True when viewport height is below 550px
  */
 

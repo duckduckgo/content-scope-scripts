@@ -38,6 +38,7 @@ import { useContext } from 'preact/hooks';
  *   | AdBlockingStep
  *   | KeepDuckAIStep
  *   | NewTabModeStep
+ *   | AIModelStep
  * } Step
  * @typedef {Record<Step['id'], Step>} StepDefinitions
  * @typedef {{ kind: 'info'; id: 'welcome' }} WelcomeStep
@@ -55,6 +56,7 @@ import { useContext } from 'preact/hooks';
  * @typedef {{ kind: 'info'; id: 'adBlocking' }} AdBlockingStep
  * @typedef {{ kind: 'info'; id: 'keepDuckAI' }} KeepDuckAIStep
  * @typedef {{ kind: 'info'; id: 'newTabMode' }} NewTabModeStep
+ * @typedef {{ kind: 'info'; id: 'aiModel' }} AIModelStep
  * @typedef {import('../types/onboarding.ts').TopSitesPickerSite} TopSitesPickerSite
  * @typedef {import('../types/onboarding.ts').DownloadReason} DownloadReason
  */
@@ -66,6 +68,7 @@ export const EVERY_PAGE_ID = [
     'downloadReason',
     'systemSettings',
     'makeDefaultSingle',
+    'aiModel',
     'aiSearchSettings',
     'adBlocking',
     'duckPlayerSingle',
@@ -86,6 +89,7 @@ export const STEPS_ORDER = [
     'getStarted',
     'downloadReason',
     'makeDefaultSingle',
+    'aiModel',
     'aiSearchSettings',
     'adBlocking',
     'systemSettings',
@@ -99,7 +103,16 @@ export const STEPS_ORDER = [
 ];
 
 /** @type {Step['id'][]} */
-const OPT_IN_STEPS = ['downloadReason', 'aiSearchSettings', 'adBlocking', 'newTabMode', 'topSitesPicker', 'keepDuckAI', 'searchOrChat'];
+const OPT_IN_STEPS = [
+    'downloadReason',
+    'aiModel',
+    'aiSearchSettings',
+    'adBlocking',
+    'newTabMode',
+    'topSitesPicker',
+    'keepDuckAI',
+    'searchOrChat',
+];
 
 /**
  * Today's onboarding. Used when native doesn't send `steps`, so it never includes steps a client must opt into.
@@ -160,7 +173,8 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  *   | SetOnboardingInstallOptionsEvent
  *   | SubmitQueryEvent
  *   | AddFavoritesEvent
- *   | SetSettingEvent} GlobalEvents
+ *   | SetSettingEvent
+ *   | SetAIModelEvent} GlobalEvents
  *  All the events that the UI can dispatch
  * @typedef {{ kind: "enqueue-next"; }} NextEvent
  * @typedef {{ kind: "advance" }} AdvanceEvent
@@ -183,6 +197,7 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @typedef {{ kind: "submit-query"; params: SubmitQueryParams }} SubmitQueryEvent
  * @typedef {{ kind: "add-favorites"; params: AddFavoritesParams }} AddFavoritesEvent
  * @typedef {{ kind: "set-setting"; method: SettingMethod; enabled: boolean }} SetSettingEvent - a toggle that native applies at once
+ * @typedef {{ kind: "set-ai-model"; model: string }} SetAIModelEvent - the model picked on aiModel
  * @typedef {'setSearchAssist' | 'setHideAIImages' | 'setAdBlocking' | 'setCookiePopUpProtection' | 'setAcceptSomeCookies' | 'setDuckAiEnabled' | 'setNewTabOpensDuckAi'} SettingMethod
  */
 

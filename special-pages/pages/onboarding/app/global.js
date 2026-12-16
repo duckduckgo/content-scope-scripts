@@ -353,6 +353,9 @@ export function GlobalProvider({
                 const sent = messaging[msg.method]({ enabled: msg.enabled });
                 if (sent) awaitBeforeLeaving(msg.method, sent);
             }
+            if (msg.kind === 'set-ai-model') {
+                awaitBeforeLeaving('setAiModel', messaging.setAiModel({ model: msg.model }));
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }

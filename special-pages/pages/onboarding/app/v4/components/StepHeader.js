@@ -11,7 +11,7 @@ import styles from './StepHeader.module.css';
  *
  * @param {Object} props
  * @param {string} props.title
- * @param {string} [props.subtitle]
+ * @param {import('preact').ComponentChild} [props.subtitle]
  * @param {() => void} props.onTitleComplete
  */
 export function StepHeader({ title, subtitle, onTitleComplete }) {
