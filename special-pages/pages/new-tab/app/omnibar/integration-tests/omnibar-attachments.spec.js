@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { NewtabPage } from '../../../integration-tests/new-tab.page.js';
 import { OmnibarPage } from './omnibar.page.js';
+import { ATTACHMENT_ERROR_DURATION } from '../components/chat-tools/attachments/attachmentErrors.js';
 
 /**
  * Functional coverage for the omnibar attachment features (open-tab content +
@@ -46,34 +47,6 @@ const FILE_CONFIG = {
         },
     ],
 };
-
-test('shows only one drawer alert when an unreadable tab and file limit error overlap', async ({ page }, workerInfo) => {
-    const { ntp, omnibar } = setup(page, workerInfo);
-    await page.clock.install();
-    await ntp.openPage({
-        additional: {
-            'omnibar.mode': 'ai',
-            'omnibar.enableAttachTabs': 'true',
-            'omnibar.selectedModelId': 'claude-haiku-4-5',
-            'omnibar.enableAiChatTools': 'true',
-            'omnibar.fileMaxPerConversation': '1',
-            'omnibar.unreadableTab': 'tab-2',
-        },
-    });
-    await omnibar.ready();
-    await omnibar
-        .fileInput()
-        .setInputFiles(['first.pdf', 'second.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
-    const alert = page.getByTestId('notice-drawer').getByRole('alert');
-    await expect(alert).toHaveText(/You can only add 1 files/);
-
-    await omnibar.attachTab('Starbucks Coffee Company');
-    await expect(alert).toHaveText("This page can't be read. Try adding it again.");
-    await expect(alert).toHaveCount(1);
-
-    await page.clock.fastForward(6100);
-    await expect(alert).toHaveText(/You can only add 1 files/);
-});
 
 test.describe('attachment error color', () => {
     const backgrounds = [
@@ -1283,7 +1256,6 @@ test.describe('omnibar file attachment', () => {
 
     test('reports each error when it appears and restores the persistent error when the new one expires', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
-        await page.clock.install();
         await ntp.openPage({
             additional: {
                 'omnibar.mode': 'ai',
@@ -1296,20 +1268,23 @@ test.describe('omnibar file attachment', () => {
         await omnibar.ready();
 
         const alert = page.getByTestId('notice-drawer').getByRole('alert');
+        const method = 'omnibar_attachmentErrorShown';
         await omnibar
             .fileInput()
             .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
         await expect(alert).toHaveText('You can only add 1 files per conversation.');
-        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectMethodCalledWith(method, { error: 'fileLimit', reason: 'count_exceeded' });
 
         await omnibar.attachTab('Tab That Fails to Extract');
         await expect(alert).toHaveText("This page can't be read. Try adding it again.");
-        await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 2 });
+        await expect(alert).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize these attachments' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectExactMethodCallCount(method, 2);
 
-        await page.clock.fastForward(6100);
-        await expect(alert).toHaveText('You can only add 1 files per conversation.');
-        const events = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 3 });
+        await expect(alert).toHaveText('You can only add 1 files per conversation.', { timeout: 2 * ATTACHMENT_ERROR_DURATION });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        const events = await ntp.mocks.waitForCallCount({ method, count: 3 });
         expect(events.map((event) => event.payload.params)).toEqual([
             { error: 'fileLimit', reason: 'count_exceeded' },
             { error: 'pageRead', reason: 'unreadable' },

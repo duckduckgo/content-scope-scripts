@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks';
-import { useMessaging } from '../../types';
+import { useOmnibarService } from './OmnibarProvider.js';
 
 /** @typedef {import('./chat-tools/attachments/attachmentErrors.js').RankedAttachmentError} RankedAttachmentError */
 
@@ -26,11 +26,11 @@ const ATTACHMENT_ERROR_REASONS = /** @type {const} */ ({
  * @param {boolean} imageTooLarge
  */
 export function useAttachmentErrorNotification(error, imageTooLarge) {
-    const messaging = useMessaging();
+    const service = useOmnibarService();
     const reason = error?.id === 'imageRead' && imageTooLarge ? 'size_exceeded' : error && ATTACHMENT_ERROR_REASONS[error.id];
     useEffect(() => {
         if (!error || !reason) return;
         const id = error.id === 'pageFileTooLarge' ? 'fileTooLarge' : error.id;
-        messaging.messaging.notify('omnibar_attachmentErrorShown', { error: id, reason });
-    }, [error, reason, messaging]);
+        service?.attachmentErrorShown({ error: id, reason });
+    }, [error, reason, service]);
 }
