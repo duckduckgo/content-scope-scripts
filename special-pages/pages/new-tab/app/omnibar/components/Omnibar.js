@@ -565,7 +565,7 @@ function AiChatContent({
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
         (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
-    const disabled = blocksPrompt || (!query && !hasSendableAttachments) || hasBlockingError;
+    const disabled = blocksPrompt || (!query.trim() && !hasSendableAttachments) || hasBlockingError;
 
     const isVoiceChatMode =
         enableVoiceChatAccess &&

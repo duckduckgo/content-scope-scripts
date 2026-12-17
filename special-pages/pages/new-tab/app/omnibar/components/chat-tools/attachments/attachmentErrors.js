@@ -1,6 +1,6 @@
 /**
  * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
- * @typedef {{ id: AttachmentErrorId, active: boolean | object | null }} AttachmentErrorCondition
+ * @typedef {{ id: AttachmentErrorId, active: boolean | object | null, deferExpiration?: boolean }} AttachmentErrorCondition
  * @typedef {AttachmentErrorCondition & { expiresAt: number }} RankedAttachmentError
  */
 
@@ -18,7 +18,7 @@ export function rankAttachmentErrors(previous, conditions, now) {
     const next = previous.filter((error) => conditions.some(({ id, active }) => id === error.id && active === error.active));
     for (const condition of conditions) {
         if (!condition.active || next.some(({ id }) => id === condition.id)) continue;
-        const expiresAt = condition.active === true ? Infinity : now + ATTACHMENT_ERROR_DURATION;
+        const expiresAt = condition.active === true || condition.deferExpiration ? Infinity : now + ATTACHMENT_ERROR_DURATION;
         next.push({ ...condition, expiresAt });
     }
     return next.length === previous.length && next.every((error, index) => error === previous[index]) ? previous : next;
