@@ -4,11 +4,12 @@ import { useMediaQuery } from '../../../../../shared/hooks/useMediaQuery.js';
 import cn from 'classnames';
 import { DismissButton } from '../../components/DismissButton';
 import { ChevronSmall, InfoIcon, ShieldCheckIcon } from '../../components/Icons';
-import { useMessaging, useTypedTranslationWith } from '../../types';
+import { useTypedTranslationWith } from '../../types';
 import { Dropdown } from './chat-tools/dropdown/Dropdown';
 import { DropdownItem } from './chat-tools/dropdown/DropdownItem';
 import { useDropdown } from './chat-tools/useDropdown';
 import { getModelIcon } from './chat-tools/model-selector/Icons';
+import { useAttachmentErrorNotification } from './useAttachmentErrorNotification';
 import { useCreateImageModelSwitchNotice } from './useCreateImageModelSwitchNotice';
 import { useReservedHeight } from './useReservedHeight';
 import { useTermsDisclaimerNotice } from './useTermsDisclaimerNotice';
@@ -25,25 +26,6 @@ import styles from './NoticeDrawer.module.css';
 
 /** Duck.ai messaging framework types, highest first. */
 const NOTICE_TYPES = /** @type {const} */ (['required', 'action', 'informational']);
-
-const ATTACHMENT_ERROR_REASONS = /** @type {const} */ ({
-    attachmentsUnavailable: 'unavailable',
-    characterLimit: 'length_exceeded',
-    fileLimit: 'count_exceeded',
-    fileTooLarge: 'size_exceeded',
-    fileTooManyPages: 'count_exceeded',
-    fileUnreadable: 'unreadable',
-    fileEncrypted: 'unreadable',
-    fileUnsupported: 'unsupported_type',
-    imageLimit: 'count_exceeded',
-    imageRead: 'unreadable',
-    messageTooLong: 'length_exceeded',
-    pageFileTooLarge: 'size_exceeded',
-    pageRead: 'unreadable',
-    promptLength: 'length_exceeded',
-    screenshot: 'capture_failed',
-    tabLimit: 'count_exceeded',
-});
 
 /**
  * @typedef {typeof NOTICE_TYPES[number]} NoticeType
@@ -386,21 +368,12 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             : lastSupportedType;
     const { state } = useContext(OmnibarContext);
     const attachmentPrivacy = useAttachmentPrivacyNotice(hasBlockingError);
-    const messaging = useMessaging();
     const usageLimits = useUsageLimitsDrawer();
     const createImageModelSwitch = useCreateImageModelSwitchNotice();
     const launcherPromo = useLauncherPromoNotice();
     const { launcherPromoShown } = useContext(OmnibarContext);
     const error = state.config?.usageLimits?.blocksPrompt ? undefined : visibleAttachmentError(errors, performance.now());
-    const reason =
-        error?.id === 'imageRead' && imageState.imageError?.type === 'imageTooLarge'
-            ? 'size_exceeded'
-            : error && ATTACHMENT_ERROR_REASONS[error.id];
-    useEffect(() => {
-        if (!error || !reason) return;
-        const id = error.id === 'pageFileTooLarge' ? 'fileTooLarge' : error.id === 'fileEncrypted' ? 'fileUnreadable' : error.id;
-        messaging.messaging.notify('omnibar_attachmentErrorShown', { error: id, reason });
-    }, [error, reason, messaging]);
+    useAttachmentErrorNotification(error, imageState.imageError?.type === 'imageTooLarge');
 
     const messages = {
         pageRead: t('omnibar_tabReadError'),

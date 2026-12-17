@@ -1,5 +1,3 @@
-const PDF_INSPECTION_TIMEOUT_MS = 3000;
-
 /**
  * @param {string} data
  * @param {number} pageLimit
@@ -9,14 +7,8 @@ const PDF_INSPECTION_TIMEOUT_MS = 3000;
 export async function inspectPdfAttachment(data, pageLimit, service) {
     if (!service) return null;
 
-    let timeoutId;
     try {
-        // Older native builds may reject the request or leave it unanswered.
-        /** @type {Promise<null>} */
-        const timeout = new Promise((resolve) => {
-            timeoutId = setTimeout(() => resolve(null), PDF_INSPECTION_TIMEOUT_MS);
-        });
-        const result = await Promise.race([service.inspectPdf(data), timeout]);
+        const result = await service.inspectPdf(data);
         switch (result?.status) {
             case 'readable':
                 return result.pageCount > pageLimit ? 'fileTooManyPages' : null;
@@ -29,7 +21,5 @@ export async function inspectPdfAttachment(data, pageLimit, service) {
         }
     } catch {
         return null;
-    } finally {
-        clearTimeout(timeoutId);
     }
 }

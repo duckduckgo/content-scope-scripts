@@ -472,6 +472,29 @@ test.describe('omnibar tab attachment', () => {
         expect(pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', url: contentUrl, mimeType: 'application/pdf' })]);
     });
 
+    test('attaches a PDF tab without inspection when native PDF inspection is disabled', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const data = PDF_BYTES.toString('base64');
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.enablePdfInspection': 'false',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': data,
+                'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'encrypted' } }),
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+
+        expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', mimeType: 'application/pdf', data })]);
+        await omnibar.expectMethodNotCalled('omnibar_inspectPdf');
+        await expect(omnibar.noticeDrawer().getByRole('alert')).toHaveCount(0);
+    });
     test('counts Windows PDF tabs and picked files against the same plan cap', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.openPage({
@@ -1270,12 +1293,40 @@ test.describe('omnibar file attachment', () => {
                 await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
                 await expect(omnibar.fileChip()).toHaveCount(1);
                 await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveCount(0);
+                await omnibar.expectExactMethodCallCount('omnibar_inspectPdf', 1);
                 await omnibar.submitChat();
 
                 const { files } = await omnibar.lastSubmitChatParams();
                 expect(files).toEqual([{ fileName: 'report.pdf', mimeType: 'application/pdf', data }]);
             });
         }
+    }
+
+    for (const optIn of ['false', 'omitted']) {
+        test(`attaches a PDF without inspection when native opt-in is ${optIn}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            const data = PDF_BYTES.toString('base64');
+            await ntp.openPage({
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.enablePdfInspection': optIn === 'false' ? 'false' : 'true',
+                    'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'encrypted' } }),
+                },
+            });
+            await omnibar.ready();
+            if (optIn === 'omitted') await omnibar.didReceiveConfig(FILE_CONFIG);
+
+            await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+            await expect(omnibar.fileChip()).toHaveCount(1);
+            await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveCount(0);
+            await omnibar.expectMethodNotCalled('omnibar_inspectPdf');
+            await omnibar.submitChat();
+
+            const { files } = await omnibar.lastSubmitChatParams();
+            expect(files).toEqual([{ fileName: 'report.pdf', mimeType: 'application/pdf', data }]);
+        });
     }
 
     test('with the tabs feature off, the paperclip opens the file picker directly (no dropdown)', async ({ page }, workerInfo) => {

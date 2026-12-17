@@ -21,11 +21,3 @@ test('skips inspection when native rejects the request', async () => {
     };
     equal(await inspectPdfAttachment('JVBERg==', 50, service), null);
 });
-
-test('skips inspection when native does not reply', async (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    const service = { inspectPdf: () => new Promise(() => {}) };
-    const pending = inspectPdfAttachment('JVBERg==', 50, service);
-    t.mock.timers.tick(3000);
-    equal(await pending, null);
-});
