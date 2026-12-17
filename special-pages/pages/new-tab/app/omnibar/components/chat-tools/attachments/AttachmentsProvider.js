@@ -106,6 +106,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         {
             id: 'fileUnsupported',
             active: (!imageGenerationActive && fileState.hasUnsupportedFiles) || fileState.fileErrors.fileUnsupported || null,
+            transientExpiresAt: fileState.fileErrors.fileUnsupported?.expiresAt,
         },
         {
             id: 'attachmentsUnavailable',
@@ -113,6 +114,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
                 (!imageGenerationActive && attachmentsUnavailable && fileState.attachedFiles.length > 0) ||
                 fileState.fileErrors.attachmentsUnavailable ||
                 null,
+            transientExpiresAt: fileState.fileErrors.attachmentsUnavailable?.expiresAt,
         },
         { id: 'imageRead', active: canAttachImages && imageState.imageError },
         { id: 'screenshot', active: screenshotCapture.captureError },
