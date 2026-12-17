@@ -16,7 +16,7 @@ function createFakeNtp(response) {
             /** @param {string} name @param {any} [params] */
             request(name, params) {
                 calls.push({ name, params });
-                return Promise.resolve(response);
+                return Promise.resolve(name === 'omnibar_getConfig' ? { mode: 'ai', enablePdfInspection: true } : response);
             },
             subscribe() {
                 return () => {};
@@ -99,7 +99,11 @@ test('requests native PDF inspection with unprefixed base64 and returns the resu
     const response = { status: 'readable', pageCount: 2 };
     const { ntp, calls } = createFakeNtp(response);
     const service = new OmnibarService(ntp);
+    await service.getInitial();
 
     deepEqual(await service.inspectPdf('JVBERg=='), response);
-    deepEqual(calls, [{ name: 'omnibar_inspectPdf', params: { data: 'JVBERg==' } }]);
+    deepEqual(calls, [
+        { name: 'omnibar_getConfig', params: undefined },
+        { name: 'omnibar_inspectPdf', params: { data: 'JVBERg==' } },
+    ]);
 });

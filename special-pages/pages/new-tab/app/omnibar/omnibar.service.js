@@ -368,6 +368,7 @@ export class OmnibarService {
 
     /** @param {string} data */
     inspectPdf(data) {
+        if (this.configService.data?.enablePdfInspection !== true) return Promise.resolve(null);
         return this.ntp.messaging.request('omnibar_inspectPdf', { data });
     }
 
