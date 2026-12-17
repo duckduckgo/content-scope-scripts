@@ -2,6 +2,7 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } f
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
 import { OpenTabsContext } from './OpenTabsProvider';
+import { ATTACHMENT_ERROR_DURATION } from '../attachments/attachmentErrors';
 
 const { useStateWithLocalPersistence } = TabAttachments;
 
@@ -11,7 +12,7 @@ const { useStateWithLocalPersistence } = TabAttachments;
  * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
  * @typedef {TabMetadata & { addedAtRelative: number }} AttachedTab
  * @typedef {'pageRead' | 'pageFileTooLarge'} TabReadError
- * @typedef {{ url: string, promise: Promise<PageContext | null | undefined>, forSubmission?: boolean }} TabRead
+ * @typedef {{ url: string, promise: Promise<PageContext | null | undefined> }} TabRead
  */
 
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
@@ -24,7 +25,8 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     latestAttachedEntries.current = attachedEntries;
     const openUrls = useRef(/** @type {Map<string, string>} */ (new Map()));
     openUrls.current = new Map(openTabs.map((tab) => [tab.tabId, tab.url]));
-    const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError, forSubmission?: boolean } | null} */ (null));
+    const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError } | null} */ (null));
+    const [shownTabReadError, markTabReadErrorVisible] = useState(/** @type {object | null} */ (null));
 
     const attachedTabs = useMemo(() => {
         return attachedEntries.flatMap((entry) => {
@@ -33,11 +35,14 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         });
     }, [attachedEntries, openTabs]);
 
-    const clearTabReadError = useCallback(
-        /** @param {object} error */
-        (error) => setTabReadError((current) => (current === error ? null : current)),
-        [],
-    );
+    // Start the timer on first display and keep it running while the drawer is hidden.
+    useLayoutEffect(() => {
+        if (!tabReadError || tabReadError !== shownTabReadError) return;
+        const timer = setTimeout(() => {
+            setTabReadError((current) => (current === tabReadError ? null : current));
+        }, ATTACHMENT_ERROR_DURATION);
+        return () => clearTimeout(timer);
+    }, [tabReadError, shownTabReadError]);
 
     useLayoutEffect(
         () => () => {
@@ -75,7 +80,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             if (error !== 'fileTooLarge' && pageContext) return { ...pageContext, tabId: id };
 
             setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
-            setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead', forSubmission: read.forSubmission });
+            setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
             return null;
         };
         /** @type {TabRead} */
@@ -134,7 +139,6 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                 const url = openUrls.current.get(id);
                 if (url === undefined) return [];
                 const read = ensureRead(id, url);
-                read.forSubmission = true;
                 return [{ id, read }];
             });
             const results = await Promise.all(pending.map(async ({ id, read }) => ({ id, read, context: await read.promise })));
@@ -162,7 +166,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         clearAttachedTabs,
         getTabsForSubmission,
         tabReadError,
-        clearTabReadError,
+        markTabReadErrorVisible,
         tabLimitExceeded: attachedTabs.length > maxTabs,
         maxTabs,
     };

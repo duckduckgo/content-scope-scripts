@@ -1,6 +1,6 @@
 /**
  * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'characterLimit' | 'messageTooLong' | 'fileTooManyPages' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable' | 'pageFileTooLarge' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
- * @typedef {{ id: AttachmentErrorId, active: boolean | object | null, deferExpiration?: boolean, showWithRequired?: boolean }} AttachmentErrorCondition
+ * @typedef {{ id: AttachmentErrorId, active: boolean | object | null, deferExpiration?: boolean }} AttachmentErrorCondition
  * @typedef {AttachmentErrorCondition & { expiresAt: number }} RankedAttachmentError
  */
 
@@ -25,16 +25,13 @@ export function rankAttachmentErrors(previous, conditions, now) {
 }
 
 /**
- * Show read failures from Send alongside required notices.
+ * Select the newest active error that has not expired.
  * @param {RankedAttachmentError[]} ranked
- * @param {boolean} hasRequired
  * @param {number} now
  */
-export function visibleAttachmentError(ranked, hasRequired, now) {
-    const hasPersistent = ranked.some((error) => error.active === true);
+export function visibleAttachmentError(ranked, now) {
     for (let index = ranked.length - 1; index >= 0; index--) {
         const error = ranked[index];
-        if (hasRequired && !hasPersistent && !error.showWithRequired) continue;
         if (error.expiresAt > now) return error;
     }
     return undefined;
