@@ -80,6 +80,7 @@ export function mockTransport() {
             const msg = /** @type {any} */ (_msg);
             switch (msg.method) {
                 case 'setOnboardingInstallOptions':
+                case 'setThemeVariant':
                 case 'submitQuery':
                 case 'addFavorites':
                 case 'setDownloadReason':
@@ -155,6 +156,15 @@ export function mockTransport() {
                             id: 'duckPlayerSingle',
                             kind: 'info',
                             variant: 'ad-free',
+                        };
+                    }
+
+                    if (url.searchParams.has('theme')) {
+                        stepDefinitions.customize = {
+                            id: 'customize',
+                            kind: 'settings',
+                            rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'],
+                            ...(url.searchParams.has('themeVariant') ? { themeVariant: url.searchParams.get('themeVariant') } : {}),
                         };
                     }
 

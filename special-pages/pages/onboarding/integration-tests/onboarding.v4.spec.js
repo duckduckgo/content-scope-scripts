@@ -838,7 +838,11 @@ test.describe('onboarding v4', () => {
             await onboarding.showDockInstructions();
             await onboarding.dismissDockInstructions();
 
-            await onboarding.didFireTelemetryEvents([{ name: 'dock_instructions_shown' }, { name: 'row_shown', value: 'import' }]);
+            await onboarding.didFireTelemetryEvents([
+                { name: 'dock_instructions_shown' },
+                { name: 'row_completed', value: 'dock-instructions' },
+                { name: 'row_shown', value: 'import' },
+            ]);
         });
 
         test('When I skip dock-instructions, it sends row_shown for import', async ({ page }, workerInfo) => {
@@ -1057,6 +1061,113 @@ test.describe('onboarding v4', () => {
 
             // ▶️ Then I can still see the import button
             await onboarding.importUserDataFailedGracefully();
+        });
+    });
+
+    test.describe('Given native lists the theme row on the customize step', () => {
+        test('When I pick colours and press Next, then the browser previews each one and keeps the last', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'violet' });
+
+            // ▶️ The row starts on the browser's colour, and the page takes on a colour only once I pick one
+            await onboarding.themeIsSelected('Violet');
+            await expect(page.locator('body')).not.toHaveAttribute('data-theme-variant');
+
+            await page.getByRole('radio', { name: 'Green' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            // ▶️ Each new pick is sent once, and Next sends nothing more
+            await onboarding.didSetThemeVariants(['green', 'rose']);
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_completed', value: 'theme' },
+            ]);
+        });
+
+        test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: /** @type {any} */ ('teal') });
+
+            // ▶️ A colour the page doesn't know starts the row on the default
+            await onboarding.themeIsSelected('Default');
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'default');
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_skipped', value: 'theme' },
+            ]);
+        });
+
+        test('When I skip without picking, then nothing is sent', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'green' });
+
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants([]);
+        });
+
+        test('When native sends the colour in a config update, then the row starts on it and Skip restores it', async ({
+            page,
+        }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            // ▶️ The colour arrives after init, as Windows sends it
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'violet' } } });
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+            await onboarding.themeIsSelected('Violet');
+
+            // ▶️ An update once the row shows doesn't move the colour Skip restores
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'green' } } });
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'violet']);
+        });
+    });
+
+    test.describe('Given native lists a row this page does not know', () => {
+        test('Then the page leaves it out and shows the rest', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'future-row', 'home-shortcut'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+            ]);
         });
     });
 
