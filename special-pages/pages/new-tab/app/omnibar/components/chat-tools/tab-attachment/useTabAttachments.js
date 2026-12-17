@@ -1,5 +1,5 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { OmnibarContext } from '../../OmnibarProvider';
+import { OmnibarContext, useOmnibarService } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
 import { OpenTabsContext } from './OpenTabsProvider';
 import { base64ByteLength } from '../attachments/attachmentText.js';
@@ -23,6 +23,7 @@ function isPdfPageContext(pageContext) {
 
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
 export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
+    const service = useOmnibarService();
     const { getTabContent, state } = useContext(OmnibarContext);
     const fileLimits = state.config?.attachmentLimits?.files;
     const maxFileSizeMB = fileLimits?.maxFileSizeMB ?? MAX_FILE_SIZE_MB;
@@ -68,7 +69,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                 if (base64ByteLength(pageContext.data) > maxFileSizeMB * 1024 * 1024) {
                     return { pageContext: null, errorId: 'pageFileTooLarge' };
                 }
-                const rejection = await inspectPdfAttachment(pageContext.data, maxPagesPerFile);
+                const rejection = await inspectPdfAttachment(pageContext.data, maxPagesPerFile, service);
                 if (rejection) return { pageContext: null, errorId: rejection };
             }
             return { pageContext };

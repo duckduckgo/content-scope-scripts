@@ -360,6 +360,17 @@ export type NextStepsCards = {
  * Canonical AI chat model identifiers Duck.ai treats specially.
  */
 export type CustomModel = "voice-mode" | "image-generation";
+export type InspectPDFResponse =
+  | {
+      status: "readable";
+      pageCount: number;
+    }
+  | {
+      status: "encrypted";
+    }
+  | {
+      status: "unreadable";
+    };
 export type RMFMessage = SmallMessage | MediumMessage | BigSingleActionMessage | BigTwoActionMessage;
 export type RMFIcon =
   | "Announce"
@@ -460,6 +471,7 @@ export interface NewTabMessages {
     | OmnibarGetOpenTabsRequest
     | OmnibarGetSuggestionsRequest
     | OmnibarGetTabContentRequest
+    | OmnibarInspectPdfRequest
     | ProtectionsGetConfigRequest
     | ProtectionsGetDataRequest
     | RmfGetDataRequest
@@ -2252,6 +2264,23 @@ export interface GetTabContentResponse {
    * Extracted page context for the requested tab, or null if the tab has issues (closed, restricted page, extraction failure, etc).
    */
   pageContext: null | PageContext;
+}
+/**
+ * Generated from @see "../messages/omnibar_inspectPdf.request.json"
+ */
+export interface OmnibarInspectPdfRequest {
+  method: "omnibar_inspectPdf";
+  params: InspectPDFRequest;
+  result: InspectPDFResponse;
+}
+/**
+ * Asks native to inspect a PDF attachment.
+ */
+export interface InspectPDFRequest {
+  /**
+   * Base64-encoded PDF bytes without a data URL prefix.
+   */
+  data: string;
 }
 /**
  * Generated from @see "../messages/protections_getConfig.request.json"

@@ -1,17 +1,31 @@
 import { equal } from 'node:assert/strict';
 import { test } from 'node:test';
-import { PDFDocument } from 'pdf-lib';
 import { inspectPdfAttachment } from '../components/chat-tools/file-attachment/inspectPdfAttachment.js';
 
-test('accepts a PDF at the page limit and rejects one over the limit', async () => {
-    const pdf = await PDFDocument.create();
-    pdf.addPage();
-    pdf.addPage();
-    const data = await pdf.saveAsBase64();
-    equal(await inspectPdfAttachment(data, 2), null);
-    equal(await inspectPdfAttachment(data, 1), 'fileTooManyPages');
+test('accepts a PDF at the native page count limit and rejects one over it', async () => {
+    const service = { inspectPdf: () => Promise.resolve(/** @type {const} */ ({ status: 'readable', pageCount: 2 })) };
+    equal(await inspectPdfAttachment('JVBERg==', 2, service), null);
+    equal(await inspectPdfAttachment('JVBERg==', 1, service), 'fileTooManyPages');
 });
 
-test('reports a PDF that cannot be read', async () => {
-    equal(await inspectPdfAttachment('bm90IGEgcGRm', 50), 'fileUnreadable');
+for (const status of /** @type {const} */ (['unreadable', 'encrypted'])) {
+    test(`reports an ${status} PDF with its own error`, async () => {
+        const service = { inspectPdf: () => Promise.resolve({ status }) };
+        equal(await inspectPdfAttachment('JVBERg==', 50, service), status === 'encrypted' ? 'fileEncrypted' : 'fileUnreadable');
+    });
+}
+
+test('skips inspection when native rejects the request', async () => {
+    const service = {
+        inspectPdf: () => Promise.reject(new Error('Unknown method')),
+    };
+    equal(await inspectPdfAttachment('JVBERg==', 50, service), null);
+});
+
+test('skips inspection when native does not reply', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const service = { inspectPdf: () => new Promise(() => {}) };
+    const pending = inspectPdfAttachment('JVBERg==', 50, service);
+    t.mock.timers.tick(3000);
+    equal(await pending, null);
 });

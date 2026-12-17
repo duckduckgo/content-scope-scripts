@@ -1,16 +1,35 @@
+const PDF_INSPECTION_TIMEOUT_MS = 3000;
+
 /**
  * @param {string} data
  * @param {number} pageLimit
+ * @param {Pick<import('../../../omnibar.service.js').OmnibarService, 'inspectPdf'> | null} service
  * @returns {Promise<'fileUnreadable' | 'fileTooManyPages' | 'fileEncrypted' | null>}
  */
-export async function inspectPdfAttachment(data, pageLimit) {
+export async function inspectPdfAttachment(data, pageLimit, service) {
+    if (!service) return null;
+
+    let timeoutId;
     try {
-        const { PDFDocument } = await import('pdf-lib');
-        const document = await PDFDocument.load(data, { updateMetadata: false, ignoreEncryption: true });
-        if (document.isEncrypted) return 'fileEncrypted';
-        const pageCount = document.getPageCount();
-        return pageCount > pageLimit ? 'fileTooManyPages' : null;
+        // Older native builds may reject the request or leave it unanswered.
+        /** @type {Promise<null>} */
+        const timeout = new Promise((resolve) => {
+            timeoutId = setTimeout(() => resolve(null), PDF_INSPECTION_TIMEOUT_MS);
+        });
+        const result = await Promise.race([service.inspectPdf(data), timeout]);
+        switch (result?.status) {
+            case 'readable':
+                return result.pageCount > pageLimit ? 'fileTooManyPages' : null;
+            case 'encrypted':
+                return 'fileEncrypted';
+            case 'unreadable':
+                return 'fileUnreadable';
+            default:
+                return null;
+        }
     } catch {
-        return 'fileUnreadable';
+        return null;
+    } finally {
+        clearTimeout(timeoutId);
     }
 }

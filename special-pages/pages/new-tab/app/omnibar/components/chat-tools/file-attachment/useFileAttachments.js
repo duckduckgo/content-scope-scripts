@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useOmnibarService } from '../../OmnibarProvider.js';
 import { FileAttachments } from '../../PersistentOmnibarValuesProvider';
 import { resolveFileMimeType } from '../tab-attachment/fileChannels';
 import { FILE_READ_TIMEOUT, readFileAsDataUrl } from '../attachments/readFileAsDataUrl';
@@ -35,6 +36,7 @@ export function useFileAttachments({
     maxPagesPerFile = MAX_PDF_PAGES,
     attachmentsUnavailable = false,
 } = {}) {
+    const service = useOmnibarService();
     const [attachedFiles, setAttachedFiles] = useStateWithLocalPersistence(tabId);
     const [fileErrors, setFileErrors] = useState(/** @type {Partial<Record<FileError, object>>} */ ({}));
     const [pendingCount, setPendingCount] = useState(0);
@@ -72,7 +74,7 @@ export function useFileAttachments({
                     try {
                         const attachment = await readFileAsBase64(file, mimeType);
                         if (mimeType === 'application/pdf') {
-                            const error = await inspectPdfAttachment(attachment.data, maxPagesPerFile);
+                            const error = await inspectPdfAttachment(attachment.data, maxPagesPerFile, service);
                             if (error) return error;
                         }
                         return { ...attachment, addedAtRelative };
