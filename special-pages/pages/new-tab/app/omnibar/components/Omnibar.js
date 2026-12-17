@@ -389,6 +389,7 @@ function AiChatContent({
         tabAttachments,
         screenshotCapture,
         hasBlockingError,
+        exceedsFileLimit,
         maxPromptCharacters,
         currentPromptLength,
         canAttachImages,
@@ -534,6 +535,8 @@ function AiChatContent({
             const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
             if (!tabs || currentDraft.current !== draft) return;
             const { pageContext } = tabs;
+            // The PDF tab that passed its checks now shows the file limit error.
+            if (exceedsFileLimit(files?.length ?? 0, pageContext)) return;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
             if (!chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
             // The updated flow submits the native-resolved image model through the GenerateImage tool,

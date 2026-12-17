@@ -1533,6 +1533,25 @@ test.describe('omnibar PDF tab attachment', () => {
         });
     }
 
+    test('does not send when Send is pressed during a PDF tab check that goes over the file limit', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = await openWithPdfTab(page, workerInfo, {
+            'omnibar.fileMaxPerConversation': '1',
+            'omnibar.pdfInspectionDelay': '1000',
+        });
+        await omnibar.fileInput().setInputFiles({ name: 'a.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize these' });
+        await omnibar.attachTab(TAB_TITLE);
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_inspectPdf', count: 2 });
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        await omnibar.submitChat();
+
+        await expect(omnibar.context().getByText('You can only add 1 files per conversation.')).toBeVisible();
+        await expect(omnibar.fileChip()).toHaveCount(2);
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectMethodNotCalled('omnibar_submitChat');
+    });
+
     test('rejects a PDF tab larger than maxFileSizeMB', async ({ page }, workerInfo) => {
         const { omnibar } = await openWithPdfTab(page, workerInfo, { 'omnibar.fileMaxFileSizeMB': '1' }, Buffer.alloc(2 * 1024 * 1024, 1));
         await omnibar.attachTab(TAB_TITLE);
