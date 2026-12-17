@@ -63,6 +63,10 @@ export type Suggestion =
   | HistoryEntrySuggestion
   | InternalPageSuggestion;
 /**
+ * Which `promptSuggestions` set a chip belongs to.
+ */
+export type PromptSuggestionSet = "image" | "file" | "createImage";
+/**
  * Stable server key for a reasoning-effort option on a reasoning-capable model (e.g. 'none', 'medium', 'extended'). Server-controlled and round-tripped on submit.
  */
 export type ReasoningEffort = string;
@@ -204,6 +208,14 @@ export type CreateImageModelSwitchNotice = {
   dismissible?: boolean;
 } | null;
 /**
+ * Chips shown under the Duck.ai input while the prompt is empty, one set per composer state: only images attached, only files attached, or Create Image on with nothing attached. The page picks the set; native supplies the copy. Null/omitted shows no chips.
+ */
+export type PromptSuggestions = {
+  image: PromptSuggestion[];
+  file: PromptSuggestion[];
+  createImage: PromptSuggestion[];
+} | null;
+/**
  * Native-resolved Duck.ai launcher promo for the AI-mode drawer. Native owns eligibility, localized copy and what the CTA does; FE renders what it receives, below every other notice. Null/omitted shows nothing.
  */
 export type LauncherPromo = {
@@ -328,9 +340,21 @@ export type NextStepsCardTypes =
   | "addAppToDockMac"
   | "pinAppToTaskbarWindows"
   | "subscription"
-  | "youtubeAdBlocking";
+  | "youtubeAdBlocking"
+  | "passwordManagerDiscover"
+  | "passwordManagerInstall";
 export type NextStepsCards = {
   id: NextStepsCardTypes;
+  /**
+   * Values for the placeholders in the card's copy
+   */
+  replacements?: {
+    [k: string]: string;
+  };
+  /**
+   * An image to show in place of the card's own illustration
+   */
+  iconUri?: string;
 }[];
 /**
  * Canonical AI chat model identifiers Duck.ai treats specially.
@@ -388,6 +412,8 @@ export interface NewTabMessages {
     | OmnibarOpenCustomizeResponsesNotification
     | OmnibarOpenPrivacyTermsNotification
     | OmnibarOpenSuggestionNotification
+    | OmnibarPromptSuggestionClickedNotification
+    | OmnibarPromptSuggestionsShownNotification
     | OmnibarRemoveSuggestionNotification
     | OmnibarSelectLauncherPromoCtaNotification
     | OmnibarSelectModelNotification
@@ -919,6 +945,33 @@ export interface InternalPageSuggestion {
   score: number;
 }
 /**
+ * Generated from @see "../messages/omnibar_promptSuggestionClicked.notify.json"
+ */
+export interface OmnibarPromptSuggestionClickedNotification {
+  method: "omnibar_promptSuggestionClicked";
+  params: PromptSuggestionClicked;
+}
+/**
+ * Sent when the user clicks a prompt suggestion chip, which fills the input without sending.
+ */
+export interface PromptSuggestionClicked {
+  set: PromptSuggestionSet;
+  id: string;
+}
+/**
+ * Generated from @see "../messages/omnibar_promptSuggestionsShown.notify.json"
+ */
+export interface OmnibarPromptSuggestionsShownNotification {
+  method: "omnibar_promptSuggestionsShown";
+  params: PromptSuggestionsShown;
+}
+/**
+ * Sent each time a row of prompt suggestion chips appears under the Duck.ai input.
+ */
+export interface PromptSuggestionsShown {
+  set: PromptSuggestionSet;
+}
+/**
  * Generated from @see "../messages/omnibar_removeSuggestion.notify.json"
  */
 export interface OmnibarRemoveSuggestionNotification {
@@ -1040,6 +1093,7 @@ export interface OmnibarConfig {
   requiresAiTermsAcceptance?: RequiresAITermsAcceptance;
   showAttachmentPrivacyDisclaimer?: ShowAttachmentPrivacyDisclaimer;
   createImageModelSwitch?: CreateImageModelSwitchNotice;
+  promptSuggestions?: PromptSuggestions;
   launcherPromo?: LauncherPromo;
   usageLimits?: UsageLimitsDrawer;
 }
@@ -1210,6 +1264,30 @@ export interface PastedTextLimits {
   maxCharacters: number;
 }
 /**
+ * A chip that fills the Duck.ai prompt with its text when clicked. It never sends the prompt.
+ */
+export interface PromptSuggestion {
+  /**
+   * Stable ID, sent back in omnibar_promptSuggestionClicked and omnibar_submitChat.
+   */
+  id: string;
+  /**
+   * Chip label, already localized.
+   */
+  label: string;
+  /**
+   * Prompt text placed in the input, already localized.
+   */
+  text: string;
+  /**
+   * UTF-16 range in `text` selected after the click, so typing replaces it. Omitted means the caret goes to the end.
+   */
+  selection?: {
+    start: number;
+    length: number;
+  };
+}
+/**
  * Generated from @see "../messages/omnibar_setCustomizeResponsesActive.notify.json"
  */
 export interface OmnibarSetCustomizeResponsesActiveNotification {
@@ -1341,6 +1419,13 @@ export interface SubmitChatAction {
    * True when the launcherPromo drawer was on screen as the prompt was sent, so native can treat the prompt as passing over it. Omitted otherwise.
    */
   launcherPromoVisible?: boolean;
+  /**
+   * The prompt suggestion chip whose text was placed in the input, even if the user then edited it. Omitted for typed prompts.
+   */
+  promptSuggestion?: {
+    set: PromptSuggestionSet;
+    id: string;
+  };
   /**
    * Fixed catalog ID of the suggested-prompt chip the prompt came from (e.g. 'jobapplication', 'createcomic'), so native can attribute the submission. Omitted for typed prompts.
    */
