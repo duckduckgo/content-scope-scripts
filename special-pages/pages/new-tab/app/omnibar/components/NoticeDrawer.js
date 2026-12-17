@@ -446,7 +446,8 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.
     const drawerRef = useReservedHeight(topType === 'required' || (reserveSpace && topType !== undefined), onReservedHeightChange);
 
-    const isRevealed = topType !== undefined && (revealed || exiting || topType !== 'informational');
+    const showNotices = topType !== undefined && (revealed || topType !== 'informational');
+    const isRevealed = showNotices || exiting;
     const { tabReadError, clearTabReadError } = tabAttachments;
     const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
     useEffect(() => {
@@ -457,7 +458,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
 
     const [shownAtMount] = useState(isRevealed);
 
-    const launcherPromoVisible = isRevealed && launcherPromo !== null && notices.includes(launcherPromo);
+    const launcherPromoVisible = showNotices && launcherPromo !== null && notices.includes(launcherPromo);
     useEffect(() => {
         if (launcherPromoVisible) launcherPromoShown();
         launcherPromoVisibleRef.current = launcherPromoVisible;
@@ -482,9 +483,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             onMouseDown={keepComposerFocus}
         >
             <div class={styles.card}>
-                {notices.map((presentation, index) => (
-                    <NoticeRow key={index} presentation={presentation} />
-                ))}
+                {showNotices && notices.map((presentation, index) => <NoticeRow key={index} presentation={presentation} />)}
                 {exiting && (
                     <div
                         class={styles.exitingError}

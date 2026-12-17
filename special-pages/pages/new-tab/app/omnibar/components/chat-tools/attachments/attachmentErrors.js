@@ -5,7 +5,7 @@
  */
 
 export const ATTACHMENT_ERROR_DURATION = 6000;
-const REJECTIONS_SHOWN_WITH_REQUIRED = new Set(['pageFileTooLarge', 'fileTooLarge', 'fileTooManyPages', 'fileEncrypted']);
+const REJECTIONS_SHOWN_WITH_REQUIRED = new Set(['pageFileTooLarge', 'fileTooLarge', 'fileTooManyPages', 'fileEncrypted', 'fileUnreadable']);
 
 /**
  * Give newly active conditions a place at the front. A condition keeps its rank while it applies,
@@ -26,7 +26,7 @@ export function rankAttachmentErrors(previous, conditions, now) {
 }
 
 /**
- * Show file-size, page-count, and encryption rejections alongside required notices.
+ * Show PDF read and validation errors alongside required notices.
  * @param {RankedAttachmentError[]} ranked
  * @param {boolean} hasRequired
  * @param {number} now

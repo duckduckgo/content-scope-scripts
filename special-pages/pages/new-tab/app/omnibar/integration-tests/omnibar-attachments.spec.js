@@ -303,6 +303,39 @@ test.describe('omnibar tab attachment', () => {
         });
     }
 
+    for (const data of ['', 'JVBERg==']) {
+        test(`shows the unreadable PDF tab notice alongside required terms (${data ? 'native rejection' : 'empty content'})`, async ({
+            page,
+        }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.requiresAiTermsAcceptance': 'true',
+                    'omnibar.pdfTabs': 'tab-2',
+                    'omnibar.pdfTabData': data,
+                    'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'unreadable' } }),
+                },
+            });
+            await omnibar.ready();
+            const drawer = omnibar.noticeDrawer();
+            const terms = drawer.getByText('DuckDuckGo anonymizes your chats.', { exact: true });
+            await expect(terms).toBeVisible();
+
+            await omnibar.attachTab('Starbucks Coffee Company');
+
+            await expect(drawer.getByRole('alert')).toHaveText(
+                "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+            );
+            await expect(terms).toBeVisible();
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            await omnibar.expectMethodCalledWith('omnibar_attachmentErrorShown', { error: 'fileUnreadable', reason: 'unreadable' });
+        });
+    }
+
     test('attaches and submits a PDF tab when native returns a different URL', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         const contentUrl = 'https://example.com/document.pdf#page=2';
