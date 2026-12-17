@@ -1161,6 +1161,30 @@ test.describe('Apple Pay Payment Request API support', () => {
         expect(afterOtherScript).toEqual('undefined');
     });
 
+    test('adds PaymentRequest when an XHTML page loads the Apple Pay SDK', async ({ page }) => {
+        await gotoAndWait(page, '/blank.xhtml', enabledConfig, removePaymentRequestScript);
+        expect(await page.evaluate(() => document.contentType)).toEqual('application/xhtml+xml');
+
+        const afterSDK = await page.evaluate(
+            addScriptAndReadPaymentRequest,
+            'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js',
+        );
+        expect(afterSDK).toEqual('function');
+    });
+
+    test('ignores inline scripts', async ({ page }) => {
+        await gotoAndWait(page, '/blank.html', enabledConfig, removePaymentRequestScript);
+
+        const afterInlineScript = await page.evaluate(() => {
+            const tag = document.createElement('script');
+            tag.type = 'text/plain';
+            tag.textContent = 'https://applepay.cdn-apple.com/jsapi/';
+            document.head.appendChild(tag);
+            return new Promise((resolve) => setTimeout(() => resolve(typeof window.PaymentRequest), 0));
+        });
+        expect(afterInlineScript).toEqual('undefined');
+    });
+
     test('does nothing when the setting is disabled', async ({ page }) => {
         await gotoAndWait(
             page,

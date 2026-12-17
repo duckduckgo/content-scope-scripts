@@ -1125,9 +1125,12 @@ export class WebCompat extends ContentFeature {
             return;
         }
 
-        /** @param {Node} node */
-        const isApplePaySDK = (node) =>
-            node.nodeName === 'SCRIPT' && /** @type {HTMLScriptElement} */ (node).src.startsWith('https://applepay.cdn-apple.com/jsapi/');
+        /**
+         * `instanceof` also matches scripts in XHTML documents, where `nodeName` is lowercase, and skips SVG scripts.
+         * `src` is an empty string for an inline script.
+         * @param {Node} node
+         */
+        const isApplePaySDK = (node) => node instanceof HTMLScriptElement && node.src.startsWith('https://applepay.cdn-apple.com/jsapi/');
 
         const installPaymentRequest = () => {
             if ('PaymentRequest' in globalThis) {
