@@ -2403,7 +2403,6 @@
   var otherFeatures = (
     /** @type {FeatureName[]} */
     [
-      "admiralStub",
       "clickToLoad",
       "contextMenu",
       "cookie",
@@ -2459,7 +2458,6 @@
       "print",
       "trackerProtection",
       "textSelection",
-      "admiralStub",
       "sitePermissionsGeolocation",
       "sitePermissionsMediaCapture"
     ],
@@ -2503,8 +2501,7 @@
       "messageBridge",
       "pageContext",
       "browserUiLock",
-      "segmentSkip",
-      "admiralStub"
+      "segmentSkip"
     ],
     "android-broker-protection": ["brokerProtection"],
     "android-ai-clear": ["duckAiDataClearing"],
@@ -2546,39 +2543,11 @@
       "autofillPasskeys",
       "chromeWebstorePatching",
       "selectionTools",
-      "segmentSkip",
-      "admiralStub"
+      "segmentSkip"
     ],
-    firefox: [
-      "cookie",
-      "webDetection",
-      ...baseFeatures,
-      "clickToLoad",
-      "webEvents",
-      "webInterferenceDetection",
-      "breakageReporting",
-      "admiralStub"
-    ],
-    chrome: [
-      "cookie",
-      "webDetection",
-      ...baseFeatures,
-      "clickToLoad",
-      "webEvents",
-      "webInterferenceDetection",
-      "breakageReporting",
-      "admiralStub"
-    ],
-    "chrome-mv3": [
-      "cookie",
-      "webDetection",
-      ...baseFeatures,
-      "clickToLoad",
-      "webEvents",
-      "webInterferenceDetection",
-      "breakageReporting",
-      "admiralStub"
-    ],
+    firefox: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+    chrome: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+    "chrome-mv3": ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
     "chrome-mv3-isolated": ["messageBridge"],
     integration: ["webDetection", ...baseFeatures, ...otherFeatures]
   };
@@ -26419,101 +26388,6 @@ img { display: block; width: 16px; height: 16px; }
   _pendingSkip = new WeakMap();
   var segment_skip_default = SegmentSkip;
 
-  // src/features/admiral-stub.js
-  init_define_import_meta_trackerLookup();
-  var AdmiralStub = class extends ContentFeature {
-    init() {
-      if (isBeingFramed()) {
-        return;
-      }
-      const noop = () => {
-      };
-      const state = { _loaded: new Proxy({}, { get: () => true }) };
-      const fired = {
-        "measure.detected": [{ adblocking: false, subscribed: false, whitelisted: false }],
-        "targeting.ready": [{}]
-      };
-      const api = {
-        /**
-         * @param {string} key
-         * @param {Callback} callback
-         */
-        cas(key, callback) {
-          callback(state[key], key in state);
-        },
-        /**
-         * @param {string} key
-         * @param {unknown} callback
-         */
-        get(key, callback) {
-          if (typeof callback === "function") {
-            callback(state[key], key in state);
-          }
-        },
-        /**
-         * @param {string} key
-         * @param {unknown} value
-         * @param {unknown} callback
-         */
-        getOrSet(key, value, callback) {
-          if (typeof callback === "function") {
-            callback(key in state ? state[key] : value, key in state);
-          }
-        },
-        /**
-         * @param {string} event
-         * @param {unknown} callback
-         */
-        after(event, callback) {
-          const args = fired[event];
-          if (args && typeof callback === "function") {
-            callback(...args);
-          }
-        },
-        /**
-         * @param {string} event
-         * @param {unknown} callback
-         */
-        once(event, callback) {
-          api.after(event, callback);
-        },
-        /**
-         * @param {unknown} callback
-         */
-        ready(callback) {
-          if (typeof callback === "function") {
-            callback();
-          }
-        },
-        triggerEvent() {
-          return Promise.resolve([]);
-        },
-        flushUsed() {
-          return [];
-        }
-      };
-      const commands = (
-        /** @type {Record<string, Callback>} */
-        new Proxy(api, { get: (target, name) => name in target ? Reflect.get(target, name) : noop })
-      );
-      const stub = function(command, ...args) {
-        try {
-          return commands[command]?.(...args);
-        } catch {
-          return void 0;
-        }
-      };
-      stub.loaded = true;
-      stub.a = commands;
-      this.defineProperty(window, "admiral", {
-        get: () => stub,
-        set: noop,
-        configurable: false,
-        enumerable: true
-      });
-    }
-  };
-
   // ddg:platformFeatures:ddg:platformFeatures
   var ddg_platformFeatures_default = {
     ddg_feature_cookie: CookieFeature,
@@ -26549,8 +26423,7 @@ img { display: block; width: 16px; height: 16px; }
     ddg_feature_autofillPasskeys: AutofillPasskeys,
     ddg_feature_chromeWebstorePatching: chrome_webstore_patching_default,
     ddg_feature_selectionTools: SelectionTools,
-    ddg_feature_segmentSkip: segment_skip_default,
-    ddg_feature_admiralStub: AdmiralStub
+    ddg_feature_segmentSkip: segment_skip_default
   };
 
   // src/url-change.js
@@ -26632,7 +26505,7 @@ img { display: block; width: 16px; height: 16px; }
     const importConfig = {
       trackerLookup: define_import_meta_trackerLookup_default,
       injectName: "windows",
-      contentScopeScriptsVersion: "24.12.0"
+      contentScopeScriptsVersion: "25.0.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;

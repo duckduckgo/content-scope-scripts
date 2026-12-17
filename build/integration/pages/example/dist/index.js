@@ -859,7 +859,6 @@
   var otherFeatures = (
     /** @type {FeatureName[]} */
     [
-      "admiralStub",
       "clickToLoad",
       "contextMenu",
       "cookie",
@@ -909,7 +908,6 @@
       "print",
       "trackerProtection",
       "textSelection",
-      "admiralStub",
       "sitePermissionsGeolocation",
       "sitePermissionsMediaCapture"
     ],
@@ -953,8 +951,7 @@
       "messageBridge",
       "pageContext",
       "browserUiLock",
-      "segmentSkip",
-      "admiralStub"
+      "segmentSkip"
     ],
     "android-broker-protection": ["brokerProtection"],
     "android-ai-clear": ["duckAiDataClearing"],
@@ -996,39 +993,11 @@
       "autofillPasskeys",
       "chromeWebstorePatching",
       "selectionTools",
-      "segmentSkip",
-      "admiralStub"
+      "segmentSkip"
     ],
-    firefox: [
-      "cookie",
-      "webDetection",
-      ...baseFeatures,
-      "clickToLoad",
-      "webEvents",
-      "webInterferenceDetection",
-      "breakageReporting",
-      "admiralStub"
-    ],
-    chrome: [
-      "cookie",
-      "webDetection",
-      ...baseFeatures,
-      "clickToLoad",
-      "webEvents",
-      "webInterferenceDetection",
-      "breakageReporting",
-      "admiralStub"
-    ],
-    "chrome-mv3": [
-      "cookie",
-      "webDetection",
-      ...baseFeatures,
-      "clickToLoad",
-      "webEvents",
-      "webInterferenceDetection",
-      "breakageReporting",
-      "admiralStub"
-    ],
+    firefox: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+    chrome: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+    "chrome-mv3": ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
     "chrome-mv3-isolated": ["messageBridge"],
     integration: ["webDetection", ...baseFeatures, ...otherFeatures]
   };

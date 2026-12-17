@@ -1,1 +1,1 @@
-- Next Step Cards: Password Manager Extensions (#3317)
+- Remove the admiralStub feature (#3331)

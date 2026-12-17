@@ -117,7 +117,6 @@ var baseFeatures = (
 var otherFeatures = (
   /** @type {FeatureName[]} */
   [
-    "admiralStub",
     "clickToLoad",
     "contextMenu",
     "cookie",
@@ -173,7 +172,6 @@ var platformSupport = {
     "print",
     "trackerProtection",
     "textSelection",
-    "admiralStub",
     "sitePermissionsGeolocation",
     "sitePermissionsMediaCapture"
   ],
@@ -217,8 +215,7 @@ var platformSupport = {
     "messageBridge",
     "pageContext",
     "browserUiLock",
-    "segmentSkip",
-    "admiralStub"
+    "segmentSkip"
   ],
   "android-broker-protection": ["brokerProtection"],
   "android-ai-clear": ["duckAiDataClearing"],
@@ -260,39 +257,11 @@ var platformSupport = {
     "autofillPasskeys",
     "chromeWebstorePatching",
     "selectionTools",
-    "segmentSkip",
-    "admiralStub"
+    "segmentSkip"
   ],
-  firefox: [
-    "cookie",
-    "webDetection",
-    ...baseFeatures,
-    "clickToLoad",
-    "webEvents",
-    "webInterferenceDetection",
-    "breakageReporting",
-    "admiralStub"
-  ],
-  chrome: [
-    "cookie",
-    "webDetection",
-    ...baseFeatures,
-    "clickToLoad",
-    "webEvents",
-    "webInterferenceDetection",
-    "breakageReporting",
-    "admiralStub"
-  ],
-  "chrome-mv3": [
-    "cookie",
-    "webDetection",
-    ...baseFeatures,
-    "clickToLoad",
-    "webEvents",
-    "webInterferenceDetection",
-    "breakageReporting",
-    "admiralStub"
-  ],
+  firefox: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+  chrome: ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
+  "chrome-mv3": ["cookie", "webDetection", ...baseFeatures, "clickToLoad", "webEvents", "webInterferenceDetection", "breakageReporting"],
   "chrome-mv3-isolated": ["messageBridge"],
   integration: ["webDetection", ...baseFeatures, ...otherFeatures]
 };
@@ -18152,7 +18121,7 @@ function load(args) {
   const importConfig = {
     trackerLookup: void 0,
     injectName: "apple-isolated",
-    contentScopeScriptsVersion: "24.12.0"
+    contentScopeScriptsVersion: "25.0.0"
   };
   const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
   const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
