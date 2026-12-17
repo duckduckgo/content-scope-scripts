@@ -63,7 +63,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             const finishRead = async () => {
                 const pageContext = await readTab(id);
                 if (reads.get(id) !== read) return null;
-                if (pageContext?.url === url) return { ...pageContext, tabId: id };
+                if (pageContext) return { ...pageContext, tabId: id };
 
                 setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
                 setTabReadError({});

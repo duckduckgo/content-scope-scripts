@@ -760,6 +760,8 @@ export function omnibarMockTransport() {
                     const unreadable = params.get('omnibar.unreadableTab') === msg.params.tabId;
                     await new Promise((resolve) => setTimeout(resolve, delay));
                     const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
+                    const contentUrl = params.get('omnibar.tabContentUrl');
+                    if (pageContext && contentUrl) pageContext.url = contentUrl;
                     return {
                         pageContext:
                             pageContext && params.get('omnibar.navigatedTab') === msg.params.tabId
