@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Set Download Reason",
+  "description": "Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults.",
+  "type": "object",
+  "required": ["reason"],
+  "properties": {
+    "reason": {
+      "$ref": "./types/download-reason.json"
+    }
+  }
+}

@@ -1262,4 +1262,244 @@ test.describe('Broker Protection communications', () => {
             expect(await completedResult(dbp)).toEqual({ error: { actionID, message: 'executeScript failed: Error: failed' } });
         });
     });
+
+    test.describe('userAssist', () => {
+        const actionID = 'user-assist-test';
+
+        /** @param {Record<string, unknown>} [overrides] */
+        function userAssistAction(overrides = {}) {
+            return {
+                state: {
+                    action: {
+                        actionType: 'userAssist',
+                        id: actionID,
+                        highlight: '#captcha',
+                        completeWhen: [{ type: 'element', selector: "input[name='captcha-token'][value]" }],
+                        ...overrides,
+                    },
+                    data: {},
+                },
+            };
+        }
+
+        /**
+         * @param {import('../page-objects/broker-protection.js').BrokerProtectionPage} dbp
+         * @param {string} method
+         */
+        async function sentCount(dbp, method) {
+            const calls = await dbp.collector.outgoingMessages();
+            return calls.filter((call) => 'method' in call.payload && call.payload.method === method).length;
+        }
+
+        /** @param {import('@playwright/test').Page} page */
+        async function solveCaptcha(page) {
+            await page.locator("input[name='captcha-token']").evaluate((input) => input.setAttribute('value', 'token'));
+        }
+
+        test.beforeEach(async ({ dbp, page }) => {
+            // The Windows mock also tries to answer notifications, and under page.clock its "response not found" error fails the test.
+            await dbp.collector.updateMockResponse({ actionCompleted: null, userTurnNeeded: null });
+            await page.clock.install();
+            await dbp.navigatesTo('user-assist.html');
+        });
+
+        test('completes straight away when completeWhen already passes', async ({ dbp, page }) => {
+            await solveCaptcha(page);
+            await dbp.receivesInlineAction(userAssistAction());
+            dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), actionID);
+            expect(await sentCount(dbp, 'userTurnNeeded')).toBe(0);
+        });
+
+        test('hands off after handOffAfterMs, then completes once completeWhen passes', async ({ dbp, page }) => {
+            await dbp.receivesInlineAction(userAssistAction({ handOffAfterMs: 10_000 }));
+            await page.clock.runFor(9_000);
+            expect(await sentCount(dbp, 'userTurnNeeded')).toBe(0);
+
+            await page.clock.runFor(1_000);
+            const [handOff] = await dbp.collector.waitForMessage('userTurnNeeded');
+            expect(handOff.payload.params).toEqual({ actionID });
+            await expect(page.locator('ddg-pir-assist')).toHaveCount(1);
+            expect(await sentCount(dbp, 'actionCompleted')).toBe(0);
+
+            await solveCaptcha(page);
+            await page.clock.runFor(250);
+            dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), actionID);
+            await expect(page.locator('ddg-pir-assist')).toHaveCount(0);
+        });
+
+        test('hands off on a page that requires Trusted Types', async ({ dbp, page }) => {
+            await page.route('**/user-assist.html', async (route) => {
+                const response = await route.fetch();
+                await route.fulfill({
+                    response,
+                    headers: { ...response.headers(), 'content-security-policy': "require-trusted-types-for 'script'" },
+                });
+            });
+            await dbp.navigatesTo('user-assist.html');
+            await dbp.receivesInlineAction(userAssistAction());
+            await dbp.collector.waitForMessage('userTurnNeeded');
+            await expect(page.locator('ddg-pir-assist')).toHaveCount(1);
+        });
+
+        test('highlights a widget that loads after the hand-off', async ({ dbp, page }) => {
+            await page.addInitScript(forceOpenShadowRoots);
+            await dbp.navigatesTo('user-assist.html');
+            const captcha = page.locator('#captcha');
+            const ring = page.locator('ddg-pir-assist .ring');
+            await captcha.evaluate((widget) => widget.remove());
+            await dbp.receivesInlineAction(userAssistAction());
+            await dbp.collector.waitForMessage('userTurnNeeded');
+            await expect(page.locator('ddg-pir-assist')).toHaveCount(0);
+
+            await page.evaluate(() => {
+                document
+                    .querySelector('#search')
+                    ?.insertAdjacentHTML('afterbegin', '<div id="captcha" style="width: 300px; height: 65px"></div>');
+            });
+            await page.clock.runFor(250);
+            await expect(ring).toBeVisible();
+            expect(await ring.boundingBox()).toEqual(await captcha.boundingBox());
+        });
+    });
+
+    test.describe('visualizeActions', () => {
+        /**
+         * @param {import('@playwright/test').BrowserContext} context
+         * @param {import('@playwright/test').TestInfo} workerInfo
+         */
+        async function visualizedPage(context, workerInfo) {
+            const dbp = BrokerProtectionPage.create(await context.newPage(), workerInfo.project.use);
+            await dbp.withFeatureConfig(BROKER_PROTECTION_CONFIGS.visualizeActions);
+            return dbp;
+        }
+
+        const fillFormAction = {
+            state: {
+                action: {
+                    actionType: 'fillForm',
+                    id: 'fill-form-test',
+                    selector: '.ahm',
+                    elements: [
+                        { type: 'firstName', selector: '#user_first_name' },
+                        { type: 'lastName', selector: '#user_last_name' },
+                        { type: 'state', selector: '#state' },
+                    ],
+                },
+                data: { extractedProfile: { firstName: 'John', lastName: 'Smith', state: 'IL' } },
+            },
+        };
+
+        test('presenting a click does not click twice', async ({ context }, workerInfo) => {
+            const dbp = await visualizedPage(context, workerInfo);
+            await dbp.navigatesTo('form.html');
+            const field = dbp.page.locator('#user_first_name');
+            await field.evaluate((input) => {
+                input.dataset.clicks = '0';
+                input.addEventListener('click', () => (input.dataset.clicks = String(Number(input.dataset.clicks) + 1)));
+            });
+            await dbp.receivesInlineAction({
+                state: { action: { actionType: 'click', id: 'click-test', elements: [{ type: 'button', selector: '#user_first_name' }] } },
+            });
+            dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), 'click-test');
+            await expect(field).toHaveAttribute('data-clicks', '1');
+        });
+
+        test('presents the control the click clicks when the page reorders the matches', async ({ context }, workerInfo) => {
+            const dbp = await visualizedPage(context, workerInfo);
+            await dbp.page.addInitScript(forceOpenShadowRoots);
+            await dbp.navigatesTo('form.html');
+            await dbp.page.evaluate(() => {
+                document.body.insertAdjacentHTML(
+                    'afterbegin',
+                    '<div id="picks"><button class="pick">A</button><button class="pick">B</button></div>',
+                );
+                const picks = /** @type {HTMLElement} */ (document.querySelector('#picks'));
+                const corner = (element) => {
+                    const rect = element.getBoundingClientRect();
+                    return `${rect.left},${rect.top}`;
+                };
+                for (const pick of picks.children) {
+                    pick.addEventListener('click', () => {
+                        Object.assign(globalThis, { clicked: pick });
+                        picks.prepend(/** @type {HTMLElement} */ (picks.lastElementChild));
+                    });
+                }
+                const highlightedClicked = () => {
+                    const field = document.querySelector('ddg-pir-assist')?.shadowRoot?.querySelector('.field');
+                    return field instanceof HTMLElement && !field.hidden && corner(field) === corner(globalThis.clicked);
+                };
+                new MutationObserver((_, observer) => {
+                    const host = document.querySelector('ddg-pir-assist');
+                    if (!host?.shadowRoot) {
+                        return;
+                    }
+                    observer.disconnect();
+                    new MutationObserver(() => {
+                        if (globalThis.clicked && highlightedClicked()) {
+                            Object.assign(globalThis, { sawHighlight: true });
+                        }
+                    }).observe(host.shadowRoot, { attributes: true, subtree: true });
+                }).observe(document.documentElement, { childList: true, subtree: true });
+            });
+            await dbp.receivesInlineAction({
+                state: { action: { actionType: 'click', id: 'click-pick', elements: [{ type: 'button', selector: '.pick' }] } },
+            });
+            dbp.isSuccessMessage(await dbp.collector.waitForMessage('actionCompleted'), 'click-pick');
+            expect(await dbp.page.evaluate(() => globalThis.clicked.textContent)).toBe('A');
+            await expect.poll(() => dbp.page.evaluate(() => globalThis.sawHighlight === true)).toBe(true);
+        });
+
+        test('retyping does not change the values or events the page sees', async ({ dbp, context }, workerInfo) => {
+            const visualized = await visualizedPage(context, workerInfo);
+            const runs = [];
+            for (const run of [dbp, visualized]) {
+                await run.navigatesTo('form.html');
+                await run.page.evaluate(recordFormActivity);
+                await run.receivesInlineAction(fillFormAction);
+                run.isSuccessMessage(await run.collector.waitForMessage('actionCompleted'), 'fill-form-test');
+                runs.push(await run.page.evaluate(() => globalThis.readFormActivity()));
+            }
+            const [plain, presented] = runs;
+
+            expect(presented.values).toEqual({ first: 'John', last: 'Smith', state: 'IL' });
+            expect(presented.values).toEqual(plain.values);
+            expect(presented.events).toEqual(plain.events);
+            expect(presented.firstNameValues).toEqual(plain.firstNameValues);
+        });
+    });
 });
+
+/**
+ * Runs in the page: records the events the form's fields receive and each value the first name field holds.
+ */
+function recordFormActivity() {
+    const form = /** @type {HTMLFormElement} */ (document.querySelector('.ahm'));
+    /** @param {string} selector */
+    const field = (selector) => /** @type {HTMLInputElement} */ (form.querySelector(selector));
+    const firstName = field('#user_first_name');
+    /** @type {string[]} */
+    const events = [];
+    for (const type of ['focus', 'blur', 'keydown', 'keyup', 'input', 'change']) {
+        form.addEventListener(type, (event) => events.push(`${/** @type {HTMLInputElement} */ (event.target).id}:${type}`), true);
+    }
+    const firstNameValues = [firstName.value];
+    const sample = () => {
+        if (firstNameValues[firstNameValues.length - 1] !== firstName.value) firstNameValues.push(firstName.value);
+        requestAnimationFrame(sample);
+    };
+    sample();
+    Object.assign(globalThis, {
+        readFormActivity: () => ({
+            events,
+            firstNameValues,
+            values: { first: firstName.value, last: field('#user_last_name').value, state: field('#state').value },
+        }),
+    });
+}
+
+function forceOpenShadowRoots() {
+    const attachShadow = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+        return attachShadow.call(this, { ...init, mode: 'open' });
+    };
+}

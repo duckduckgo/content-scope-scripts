@@ -46,12 +46,13 @@ export function suggestionsFor(mode, variant, t) {
  *
  * @param {object} props
  * @param {SearchOrChatVariant} props.variant - 'searchOnly' hides the toggle and Duck.ai
+ * @param {QueryMode} [props.initialMode] - the toggle's starting tab
  * @param {(params: SubmitQueryParams) => void} props.submitQuery
  */
-export function SearchOrChatContent({ variant, submitQuery }) {
+export function SearchOrChatContent({ variant, initialMode = 'search', submitQuery }) {
     const { t } = useTypedTranslation();
     const { activeStepVisible } = useGlobalState();
-    const [mode, setMode] = useState(/** @type {QueryMode} */ ('search'));
+    const [mode, setMode] = useState(initialMode);
     const [text, setText] = useState('');
     const [submitted, setSubmitted] = useState(false);
     const inputRef = useRef(/** @type {HTMLTextAreaElement|null} */ (null));

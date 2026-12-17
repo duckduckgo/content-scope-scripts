@@ -50,6 +50,7 @@
  * @property {(params: import('../../types').SubmitQueryParams) => void} submitQuery - Ends onboarding with a search or Duck.ai prompt
  * @property {(params: import('../../types').AddFavoritesParams) => void} addFavorites - Sends the picker's picks to native
  * @property {() => void} onTitleComplete - Signals that the title typing effect has finished
+ * @property {(reason: import('../../types').DownloadReason) => void} chooseDownloadReason - Picks the path to follow after the reason screen
  * @property {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} updateSystemValue - Dispatches a system value update
  * @property {boolean} isShortViewport - True when viewport height is below 550px
  */

@@ -1,9 +1,52 @@
 import { test, expect } from '@playwright/test';
 import { ResultsCollector } from './page-objects/results-collector.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const HTML = '/breakage-reporting/index.html';
 const CONFIG = './integration-test/test-pages/breakage-reporting/config/config.json';
+const WEB_DETECTION_CONFIG = './integration-test/test-pages/web-detection/config/config.json';
+
+/**
+ * Breakage reports travel in a URL of limited length, and the native apps add their own parameters
+ * to it, so the URL-encoded breakageData that C-S-S adds has a fixed budget.
+ */
+const BREAKAGE_DATA_BUDGET = 3000;
+
+/** Every breakage-reporting and web-detection test page */
+const BUDGET_TEST_PAGES = ['breakage-reporting', 'web-detection'].flatMap((dir) =>
+    readdirSync(`./integration-test/test-pages/${dir}/pages`)
+        .filter((file) => file.endsWith('.html'))
+        .map((file) => `/${dir}/pages/${file}`),
+);
+
+/**
+ * Remote config runs dozens of Web Detection detectors on every page, and data that grows with
+ * their number has to stay within the budget too.
+ */
+const SYNTHETIC_DETECTOR_COUNT = 60;
+
+/**
+ * A config with every feature that adds to breakageData: Web Detection with its test detectors and
+ * SYNTHETIC_DETECTOR_COUNT more that run on every page and never match, the bot and fraud
+ * detectors, and detectorPerf.
+ */
+function buildBudgetConfig() {
+    const config = JSON.parse(readFileSync(WEB_DETECTION_CONFIG, 'utf8'));
+    config.features.webDetection.settings.detectors.budget = Object.fromEntries(
+        Array.from({ length: SYNTHETIC_DETECTOR_COUNT }, (_, i) => [
+            `synthetic_detector_with_a_long_id_${i}`,
+            {
+                match: { text: { pattern: `never on a test page ${i}` } },
+                actions: { breakageReportData: {} },
+                triggers: { auto: { state: 'enabled', when: { intervalMs: [100] } } },
+            },
+        ]),
+    );
+    config.features.webInterferenceDetection = JSON.parse(readFileSync(CONFIG, 'utf8')).features.webInterferenceDetection;
+    config.features.webEvents = { state: 'enabled', hash: 'test', exceptions: [] };
+    config.features.detectorPerf = { state: 'enabled', hash: 'test', exceptions: [], settings: {} };
+    return config;
+}
 
 test.describe('Breakage Reporting Feature', () => {
     test('breakageData is undefined when no features add data', async ({ page }, testInfo) => {
@@ -119,6 +162,36 @@ test.describe('Breakage Reporting Feature', () => {
 
         const fraudResult = result.params?.detectorData?.fraudDetection.results[0];
         expect(fraudResult.alertId).toBe('px');
+    });
+
+    test.describe('breakageData URL budget', () => {
+        for (const pagePath of BUDGET_TEST_PAGES) {
+            test(`stays within ${BREAKAGE_DATA_BUDGET} bytes on ${pagePath}`, async ({ page }, testInfo) => {
+                const collector = ResultsCollector.create(page, testInfo.project.use);
+                collector.withMockResponse({ webDetectionAutoRun: null, webEvent: null, breakageReportResult: null });
+                // Every timed detector run lasts at least 10ms, so detectorPerf lists as many detectors
+                // as it can. Registered before the injected script, which captures performance.now at load.
+                await page.addInitScript(() => {
+                    const now = performance.now.bind(performance);
+                    let skew = 0;
+                    performance.now = () => now() + (skew += 10);
+                });
+                await collector.load('/web-detection/index.html', buildBudgetConfig());
+
+                await page.evaluate((targetUrl) => {
+                    window.location.href = targetUrl;
+                }, pagePath);
+                await page.waitForURL(`**${pagePath}`);
+
+                await collector.simulateSubscriptionMessage('breakageReporting', 'getBreakageReportValues', {});
+                const [resultCall] = await collector.waitForMessage('breakageReportResult');
+                const result = /** @type {import("@duckduckgo/messaging").NotificationMessage} */ (resultCall.payload);
+                const breakageData = String(result.params?.breakageData ?? '');
+
+                expect(breakageData.length).toBeGreaterThan(0);
+                expect(breakageData.length).toBeLessThanOrEqual(BREAKAGE_DATA_BUDGET);
+            });
+        }
     });
 });
 
