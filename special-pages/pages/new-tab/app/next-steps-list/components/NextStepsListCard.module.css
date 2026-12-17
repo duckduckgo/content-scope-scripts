@@ -208,6 +208,14 @@
     object-fit: contain;
 }
 
+/* A set size wins over the deck's image cap, so a larger image overflows its column evenly instead of shrinking */
+.sized {
+    width: calc(var(--card-image-size) * var(--px-in-rem));
+    height: calc(var(--card-image-size) * var(--px-in-rem));
+    max-width: none;
+    max-height: none;
+}
+
 .content {
     flex: 3;
     display: flex;
@@ -343,7 +351,7 @@
         min-width: 0;
     }
 
-    .image {
+    .image:not(.sized) {
         height: auto;
         max-height: var(--next-steps-list-rebrand-illustration-size);
         width: auto;

@@ -10,7 +10,6 @@ import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from '../
 import { useAttachmentErrors } from './useAttachmentErrors';
 import { useTextPasted } from '../text-pasted/useTextPasted';
 import { getSupportedAttachmentTypeLabels } from '../tab-attachment/fileChannels';
-import { isPdfPageContext } from '../tab-attachment/useTabAttachments.js';
 
 /**
  * @typedef {{
@@ -72,7 +71,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
     const pickedFileCount = canAttachFiles ? fileState.attachedFiles.length : 0;
-    const pdfTabCount = canAttachTabs ? tabAttachments.attachedTabs.filter((tab) => isPdfPageContext(tab.pageContext)).length : 0;
+    const pdfTabCount = canAttachTabs ? tabAttachments.pdfTabCount : 0;
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
         { id: 'fileLimit', active: pickedFileCount + pdfTabCount > fileState.maxFiles },

@@ -12,6 +12,30 @@ const LAUNCHER_PROMO = {
 };
 
 /**
+ * @param {string} prefix
+ * @param {(n: number) => Partial<import('../../../types/new-tab.js').PromptSuggestion>} [extra]
+ * @return {import('../../../types/new-tab.js').PromptSuggestion[]}
+ */
+function placeholderContextualPrompts(prefix, extra) {
+    return [1, 2, 3, 4].map((n) => ({
+        id: `${prefix.toLowerCase().replace(/ /g, '-')}-${n}`,
+        label: `${prefix} suggestion ${n}`,
+        text: `${prefix} suggestion ${n} text`,
+        ...extra?.(n),
+    }));
+}
+
+/** @type {import('../../../types/new-tab.js').PromptSuggestions} */
+const CONTEXTUAL_PROMPTS = {
+    image: placeholderContextualPrompts('Image'),
+    file: placeholderContextualPrompts('File'),
+    createImage: placeholderContextualPrompts('Create image', (n) => {
+        const text = `Create image suggestion ${n} with a placeholder`;
+        return { text, selection: { start: text.indexOf('a placeholder'), length: 'a placeholder'.length } };
+    }),
+};
+
+/**
  * Reads a URL query param as a boolean. Returns null if absent or not 'true'/'false'.
  * @param {string} param
  * @return {boolean | null}
@@ -295,6 +319,14 @@ export function omnibarMockTransport() {
                 }
                 case 'omnibar_launcherPromoShown': {
                     console.warn('Mock: launcherPromoShown');
+                    break;
+                }
+                case 'omnibar_promptSuggestionsShown': {
+                    console.warn('Mock: promptSuggestionsShown', msg.params);
+                    break;
+                }
+                case 'omnibar_promptSuggestionClicked': {
+                    console.warn('Mock: promptSuggestionClicked', msg.params);
                     break;
                 }
                 case 'omnibar_selectLauncherPromoCta':
@@ -588,6 +620,9 @@ export function omnibarMockTransport() {
                         parseBooleanQueryParam('omnibar.enableSearchSuggestionDeletion') ?? config.enableSearchSuggestionDeletion;
                     config.requiresAiTermsAcceptance =
                         parseBooleanQueryParam('omnibar.requiresAiTermsAcceptance') ?? config.requiresAiTermsAcceptance;
+                    if (parseBooleanQueryParam('omnibar.promptSuggestions') === true) {
+                        config.promptSuggestions = CONTEXTUAL_PROMPTS;
+                    }
                     if (parseBooleanQueryParam('omnibar.launcherPromo') === true) {
                         config.launcherPromo = LAUNCHER_PROMO;
                     }
@@ -717,16 +752,19 @@ export function omnibarMockTransport() {
                     }
                 }
                 case 'omnibar_getTabContent': {
-                    const delay = Number(url.searchParams.get('omnibar.tabReadDelay') ?? 150);
+                    const params = new URLSearchParams(window.location.search);
+                    const delay = Number(
+                        params.get(`omnibar.tabReadDelay.${msg.params.tabId}`) ?? params.get('omnibar.tabReadDelay') ?? 150,
+                    );
+                    const unreadable = params.get('omnibar.unreadableTab') === msg.params.tabId;
                     await new Promise((resolve) => setTimeout(resolve, delay));
-                    if (url.searchParams.get('omnibar.oversizedTab') === msg.params.tabId) {
+                    if (params.get('omnibar.oversizedTab') === msg.params.tabId) {
                         return { pageContext: null, error: 'fileTooLarge' };
                     }
-                    const unreadable = url.searchParams.get('omnibar.unreadableTab') === msg.params.tabId;
                     const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
-                    if (pageContext && url.searchParams.get('omnibar.pdfTabs')?.split(',').includes(msg.params.tabId)) {
-                        const size = Number(url.searchParams.get('omnibar.pdfTabBytes')) || 0;
-                        const data = url.searchParams.get('omnibar.pdfTabData') ?? btoa('x'.repeat(size));
+                    if (pageContext && params.get('omnibar.pdfTabs')?.split(',').includes(msg.params.tabId)) {
+                        const size = Number(params.get('omnibar.pdfTabBytes')) || 0;
+                        const data = params.get('omnibar.pdfTabData') ?? btoa('x'.repeat(size));
                         return { pageContext: { ...pageContext, mimeType: 'application/pdf', data } };
                     }
                     return { pageContext };
