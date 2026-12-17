@@ -764,6 +764,7 @@ export function omnibarMockTransport() {
                     const responses = JSON.parse(params.get('omnibar.pdfInspection') ?? '{}');
                     const response = responses[msg.params.data] ?? { status: 'readable', pageCount: 1 };
                     if (response === 'reject') throw new Error('Native does not support PDF inspection');
+                    if (response === 'pending') return new Promise(() => {});
                     return response;
                 }
                 case 'omnibar_getTabContent': {

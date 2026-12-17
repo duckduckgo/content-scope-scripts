@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { useOmnibarService } from '../../OmnibarProvider.js';
 import { FileAttachments } from '../../PersistentOmnibarValuesProvider';
 import { resolveFileMimeType } from '../tab-attachment/fileChannels';
@@ -42,14 +42,7 @@ export function useFileAttachments({
     const [attachedFiles, setAttachedFiles] = useStateWithLocalPersistence(tabId);
     const [fileErrors, setFileErrors] = useState(/** @type {FileErrors} */ ({}));
     const [pendingCount, setPendingCount] = useState(0);
-    const lifecycle = useRef({ active: true }).current;
     const allowList = supportedFileTypes ?? [];
-
-    useEffect(() => {
-        return () => {
-            lifecycle.active = false;
-        };
-    }, [lifecycle]);
 
     // Keep the chips when the selected model or the server's availability changes.
     // The composer blocks Send until the files can be sent or are removed.
@@ -108,9 +101,9 @@ export function useFileAttachments({
                     return distinct.length ? [...prev, ...distinct] : prev;
                 });
             }
-            if (lifecycle.active) setFileErrors((prev) => ({ ...prev, ...errors }));
+            setFileErrors((prev) => ({ ...prev, ...errors }));
         } finally {
-            if (lifecycle.active) setPendingCount((count) => count - 1);
+            setPendingCount((count) => count - 1);
         }
     };
 
