@@ -13,6 +13,7 @@ import { resolveReasoningEffort } from './components/modelPick.js';
  * @typedef {import("../../types/new-tab.js").GetOpenTabsResponse} GetOpenTabsResponse
  * @typedef {import("../../types/new-tab.js").PageContext} PageContext
  * @typedef {import("../../types/new-tab.js").ConfirmDeleteAIChatResponse} ConfirmDeleteAIChatResponse
+ * @typedef {import("../../types/new-tab.js").PromptSuggestionSet} PromptSuggestionSet
  */
 
 export class OmnibarService {
@@ -278,6 +279,16 @@ export class OmnibarService {
 
     dismissLauncherPromo() {
         this.ntp.messaging.notify('omnibar_dismissLauncherPromo', {});
+    }
+
+    /** @param {PromptSuggestionSet} set */
+    contextualPromptsShown(set) {
+        this.ntp.messaging.notify('omnibar_promptSuggestionsShown', { set });
+    }
+
+    /** @param {{ set: PromptSuggestionSet, id: string }} params */
+    contextualPromptClicked(params) {
+        this.ntp.messaging.notify('omnibar_promptSuggestionClicked', params);
     }
 
     /** @param {'image' | 'file'} kind */

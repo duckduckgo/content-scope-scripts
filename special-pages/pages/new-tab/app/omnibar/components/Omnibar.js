@@ -16,7 +16,7 @@ import { SuggestionsList } from './SuggestionsList';
 import { AiChatsList } from './AiChatsList';
 import { AiChatsProvider, useAiChatsContext } from './AiChatsProvider';
 import { TabSwitcher } from './TabSwitcher';
-import { useQueryWithLocalPersistence } from './PersistentOmnibarValuesProvider.js';
+import { ContextualPromptOrigins, useQueryWithLocalPersistence } from './PersistentOmnibarValuesProvider.js';
 import { Popover } from '../../components/Popover';
 import { useDrawerControls, useDrawerEventListeners } from '../../components/Drawer';
 import { Trans } from '../../../../../shared/components/TranslationsProvider.js';
@@ -47,6 +47,8 @@ import { TERMS_DISCLAIMER_ID, useTermsButtonLabel } from './useTermsDisclaimerNo
 import { useKeyboardFocusWithin } from './useKeyboardFocusWithin.js';
 import { SuggestedPrompts } from './suggested-prompts/SuggestedPrompts.js';
 import { fitToOneLine } from '../utils.js';
+import { ContextualPrompts } from './contextual-prompts/ContextualPrompts.js';
+import { useContextualPrompts } from './contextual-prompts/useContextualPrompts.js';
 
 /**
  * @typedef {typeof import('../strings.json')} Strings
@@ -120,10 +122,23 @@ function OmnibarContent({
     const launcherPromoVisibleRef = useRef(false);
     const [usageLimitsRevealed, setUsageLimitsRevealed] = useState(false);
     const [noticeReservedHeight, setNoticeReservedHeight] = useState(0);
+    const [contextualPromptsReservedHeight, setContextualPromptsReservedHeight] = useState(0);
+    const contextualPromptsShown = contextualPromptsReservedHeight > 0;
 
     const [query, setQuery] = useQueryWithLocalPersistence(tabId);
+    /** The chip whose text is in the draft; it stays the origin through edits until the draft is cleared. */
+    const [contextualPromptOrigin, setContextualPromptOrigin] = ContextualPromptOrigins.useStateWithLocalPersistence(tabId);
     /** Text of the hovered or focused suggested prompt, previewed in the composer while it's empty. */
     const [promptPlaceholder, setPromptPlaceholder] = useState(/** @type {string|null} */ (null));
+    /** Every edit of the draft goes through here, so clearing it also forgets the chip it came from. */
+    const setDraft = useCallback(
+        /** @param {string} value */
+        (value) => {
+            setQuery(value);
+            if (value === '' && contextualPromptOrigin) setContextualPromptOrigin(null);
+        },
+        [setQuery, contextualPromptOrigin, setContextualPromptOrigin],
+    );
     const [resetKey, setResetKey] = useState(0);
     const [autoFocus, setAutoFocus] = useState(false);
     /*
@@ -154,7 +169,7 @@ function OmnibarContent({
     );
 
     const resetForm = () => {
-        setQuery('');
+        setDraft('');
         setResetKey((prev) => prev + 1);
     };
 
@@ -202,7 +217,9 @@ function OmnibarContent({
 
     /** @type {(params: SubmitChatAction) => void} */
     const handleSubmitChat = (params) => {
-        submitChatOnTab(params);
+        // Both modes send the shared draft, so either route carries the chip it came from.
+        const fromDraft = contextualPromptOrigin && params.chat === query;
+        submitChatOnTab(fromDraft ? { ...params, promptSuggestion: contextualPromptOrigin } : params);
         resetForm();
     };
 
@@ -252,7 +269,7 @@ function OmnibarContent({
                     )}
                 </div>
             )}
-            <SearchFormProvider term={query} setTerm={setQuery} enableAi={enableAi} enableAskAiSuggestion={enableAskAiSuggestion}>
+            <SearchFormProvider term={query} setTerm={setDraft} enableAi={enableAi} enableAskAiSuggestion={enableAskAiSuggestion}>
                 <AttachmentsProvider tabId={tabId}>
                     <AiChatsProvider
                         query={query}
@@ -264,7 +281,8 @@ function OmnibarContent({
                             ref={spacerRef}
                             // Ease the room open with the drawer revealed on focus; notices open at load take it instantly.
                             class={cn(styles.spacer, usageLimitsRevealed && styles.spacerReserveTransition)}
-                            style={{ marginBottom: noticeReservedHeight }}
+                            // The chips overflow the spacer; with the suggested-prompt tabs below, push those down instead of covering them.
+                            style={{ marginBottom: noticeReservedHeight + (showSuggestedPrompts ? contextualPromptsReservedHeight : 0) }}
                             onFocusCapture={(event) => {
                                 // Toolbar/drawer focus must not reveal the drawer — only the composer itself.
                                 if (!isComposerTextarea(event.target)) return;
@@ -294,9 +312,11 @@ function OmnibarContent({
                                         enableVoiceChatAccess={enableVoiceChatAccess}
                                         enableAttachTabs={enableAttachTabs}
                                         tabAttachments={tabAttachments}
-                                        onChange={setQuery}
+                                        onChange={setDraft}
                                         onSubmit={handleSubmitChat}
                                         omnibarRef={spacerRef}
+                                        onContextualPromptSelect={setContextualPromptOrigin}
+                                        onContextualPromptsReservedHeightChange={setContextualPromptsReservedHeight}
                                     />
                                 )}
                             </div>
@@ -319,6 +339,7 @@ function OmnibarContent({
                                 enableVoiceChatAccess={enableVoiceChatAccess}
                                 containerRef={suggestedPromptsRef}
                                 onBlurCapture={hideNoticesOnFocusLeave}
+                                contextualPromptsShown={contextualPromptsShown}
                             />
                         )}
                     </AiChatsProvider>
@@ -340,6 +361,8 @@ function OmnibarContent({
  * @param {(query: string) => void} props.onChange
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
+ * @param {(height: number) => void} props.onContextualPromptsReservedHeightChange - Room the chip row needs below the omnibar.
+ * @param {(origin: { set: import('../../../types/new-tab.js').PromptSuggestionSet, id: string }) => void} props.onContextualPromptSelect
  */
 function AiChatContent({
     query,
@@ -352,6 +375,8 @@ function AiChatContent({
     onChange,
     onSubmit,
     omnibarRef,
+    onContextualPromptsReservedHeightChange,
+    onContextualPromptSelect,
 }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
@@ -575,6 +600,22 @@ function AiChatContent({
         handleVoiceSubmit(eventToTarget(event, platformName));
     };
 
+    const contextualPrompts = useContextualPrompts({
+        composer: {
+            hasText: query.length > 0,
+            imageCount: canAttachImages ? imageState.attachedImages.length : 0,
+            fileCount: canAttachFiles ? fileState.attachedFiles.length : 0,
+            otherAttachmentCount: (canAttachTabs ? tabAttachments.attachedTabs.length : 0) + attachedTextPasted.length,
+            imageGenerationActive,
+        },
+        textareaRef,
+        omnibarRef,
+        containerRef,
+        onChange: handleChange,
+        onSelect: onContextualPromptSelect,
+        onReservedHeightChange: onContextualPromptsReservedHeightChange,
+    });
+
     const showRecentChats = enableRecentAiChats && !imageGenerationActive && !mention.pickerActive;
     const termsButtonLabel = useTermsButtonLabel();
     // A placeholder only shows while the input is empty, so a typed draft hides the preview by itself.
@@ -767,6 +808,13 @@ function AiChatContent({
                     />
                 </AiChatForm>
             </ResizingContainer>
+            {contextualPrompts.shown && (
+                <ContextualPrompts
+                    chips={contextualPrompts.chips}
+                    onSelect={contextualPrompts.handleSelect}
+                    containerRef={contextualPrompts.chipRowRef}
+                />
+            )}
             {mention.pickerProps && (
                 <div class={styles.tabPickerWrapper} style={mention.wrapperStyle}>
                     <MentionPicker {...mention.pickerProps} />
