@@ -755,6 +755,13 @@ export function omnibarMockTransport() {
                             };
                     }
                 }
+                case 'omnibar_inspectPdf': {
+                    const params = new URLSearchParams(window.location.search);
+                    const responses = JSON.parse(params.get('omnibar.pdfInspection') ?? '{}');
+                    const response = responses[msg.params.data] ?? { status: 'readable', pageCount: 1 };
+                    if (response === 'reject') throw new Error('Native does not support PDF inspection');
+                    return response;
+                }
                 case 'omnibar_getTabContent': {
                     const params = new URLSearchParams(window.location.search);
                     const delay = Number(
