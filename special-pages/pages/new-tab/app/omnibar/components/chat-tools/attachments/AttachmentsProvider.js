@@ -59,7 +59,9 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         attachmentsUnavailable,
     });
     const textPastedState = useTextPasted({ tabId });
-    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
+    const pdfInspectionEnabled = state.config?.enablePdfInspection === true;
+    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached, pdfInspectionEnabled ? fileState : null);
+    const pdfTabCount = tabAttachments.attachedTabs.filter((tab) => tab.pdfData).length;
 
     const screenshotCapture = useScreenshotCapture({ imageState });
     const canAttachImages = (selectedModel?.supportsImageUpload ?? false) || imageGenerationActive;
@@ -78,7 +80,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
     });
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
-        { id: 'fileLimit', active: canAddFiles && fileState.fileLimitExceeded },
+        { id: 'fileLimit', active: canAddFiles && fileState.attachedFiles.length + pdfTabCount > fileState.maxFiles },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
         {
             id: 'promptLength',

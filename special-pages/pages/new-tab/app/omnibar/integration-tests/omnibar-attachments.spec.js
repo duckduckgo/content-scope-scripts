@@ -183,7 +183,7 @@ test.describe('omnibar tab attachment', () => {
             const body = { content: '', data: PDF_BYTES.toString('base64'), mimeType: 'application/pdf' };
             await mockStarbucksTabContent(page, body);
             await omnibar.attachTab('Starbucks Coffee Company');
-            await expect(omnibar.tabChip()).toHaveCount(1);
+            await expect(omnibar.fileChip()).toHaveCount(1);
             await omnibar.submitChat();
 
             const params = await omnibar.lastSubmitChatParams();
@@ -1429,6 +1429,135 @@ test.describe('omnibar file attachment', () => {
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
         await omnibar.removeFileButton('q3-report.pdf').click();
         await expect(omnibar.chatSubmitButton()).toBeEnabled();
+    });
+});
+
+test.describe('omnibar PDF tab attachment', () => {
+    const TAB_TITLE = 'Starbucks Coffee Company';
+
+    /**
+     * @param {import('@playwright/test').Page} page
+     * @param {import('@playwright/test').TestInfo} workerInfo
+     * @param {Record<string, string>} [additional]
+     * @param {Buffer} [bytes]
+     */
+    async function openWithPdfTab(page, workerInfo, additional = {}, bytes = PDF_BYTES) {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.reducedMotion();
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.enablePdfInspection': 'true',
+                ...additional,
+            },
+        });
+        await omnibar.ready();
+        const data = bytes.toString('base64');
+        await mockStarbucksTabContent(page, { content: '', data, mimeType: 'application/pdf' });
+        return { ntp, omnibar, data };
+    }
+
+    test('shows a PDF tab with the picked PDF chip and sends it as page context', async ({ page }, workerInfo) => {
+        const { omnibar, data } = await openWithPdfTab(page, workerInfo);
+        await omnibar.attachTab(TAB_TITLE);
+
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(omnibar.tabChip()).toHaveCount(0);
+        await expect(omnibar.fileChip()).toContainText('PDF');
+        await expect(omnibar.fileChip()).toContainText(TAB_TITLE);
+        await omnibar.expectExactMethodCallCount('omnibar_inspectPdf', 1);
+
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files).toBeUndefined();
+        expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', data, mimeType: 'application/pdf' })]);
+    });
+
+    test('counts a PDF tab toward the file limit with picked files', async ({ page }, workerInfo) => {
+        const { omnibar } = await openWithPdfTab(page, workerInfo, { 'omnibar.fileMaxPerConversation': '2' });
+        await omnibar
+            .fileInput()
+            .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
+        await expect(omnibar.fileChip()).toHaveCount(2);
+        await expect(omnibar.fileLimitWarning()).toHaveCount(0);
+
+        await omnibar.attachTab(TAB_TITLE);
+        await expect(omnibar.fileChip()).toHaveCount(3);
+        await expect(omnibar.context().getByText('You can only add 2 files per conversation.')).toBeVisible();
+        await omnibar.types({ mode: 'ai', value: 'summarize these' });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+
+        await omnibar.removeFileButton('b.pdf').click();
+        await expect(omnibar.fileLimitWarning()).toHaveCount(0);
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files?.map((file) => file.fileName)).toEqual(['a.pdf']);
+        expect(params.pageContext).toHaveLength(1);
+    });
+
+    for (const [kind, inspection, expected] of /** @type {const} */ ([
+        [
+            'unreadable',
+            { status: 'unreadable' },
+            "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+        ],
+        [
+            'encrypted',
+            { status: 'encrypted' },
+            "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+        ],
+        [
+            'tooManyPages',
+            { status: 'readable', pageCount: 600 },
+            'One of the files added has more pages than we support. Please add files with 100 pages or fewer.',
+        ],
+    ])) {
+        test(`rejects a ${kind} PDF tab like a picked file`, async ({ page }, workerInfo) => {
+            const { omnibar } = await openWithPdfTab(page, workerInfo, {
+                'omnibar.pdfInspection': JSON.stringify({ [PDF_BYTES.toString('base64')]: inspection }),
+            });
+            await omnibar.attachTab(TAB_TITLE);
+
+            await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(expected);
+            await expect(omnibar.attachmentChips()).toHaveCount(0);
+            await omnibar.types({ mode: 'ai', value: 'summarize this' });
+            await expect(omnibar.chatSubmitButton()).toBeEnabled();
+            await omnibar.submitChat();
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.pageContext).toBeUndefined();
+        });
+    }
+
+    test('rejects a PDF tab larger than maxFileSizeMB', async ({ page }, workerInfo) => {
+        const { omnibar } = await openWithPdfTab(page, workerInfo, { 'omnibar.fileMaxFileSizeMB': '1' }, Buffer.alloc(2 * 1024 * 1024, 1));
+        await omnibar.attachTab(TAB_TITLE);
+
+        await expect(omnibar.fileTooLargeWarning()).toBeVisible();
+        await expect(omnibar.attachmentChips()).toHaveCount(0);
+        await omnibar.expectMethodNotCalled('omnibar_inspectPdf');
+    });
+
+    test('keeps a PDF tab as a webpage without file checks when PDF inspection is off', async ({ page }, workerInfo) => {
+        const { omnibar, data } = await openWithPdfTab(page, workerInfo, {
+            'omnibar.enablePdfInspection': 'false',
+            'omnibar.fileMaxPerConversation': '1',
+            'omnibar.pdfInspection': JSON.stringify({ [PDF_BYTES.toString('base64')]: { status: 'encrypted' } }),
+        });
+        await omnibar.fileInput().setInputFiles({ name: 'a.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await omnibar.attachTab(TAB_TITLE);
+
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(omnibar.fileLimitWarning()).toHaveCount(0);
+        await omnibar.expectMethodNotCalled('omnibar_inspectPdf');
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', data, mimeType: 'application/pdf' })]);
     });
 });
 

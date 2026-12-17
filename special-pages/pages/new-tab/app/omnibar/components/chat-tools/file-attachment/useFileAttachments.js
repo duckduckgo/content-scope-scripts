@@ -4,6 +4,7 @@ import { FileAttachments } from '../../PersistentOmnibarValuesProvider';
 import { resolveFileMimeType } from '../tab-attachment/fileChannels';
 import { FILE_READ_TIMEOUT, readFileAsDataUrl } from '../attachments/readFileAsDataUrl';
 import { ATTACHMENT_ERROR_DURATION } from '../attachments/attachmentErrors';
+import { base64ByteLength } from '../attachments/attachmentText';
 import { inspectPdfAttachment } from './inspectPdfAttachment.js';
 
 const { useStateWithLocalPersistence } = FileAttachments;
@@ -47,7 +48,7 @@ export function useFileAttachments({
     // Keep the chips when the selected model or the server's availability changes.
     // The composer blocks Send until the files can be sent or are removed.
     const hasUnsupportedFiles = attachedFiles.some((file) => !allowList.includes(file.mimeType));
-    const fileLimitExceeded = attachedFiles.length > maxFiles;
+    const maxFileBytes = maxFileSizeMB * BYTES_PER_MB;
 
     /** @type {(files: File[]) => Promise<void>} */
     const processFiles = async (files) => {
@@ -71,7 +72,7 @@ export function useFileAttachments({
                 newFiles.map(async (file) => {
                     const mimeType = resolveFileMimeType(file, allowList);
                     if (!mimeType) return /** @type {const} */ ('fileUnsupported');
-                    if (file.size > maxFileSizeMB * BYTES_PER_MB) return /** @type {const} */ ('fileTooLarge');
+                    if (file.size > maxFileBytes) return /** @type {const} */ ('fileTooLarge');
 
                     try {
                         const attachment = await readFileAsBase64(file, mimeType);
@@ -108,6 +109,21 @@ export function useFileAttachments({
         }
     };
 
+    /**
+     * Runs a picked PDF's size and page checks on PDF bytes from another source, such as an open tab.
+     * @param {string} data base64
+     * @returns {Promise<FileError | null>}
+     */
+    const validatePdf = (data) => {
+        if (base64ByteLength(data) > maxFileBytes) return Promise.resolve(/** @type {const} */ ('fileTooLarge'));
+        return inspectPdfAttachment(data, maxPagesPerFile, service);
+    };
+
+    /** @param {FileError} error */
+    const reportFileError = (error) => {
+        setFileErrors((prev) => ({ ...prev, [error]: { expiresAt: performance.now() + ATTACHMENT_ERROR_DURATION } }));
+    };
+
     /** @param {number} index */
     const handleRemoveFile = (index) => {
         setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
@@ -125,10 +141,11 @@ export function useFileAttachments({
         handleRemoveFile,
         clearAttachedFiles: () => setAttachedFiles([]),
         fileUploadDisabled: allowList.length === 0,
-        fileLimitExceeded,
         hasUnsupportedFiles,
         pendingCount,
         getFilesForSubmission,
+        validatePdf,
+        reportFileError,
         fileErrors,
         maxFiles,
         maxFileSizeMB,
