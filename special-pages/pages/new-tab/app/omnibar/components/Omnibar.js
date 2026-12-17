@@ -75,6 +75,15 @@ function isComposerTextarea(target) {
     return target instanceof HTMLTextAreaElement && !target.closest('[data-text-pasted-modal]');
 }
 
+/** @param {Parameters<typeof OmnibarContent>[0]} props */
+export function Omnibar(props) {
+    return (
+        <OpenTabsProvider tabId={props.tabId} enabled={props.mode === 'ai' && (props.enableAttachTabs ?? false)}>
+            <OmnibarContent {...props} />
+        </OpenTabsProvider>
+    );
+}
+
 /**
  * @param {object} props
  * @param {OmnibarConfig['mode']} props.mode
@@ -89,7 +98,7 @@ function isComposerTextarea(target) {
  * @param {boolean} [props.showSuggestedPrompts]
  * @param {string|null|undefined} props.tabId
  */
-export function Omnibar({
+function OmnibarContent({
     mode,
     setMode,
     enableAi,
@@ -275,19 +284,17 @@ export function Omnibar({
                                         <SuggestionsList onOpenSuggestion={handleOpenSuggestion} onSubmitChat={handleSubmitChat} />
                                     </>
                                 ) : (
-                                    <OpenTabsProvider tabId={tabId} enabled={enableAttachTabs}>
-                                        <AiChatContent
-                                            query={query}
-                                            promptPlaceholder={promptPlaceholder}
-                                            autoFocus={autoFocus}
-                                            enableRecentAiChats={enableRecentAiChats}
-                                            enableVoiceChatAccess={enableVoiceChatAccess}
-                                            enableAttachTabs={enableAttachTabs}
-                                            onChange={setQuery}
-                                            onSubmit={handleSubmitChat}
-                                            omnibarRef={spacerRef}
-                                        />
-                                    </OpenTabsProvider>
+                                    <AiChatContent
+                                        query={query}
+                                        promptPlaceholder={promptPlaceholder}
+                                        autoFocus={autoFocus}
+                                        enableRecentAiChats={enableRecentAiChats}
+                                        enableVoiceChatAccess={enableVoiceChatAccess}
+                                        enableAttachTabs={enableAttachTabs}
+                                        onChange={setQuery}
+                                        onSubmit={handleSubmitChat}
+                                        omnibarRef={spacerRef}
+                                    />
                                 )}
                             </div>
                             {mode === 'ai' && (
@@ -562,7 +569,7 @@ function AiChatContent({
     const hasSendableAttachments =
         (canAttachImages && hasAttachedImages) ||
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
-        (canAttachTabs && (tabAttachments.attachedTabs.length > 0 || tabAttachments.pendingCount > 0)) ||
+        (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
     const disabled = blocksPrompt || (!query && !hasSendableAttachments) || hasBlockingError || fileState.pendingCount > 0;
 
@@ -573,7 +580,6 @@ function AiChatContent({
         !hasAttachedImages &&
         fileState.attachedFiles.length === 0 &&
         tabAttachments.attachedTabs.length === 0 &&
-        tabAttachments.pendingCount === 0 &&
         attachedTextPasted.length === 0 &&
         !query;
 
