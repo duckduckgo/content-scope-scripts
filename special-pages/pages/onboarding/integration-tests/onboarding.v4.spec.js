@@ -590,6 +590,32 @@ test.describe('onboarding v4', () => {
                 ]);
             });
 
+            for (const [request, excluded] of [
+                ['setDownloadReason', 'addressBarMode'],
+                ['shouldShowTopSitesPicker', 'topSitesPicker'],
+            ]) {
+                test(`Excluding ${excluded} while waiting for ${request} prepares and reports searchOrChat`, async ({
+                    page,
+                }, workerInfo) => {
+                    test.skip(workerInfo.project.name !== 'windows', 'excludeBeforeReply uses the Windows transport');
+                    const onboarding = OnboardingV4Page.create(page, workerInfo);
+                    onboarding.excludeBeforeReply(request, [excluded]);
+                    onboarding.withSearchOrChatModeAnswer({ mode: 'duckAi' });
+                    await onboarding.goToGetStartedWithReasons({ ...reasons, blockAds: { steps: [excluded, 'searchOrChat'] } });
+                    await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                    await page.getByText('Block ads and pop-ups').click();
+                    await page.getByRole('button', { name: 'Next' }).click();
+
+                    await expect(page.getByRole('heading', { name: 'Now, try a private AI chat!' })).toBeVisible();
+                    expect(await onboarding.sentMessages(['setDownloadReason', 'requestSearchOrChatMode', 'stepCompleted'])).toEqual([
+                        { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                        { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                        { method: 'requestSearchOrChatMode', params: {} },
+                        { method: 'stepCompleted', params: { id: 'downloadReason', next: 'searchOrChat' } },
+                    ]);
+                });
+            }
+
             test('Next waits for native to reply to setDownloadReason, and moves on after the timeout when it doesn’t', async ({
                 page,
             }, workerInfo) => {
