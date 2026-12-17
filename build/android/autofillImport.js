@@ -10732,7 +10732,7 @@
     const importConfig = {
       trackerLookup: void 0,
       injectName: "android-autofill-import",
-      contentScopeScriptsVersion: "25.0.0"
+      contentScopeScriptsVersion: "25.1.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
