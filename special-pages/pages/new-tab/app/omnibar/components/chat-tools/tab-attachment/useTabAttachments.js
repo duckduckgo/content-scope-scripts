@@ -20,7 +20,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const { openTabs } = useContext(OpenTabsContext);
     const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence(tabId);
     const reads = useRef(/** @type {Map<string, TabRead>} */ (new Map())).current;
-    const selection = useRef(0);
+    const selection = useRef({ version: 0 }).current;
     const openIds = useRef(/** @type {Set<string>} */ (new Set()));
     openIds.current = new Set(openTabs.map((tab) => tab.tabId));
     const [tabReadError, setTabReadError] = useState(/** @type {object | null} */ (null));
@@ -35,7 +35,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     useEffect(() => {
         return () => {
             reads.clear();
-            selection.current++;
+            selection.version++;
         };
     }, [reads]);
 
@@ -52,18 +52,17 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
 
     /** @param {string} id */
     const startRead = (id) => {
-        const read = /** @type {const} */ ({
-            status: 'loading',
-            promise: readTab(id).then((result) => {
-                if (reads.get(id) !== read || !openIds.current.has(id)) return /** @type {const} */ ({ status: 'error' });
-                reads.set(id, result);
-                if (result.status === 'error') {
-                    setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
-                    setTabReadError({});
-                }
-                return result;
-            }),
-        });
+        const finishRead = async () => {
+            const result = await readTab(id);
+            if (reads.get(id) !== read || !openIds.current.has(id)) return /** @type {const} */ ({ status: 'error' });
+            reads.set(id, result);
+            if (result.status === 'error') {
+                setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
+                setTabReadError({});
+            }
+            return result;
+        };
+        const read = /** @type {const} */ ({ status: 'loading', promise: finishRead() });
         reads.set(id, read);
     };
 
@@ -83,7 +82,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
 
     /** @param {string} id */
     const removeTab = (id) => {
-        selection.current++;
+        selection.version++;
         reads.delete(id);
         setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
     };
@@ -94,20 +93,20 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             removeTab(id);
             return;
         }
-        selection.current++;
+        selection.version++;
         setAttachedEntries((prev) => [...prev, { tabId: id, addedAtRelative: performance.now() }]);
         startRead(id);
     };
 
     const clearAttachedTabs = () => {
-        selection.current++;
+        selection.version++;
         reads.clear();
         setAttachedEntries([]);
     };
 
     /** @returns {Promise<{pageContext: PageContext[]} | null>} Null aborts submission. */
     const getTabsForSubmission = async () => {
-        const version = selection.current;
+        const version = selection.version;
         const results = await Promise.all(
             [...attachedTabs]
                 .sort((a, b) => a.addedAtRelative - b.addedAtRelative)
@@ -117,7 +116,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                     return { id, result };
                 }),
         );
-        if (version !== selection.current) return null;
+        if (version !== selection.version) return null;
         const current = results.filter(({ id }) => openIds.current.has(id));
         if (current.length > maxTabs) return null;
         const pageContext = [];

@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Download Reason",
+  "type": "string",
+  "description": "Shared OnboardingDownloadReason value selected on downloadReason.",
+  "enum": ["browserPrivately", "privateAIChat", "noAI", "blockAds"]
+}

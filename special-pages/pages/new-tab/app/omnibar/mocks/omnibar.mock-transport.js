@@ -12,6 +12,30 @@ const LAUNCHER_PROMO = {
 };
 
 /**
+ * @param {string} prefix
+ * @param {(n: number) => Partial<import('../../../types/new-tab.js').PromptSuggestion>} [extra]
+ * @return {import('../../../types/new-tab.js').PromptSuggestion[]}
+ */
+function placeholderContextualPrompts(prefix, extra) {
+    return [1, 2, 3, 4].map((n) => ({
+        id: `${prefix.toLowerCase().replace(/ /g, '-')}-${n}`,
+        label: `${prefix} suggestion ${n}`,
+        text: `${prefix} suggestion ${n} text`,
+        ...extra?.(n),
+    }));
+}
+
+/** @type {import('../../../types/new-tab.js').PromptSuggestions} */
+const CONTEXTUAL_PROMPTS = {
+    image: placeholderContextualPrompts('Image'),
+    file: placeholderContextualPrompts('File'),
+    createImage: placeholderContextualPrompts('Create image', (n) => {
+        const text = `Create image suggestion ${n} with a placeholder`;
+        return { text, selection: { start: text.indexOf('a placeholder'), length: 'a placeholder'.length } };
+    }),
+};
+
+/**
  * Reads a URL query param as a boolean. Returns null if absent or not 'true'/'false'.
  * @param {string} param
  * @return {boolean | null}
@@ -295,6 +319,14 @@ export function omnibarMockTransport() {
                 }
                 case 'omnibar_launcherPromoShown': {
                     console.warn('Mock: launcherPromoShown');
+                    break;
+                }
+                case 'omnibar_promptSuggestionsShown': {
+                    console.warn('Mock: promptSuggestionsShown', msg.params);
+                    break;
+                }
+                case 'omnibar_promptSuggestionClicked': {
+                    console.warn('Mock: promptSuggestionClicked', msg.params);
                     break;
                 }
                 case 'omnibar_selectLauncherPromoCta':
@@ -585,6 +617,9 @@ export function omnibarMockTransport() {
                         parseBooleanQueryParam('omnibar.enableSearchSuggestionDeletion') ?? config.enableSearchSuggestionDeletion;
                     config.requiresAiTermsAcceptance =
                         parseBooleanQueryParam('omnibar.requiresAiTermsAcceptance') ?? config.requiresAiTermsAcceptance;
+                    if (parseBooleanQueryParam('omnibar.promptSuggestions') === true) {
+                        config.promptSuggestions = CONTEXTUAL_PROMPTS;
+                    }
                     if (parseBooleanQueryParam('omnibar.launcherPromo') === true) {
                         config.launcherPromo = LAUNCHER_PROMO;
                     }
