@@ -3,6 +3,7 @@ import { useOmnibarService } from '../../OmnibarProvider.js';
 import { FileAttachments } from '../../PersistentOmnibarValuesProvider';
 import { resolveFileMimeType } from '../tab-attachment/fileChannels';
 import { FILE_READ_TIMEOUT, readFileAsDataUrl } from '../attachments/readFileAsDataUrl';
+import { ATTACHMENT_ERROR_DURATION } from '../attachments/attachmentErrors';
 import { inspectPdfAttachment } from './inspectPdfAttachment.js';
 
 const { useStateWithLocalPersistence } = FileAttachments;
@@ -11,6 +12,7 @@ const { useStateWithLocalPersistence } = FileAttachments;
  * `addedAtRelative` is a `performance.now()` value used to sort attachments by attach order.
  * @typedef {{ data: string, fileName: string, mimeType: string, addedAtRelative: number }} AttachedFile
  * @typedef {'fileTooLarge' | 'fileTooManyPages' | 'fileEncrypted' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable'} FileError
+ * @typedef {Partial<Record<FileError, { expiresAt: number }>>} FileErrors
  */
 
 export const MAX_FILES = 3;
@@ -38,7 +40,7 @@ export function useFileAttachments({
 } = {}) {
     const service = useOmnibarService();
     const [attachedFiles, setAttachedFiles] = useStateWithLocalPersistence(tabId);
-    const [fileErrors, setFileErrors] = useState(/** @type {Partial<Record<FileError, object>>} */ ({}));
+    const [fileErrors, setFileErrors] = useState(/** @type {FileErrors} */ ({}));
     const [pendingCount, setPendingCount] = useState(0);
     const lifecycle = useRef({ active: true }).current;
     const allowList = supportedFileTypes ?? [];
@@ -55,9 +57,15 @@ export function useFileAttachments({
 
     /** @type {(files: File[]) => Promise<void>} */
     const processFiles = async (files) => {
-        if (files.length === 0) return;
+        const names = new Set(attachedFiles.map((file) => file.fileName));
+        const newFiles = files.filter((file) => {
+            if (names.has(file.name)) return false;
+            names.add(file.name);
+            return true;
+        });
+        if (newFiles.length === 0) return;
         if (attachmentsUnavailable) {
-            setFileErrors({ attachmentsUnavailable: {} });
+            setFileErrors({ attachmentsUnavailable: { expiresAt: performance.now() + ATTACHMENT_ERROR_DURATION } });
             return;
         }
 
@@ -66,7 +74,7 @@ export function useFileAttachments({
         setPendingCount((count) => count + 1);
         try {
             const results = await Promise.all(
-                files.map(async (file) => {
+                newFiles.map(async (file) => {
                     const mimeType = resolveFileMimeType(file, allowList);
                     if (!mimeType) return /** @type {const} */ ('fileUnsupported');
                     if (file.size > maxFileSizeMB * BYTES_PER_MB) return /** @type {const} */ ('fileTooLarge');
@@ -84,17 +92,23 @@ export function useFileAttachments({
                 }),
             );
 
-            if (!lifecycle.active) return;
             /** @type {AttachedFile[]} */
             const accepted = [];
-            /** @type {Partial<Record<FileError, object>>} */
+            /** @type {FileErrors} */
             const errors = {};
+            const expiresAt = performance.now() + ATTACHMENT_ERROR_DURATION;
             for (const result of results) {
-                if (typeof result === 'string') errors[result] = {};
+                if (typeof result === 'string') errors[result] = { expiresAt };
                 else accepted.push(result);
             }
-            if (accepted.length > 0) setAttachedFiles((prev) => [...prev, ...accepted]);
-            setFileErrors((prev) => ({ ...prev, ...errors }));
+            if (accepted.length > 0) {
+                setAttachedFiles((prev) => {
+                    const attachedNames = new Set(prev.map((file) => file.fileName));
+                    const distinct = accepted.filter((file) => !attachedNames.has(file.fileName));
+                    return distinct.length ? [...prev, ...distinct] : prev;
+                });
+            }
+            if (lifecycle.active) setFileErrors((prev) => ({ ...prev, ...errors }));
         } finally {
             if (lifecycle.active) setPendingCount((count) => count - 1);
         }

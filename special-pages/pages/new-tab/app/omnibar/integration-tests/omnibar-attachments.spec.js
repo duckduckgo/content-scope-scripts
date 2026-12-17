@@ -25,6 +25,28 @@ function setup(page, workerInfo) {
     return { ntp, omnibar };
 }
 
+const FILE_CONFIG = {
+    mode: /** @type {const} */ ('ai'),
+    enableAi: true,
+    enableAiChatTools: true,
+    enableAttachTabs: true,
+    selectedModelId: 'claude-haiku-4-5',
+    aiModelSections: [
+        {
+            items: [
+                {
+                    id: 'claude-haiku-4-5',
+                    name: 'Claude Haiku 4.5',
+                    shortName: 'Haiku 4.5',
+                    isAvailable: true,
+                    supportsImageUpload: true,
+                    supportedFileTypes: ['application/pdf'],
+                },
+            ],
+        },
+    ],
+};
+
 test('shows only one drawer alert when an unreadable tab and file limit error overlap', async ({ page }, workerInfo) => {
     const { ntp, omnibar } = setup(page, workerInfo);
     await page.clock.install();
@@ -112,6 +134,30 @@ test.describe('attachment error color', () => {
 });
 
 test.describe('omnibar tab attachment', () => {
+    test('sends a pending tab when native refreshes the same selected model', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.openPage({
+            additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.tabReadDelay': '10000' },
+        });
+        await omnibar.ready();
+        await omnibar.didReceiveConfig(FILE_CONFIG);
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+        await omnibar.types({ mode: 'ai', value: 'summarize this tab' });
+        await omnibar.submitChat();
+        await omnibar.expectMethodNotCalled('omnibar_submitChat');
+
+        const model = { ...FILE_CONFIG.aiModelSections[0].items[0], shortName: 'Updated Haiku' };
+        await omnibar.didReceiveConfig({ ...FILE_CONFIG, aiModelSections: [{ items: [model] }] });
+        await expect(omnibar.modelSelectorButton()).toContainText('Updated Haiku');
+        await page.clock.fastForward(10000);
+
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.modelId).toBe(model.id);
+        expect(params.pageContext?.map(({ tabId }) => tabId)).toEqual(['tab-2']);
+    });
+
     for (const platformName of ['macos', 'windows']) {
         test(`keeps the prompt when a read fails during Ask and submits after the error expires on ${platformName}`, async ({
             page,
@@ -1100,6 +1146,69 @@ test.describe('omnibar tab attachment', () => {
 });
 
 test.describe('omnibar file attachment', () => {
+    test('deduplicates previously attached files and repeated names in a single pick', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxPerConversation': '2',
+            },
+        });
+        await omnibar.ready();
+        const report = { name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES };
+        const appendix = { ...report, name: 'appendix.pdf' };
+        await omnibar.fileInput().setInputFiles(report);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await omnibar.fileInput().setInputFiles([report, appendix, appendix]);
+        await expect(omnibar.fileChip()).toHaveCount(2);
+        await omnibar.expectExactMethodCallCount('omnibar_inspectPdf', 2);
+
+        await omnibar.types({ mode: 'ai', value: 'compare the files' });
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files?.map(({ fileName }) => fileName)).toEqual(['report.pdf', 'appendix.pdf']);
+    });
+
+    for (const error of ['unsupported', 'unavailable']) {
+        test(`does not revive an expired ${error} notice after its blocking condition clears`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.clock.install();
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                additional: { 'omnibar.mode': 'ai', 'omnibar.enableAiChatTools': 'true', 'omnibar.selectedModelId': 'claude-haiku-4-5' },
+            });
+            await omnibar.ready();
+            await omnibar.didReceiveConfig(FILE_CONFIG);
+            const file = { name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES };
+            await omnibar.fileInput().setInputFiles(file);
+            await expect(omnibar.fileChip()).toHaveCount(1);
+            const alert = page.getByTestId('notice-drawer').getByRole('alert');
+
+            if (error === 'unsupported') {
+                await omnibar.fileInput().setInputFiles({ name: 'unsupported.zip', mimeType: 'application/zip', buffer: PDF_BYTES });
+                await expect(alert).toHaveText(/The file type is not supported/);
+                await page.clock.fastForward(6100);
+                await expect(alert).toHaveCount(0);
+                const model = { ...FILE_CONFIG.aiModelSections[0].items[0], supportedFileTypes: [] };
+                await omnibar.didReceiveConfig({ ...FILE_CONFIG, aiModelSections: [{ items: [model] }] });
+                await expect(alert).toHaveText(/The file type is not supported/);
+            } else {
+                await omnibar.didReceiveConfig({ ...FILE_CONFIG, fileAttachmentsUnavailable: true });
+                await expect(alert).toHaveText('This feature is temporarily unavailable. Please try again later.');
+                await omnibar.fileInput().setInputFiles({ ...file, name: 'another.pdf' });
+                await page.clock.fastForward(6100);
+                await expect(alert).toBeVisible();
+            }
+
+            await omnibar.didReceiveConfig(FILE_CONFIG);
+            await expect(alert).toHaveCount(0);
+            await expect(omnibar.fileChip()).toHaveCount(1);
+            await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        });
+    }
+
     test('attaches a PDF, renders a chip, and includes it on submit', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
@@ -1625,6 +1734,31 @@ test.describe('omnibar attachment per-tab persistence', () => {
 
         await omnibar.didSwitchToTab('01', ['01', '02']);
         await expect(omnibar.fileChip()).toHaveCount(1);
+    });
+
+    test('a pending PDF inspection saves the file to the original tab after switching away and back', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({ additional: { ...config, 'omnibar.pdfInspectionDelay': '2000' } });
+        await omnibar.ready();
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await omnibar.fileInput().setInputFiles({ name: 'pending.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_inspectPdf', count: 1 });
+        await expect(omnibar.fileChip()).toHaveCount(0);
+
+        await omnibar.didSwitchToTab('02', ['01', '02']);
+        await expect(omnibar.chatInput()).toHaveValue('');
+        await expect(omnibar.fileChip()).toHaveCount(0);
+        await omnibar.didSwitchToTab('01', ['01', '02']);
+        await expect(omnibar.chatInput()).toHaveValue('summarize this PDF');
+        await expect(omnibar.fileChip()).toHaveCount(0);
+        await page.clock.fastForward(2100);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files?.map(({ fileName }) => fileName)).toEqual(['pending.pdf']);
     });
 
     test('attached images survive a browser-tab switch', async ({ page }, workerInfo) => {

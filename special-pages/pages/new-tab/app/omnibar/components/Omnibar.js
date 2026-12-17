@@ -442,14 +442,18 @@ function AiChatContent({
 
     // A tab read can finish after the composer changed. Send only the draft that
     // was visible when the user pressed Send.
+    const selectedModelId = selectedModel?.id;
     const draft = useMemo(
         () => ({
             query,
-            selectedModel,
+            selectedModelId,
             selectedEffort,
             activeTool,
             blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
             canAttachTabs,
+            canAttachText,
             images: imageState.attachedImages,
             files: fileState.attachedFiles,
             pendingFiles: fileState.pendingCount,
@@ -457,11 +461,14 @@ function AiChatContent({
         }),
         [
             query,
-            selectedModel,
+            selectedModelId,
             selectedEffort,
             activeTool,
             blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
             canAttachTabs,
+            canAttachText,
             imageState.attachedImages,
             fileState.attachedFiles,
             fileState.pendingCount,
@@ -533,7 +540,7 @@ function AiChatContent({
             // because native treats mode "image-generation" as the legacy path and drops the model.
             const updatedImageGeneration = imageGenerationActive && updatedCreateImageEnabled;
             const legacyImageGeneration = imageGenerationActive && !updatedCreateImageEnabled;
-            const modelId = legacyImageGeneration ? null : (selectedModel?.id ?? null);
+            const modelId = legacyImageGeneration ? null : (selectedModelId ?? null);
             const reasoningEffort = imageGenerationActive ? null : selectedEffort;
             /** @type {import('../../../types/new-tab.js').SubmitChatAction['toolChoice'] | null} */
             const toolChoice = updatedImageGeneration ? ['GenerateImage'] : webSearchActive ? ['WebSearch'] : null;
