@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -414,6 +414,13 @@ function AiChatContent({
     const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
 
     const canAttachTabs = enableAttachTabs && !imageGenerationActive;
+    const visibleTabReadError = canAttachTabs ? tabAttachments.tabReadError : null;
+    const { clearTabReadError } = tabAttachments;
+    useEffect(() => {
+        if (!visibleTabReadError) return;
+        const timer = setTimeout(() => clearTabReadError(visibleTabReadError), 6000);
+        return () => clearTimeout(timer);
+    }, [visibleTabReadError, clearTabReadError]);
     const pastedTextEnabled = state.config?.enablePastedText === true;
     const canAttachText = pastedTextEnabled && !imageGenerationActive;
     const pastedTextLimits = resolvePastedTextLimits(state.config?.pastedTextLimits);
@@ -573,7 +580,8 @@ function AiChatContent({
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
         (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
-    const disabled = blocksPrompt || (!query && !hasSendableAttachments) || imageWarning || fileWarning || tabWarning || promptTooLong;
+    const disabled =
+        blocksPrompt || (!query.trim() && !hasSendableAttachments) || imageWarning || fileWarning || tabWarning || promptTooLong;
 
     const isVoiceChatMode =
         enableVoiceChatAccess &&
@@ -763,7 +771,7 @@ function AiChatContent({
                         onEditTextPasted={textPastedState.updateTextPasted}
                         textPastedLimit={{ promptLength: currentPromptLength, maxCharacters: maxPromptCharacters }}
                     />
-                    {canAttachTabs && tabAttachments.tabReadError && (
+                    {visibleTabReadError && (
                         <p class={styles.attachmentWarning} role="alert">
                             {t('omnibar_tabReadError')}
                         </p>
