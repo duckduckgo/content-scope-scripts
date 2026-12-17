@@ -20,7 +20,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const { openTabs } = useContext(OpenTabsContext);
     const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence(tabId);
     const reads = useRef(/** @type {Map<string, TabRead>} */ (new Map())).current;
-    const selection = useRef({ version: 0 }).current;
+    const selection = useRef(0);
     const openIds = useRef(/** @type {Set<string>} */ (new Set()));
     openIds.current = new Set(openTabs.map((tab) => tab.tabId));
     const [tabReadError, setTabReadError] = useState(/** @type {object | null} */ (null));
@@ -38,12 +38,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         return () => clearTimeout(timer);
     }, [tabReadError]);
 
-    useEffect(() => {
-        return () => {
-            reads.clear();
-            selection.version++;
-        };
-    }, [reads]);
+    useEffect(() => () => reads.clear(), [reads]);
 
     /** @param {string} id @returns {Promise<ReadResult>} */
     const readTab = async (id) => {
@@ -88,7 +83,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
 
     /** @param {string} id */
     const removeTab = (id) => {
-        selection.version++;
+        selection.current++;
         reads.delete(id);
         setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
     };
@@ -99,20 +94,20 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             removeTab(id);
             return;
         }
-        selection.version++;
+        selection.current++;
         setAttachedEntries((prev) => [...prev, { tabId: id, addedAtRelative: performance.now() }]);
         startRead(id);
     };
 
     const clearAttachedTabs = () => {
-        selection.version++;
+        selection.current++;
         reads.clear();
         setAttachedEntries([]);
     };
 
     /** @returns {Promise<{pageContext: PageContext[]} | null>} Null aborts submission. */
     const getTabsForSubmission = async () => {
-        const version = selection.version;
+        const version = selection.current;
         const results = await Promise.all(
             [...attachedTabs]
                 .sort((a, b) => a.addedAtRelative - b.addedAtRelative)
@@ -122,7 +117,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                     return { id, result };
                 }),
         );
-        if (version !== selection.version) return null;
+        if (version !== selection.current) return null;
         const current = results.filter(({ id }) => openIds.current.has(id));
         if (current.length > maxTabs) return null;
         const pageContext = [];
