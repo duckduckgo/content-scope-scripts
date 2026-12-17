@@ -18569,6 +18569,119 @@
     return { skipped, next: null, data: {} };
   }
 
+  // pages/onboarding/app/v4/data/row-items.js
+  var settingsRowItems = {
+    "default-browser": (t3) => ({
+      id: "default-browser",
+      icon: "v3/Browser-Default-Color-24.svg",
+      title: t3("row_default-browser_title_v3"),
+      kind: "one-time",
+      acceptText: t3("row_default-browser_accept")
+    }),
+    import: (t3) => ({
+      id: "import",
+      icon: "v4/import.svg",
+      title: t3("row_import_title_v3"),
+      secondaryText: t3("row_import_summary_v3"),
+      kind: "one-time",
+      acceptText: t3("row_import_accept_v3"),
+      acceptTextRecall: t3("row_import_accept")
+    }),
+    dock: (t3, platform) => {
+      const title = platform === "macos" ? t3("row_dock_title_v3") : t3("row_taskbar_title_v3");
+      const acceptText = platform === "macos" ? t3("row_dock_macos_accept") : t3("row_dock_accept");
+      const secondaryText = platform === "macos" ? t3("row_dock_summary_v3") : t3("row_taskbar_summary_v3");
+      return {
+        id: "dock",
+        icon: "v4/dock.svg",
+        title,
+        secondaryText,
+        kind: "one-time",
+        acceptText
+      };
+    },
+    bookmarks: (t3) => ({
+      id: "bookmarks",
+      icon: "v4/bookmark.svg",
+      title: t3("row_bookmarks_title_v3"),
+      kind: "toggle",
+      acceptText: t3("row_bookmarks_accept")
+    }),
+    "session-restore": (t3) => ({
+      id: "session-restore",
+      icon: "v4/session-restore.svg",
+      title: t3("row_session-restore_title_v3"),
+      kind: "toggle",
+      acceptText: t3("row_session-restore_accept")
+    }),
+    "home-shortcut": (t3) => ({
+      id: "home-shortcut",
+      icon: "v4/home.svg",
+      title: t3("row_home-shortcut_title_v3"),
+      kind: "toggle",
+      acceptText: t3("row_home-shortcut_accept")
+    }),
+    theme: (t3) => ({
+      id: "theme",
+      icon: "v4/theme.svg",
+      title: t3("row_theme_title"),
+      kind: "theme",
+      acceptText: t3("nextButton")
+    }),
+    "placebo-ad-blocking": (t3) => ({
+      id: "placebo-ad-blocking",
+      icon: "v3/Ads-Blocked-Color-24.svg",
+      title: t3("row_placebo-ad-blocking_title_v3"),
+      secondaryText: t3("row_ad-blocking_desc_v3"),
+      kind: "one-time",
+      acceptText: t3("row_ad-blocking_accept_v3")
+    }),
+    "aggressive-ad-blocking": (t3) => ({
+      id: "aggressive-ad-blocking",
+      icon: "v3/Ads-Blocked-Color-24.svg",
+      title: t3("row_aggressive-ad-blocking_title_v3"),
+      secondaryText: t3("row_ad-blocking_desc_v3"),
+      kind: "one-time",
+      acceptText: t3("row_ad-blocking_accept_v3")
+    }),
+    "youtube-ad-blocking": (t3) => ({
+      id: "youtube-ad-blocking",
+      icon: "v3/Ads-Blocked-Color-24.svg",
+      title: t3("row_youtube-ad-blocking_title_v3"),
+      secondaryText: t3("row_youtube-ad-blocking_desc_v3"),
+      kind: "one-time",
+      acceptText: t3("row_youtube-ad-blocking_accept_v3")
+    }),
+    "address-bar-mode": (t3) => ({
+      id: "address-bar-mode",
+      icon: "v3/Ai-Chat-Color-24.svg",
+      title: t3("addressBarMode_title"),
+      kind: "toggle",
+      acceptText: t3("startBrowsing")
+    }),
+    "dock-instructions": (t3) => ({
+      id: "dock-instructions",
+      icon: "v4/dock.svg",
+      title: t3("row_dock_title_v3"),
+      secondaryText: t3("row_dock_summary_v3"),
+      kind: "one-time",
+      acceptText: t3("row_dock-instructions_accept")
+    }),
+    "chrome-extension-install": (t3) => ({
+      id: "chrome-extension-install",
+      icon: "v3/Browser-Default-Color-24.svg",
+      title: t3("getStarted_chromeExtension_label"),
+      kind: "one-time",
+      acceptText: t3("getStarted_chromeExtension_label")
+    })
+  };
+  function mergeStepDefinition(base, override) {
+    if (typeof override !== "object" || override === null) return base;
+    const merged = { ...base, ...override };
+    if (!Array.isArray(override.rows)) return merged;
+    return { ...merged, rows: override.rows.filter((id) => Object.prototype.hasOwnProperty.call(settingsRowItems, id)) };
+  }
+
   // pages/onboarding/app/global.js
   var GlobalContext = X(
     /** @type {GlobalState} */
@@ -18585,7 +18698,7 @@
         nextStepDefs = { ...state.stepDefinitions };
         for (const [key2, value2] of Object.entries(action.stepDefinitions)) {
           if (typeof value2 === "object" && value2 !== null && nextStepDefs[key2]) {
-            nextStepDefs[key2] = { ...nextStepDefs[key2], ...value2 };
+            nextStepDefs[key2] = mergeStepDefinition(nextStepDefs[key2], value2);
           } else {
             nextStepDefs[key2] = value2;
           }
@@ -18610,6 +18723,9 @@
         reasonPaths: nextReasonPaths,
         step: nextStepDefs[state.activeStep] ?? state.step
       };
+    }
+    if (action.kind === "preview-theme") {
+      return { ...state, themeVariant: action.themeVariant };
     }
     switch (state.status.kind) {
       case "idle": {
@@ -18774,6 +18890,7 @@
       reasonPaths,
       downloadReason,
       stepData: {},
+      themeVariant: null,
       values: {},
       UIValues: {
         dock: "idle",
@@ -18787,10 +18904,14 @@
         "youtube-ad-blocking": "idle",
         "address-bar-mode": "idle",
         "dock-instructions": "idle",
-        "chrome-extension-install": "idle"
+        "chrome-extension-install": "idle",
+        theme: "idle"
       }
     });
     const platform = usePlatformName();
+    h2(() => {
+      if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
+    }, [state.themeVariant]);
     const proxy = q2(
       (msg) => {
         if (msg.kind === "advance" && state.downloadReason && entersPath(state)) {
@@ -18826,6 +18947,9 @@
         if (msg.kind === "update-system-value" && !msg.payload.enabled && msg.current) {
           messaging2.telemetryEvent({ attributes: { name: "row_skipped", value: msg.id } });
         }
+        if (msg.kind === "update-system-value" && msg.payload.enabled && msg.current && state.step?.kind === "settings") {
+          messaging2.telemetryEvent({ attributes: { name: "row_completed", value: msg.id } });
+        }
         if (msg.kind === "telemetry") {
           messaging2.telemetryEvent({ attributes: msg.attributes });
         }
@@ -18840,6 +18964,9 @@
         }
         if (msg.kind === "add-favorites") {
           messaging2.addFavorites(msg.params);
+        }
+        if (msg.kind === "preview-theme") {
+          messaging2.setThemeVariant({ themeVariant: msg.themeVariant });
         }
         if (msg.kind === "request-chrome-extension") {
           messaging2.requestChromeExtensionInstall();
@@ -18924,6 +19051,9 @@
       }
       case "home-shortcut": {
         messaging2.setShowHomeButton(payload);
+        return payload;
+      }
+      case "theme": {
         return payload;
       }
       case "placebo-ad-blocking":
@@ -20321,6 +20451,42 @@
     topSitesPicker_subtitle: {
       title: "I\u2019ll keep them a click away on your home screen.",
       note: "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+    },
+    row_theme_title: {
+      title: "Pick a color theme that suits you",
+      note: "Heading for a row of colour swatches that change the browser theme colour."
+    },
+    theme_variant_default: {
+      title: "Default",
+      note: "Label for the default theme variant"
+    },
+    theme_variant_coolGray: {
+      title: "Cool Grey",
+      note: "Label for the cool grey theme variant"
+    },
+    theme_variant_slateBlue: {
+      title: "Slate",
+      note: "Label for the slate blue theme variant"
+    },
+    theme_variant_green: {
+      title: "Green",
+      note: "Label for the green theme variant"
+    },
+    theme_variant_violet: {
+      title: "Violet",
+      note: "Label for the violet theme variant"
+    },
+    theme_variant_rose: {
+      title: "Rose",
+      note: "Label for the rose theme variant"
+    },
+    theme_variant_orange: {
+      title: "Orange",
+      note: "Label for the orange theme variant"
+    },
+    theme_variant_desert: {
+      title: "Desert",
+      note: "Label for the desert theme variant"
     }
   };
 
@@ -20408,6 +20574,7 @@
     "addressBarMode",
     "searchOrChat"
   ];
+  var THEME_VARIANTS = ["default", "coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"];
   var OPT_IN_STEPS = ["downloadReason", "topSitesPicker", "searchOrChat"];
   var ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
   function useTypedTranslation() {
@@ -21374,6 +21541,50 @@
     ), /* @__PURE__ */ k("span", { class: Switch_default.switch, style: "transition-duration: 130ms;transition-delay: 0ms;" }));
   }
 
+  // pages/onboarding/app/v4/components/ThemePicker.module.css
+  var ThemePicker_default = {
+    option: "ThemePicker_option",
+    group: "ThemePicker_group",
+    primary: "ThemePicker_primary",
+    secondary: "ThemePicker_secondary",
+    accent: "ThemePicker_accent"
+  };
+
+  // pages/onboarding/app/v4/components/ThemePicker.js
+  function ThemePicker({ labelledBy, value: value2, onChange, disabled = false }) {
+    const { t: t3 } = useTypedTranslation();
+    const groupRef = A2(null);
+    const onKeyDown = (e3) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e3.key];
+      if (!step || e3.altKey || e3.ctrlKey || e3.metaKey || e3.shiftKey) return;
+      e3.preventDefault();
+      const index2 = THEME_VARIANTS.indexOf(value2);
+      const next = THEME_VARIANTS[(index2 + step + THEME_VARIANTS.length) % THEME_VARIANTS.length];
+      onChange(next);
+      const target2 = groupRef.current?.querySelector(`button[data-variant="${next}"]`);
+      if (target2 instanceof HTMLElement) target2.focus();
+    };
+    return /* @__PURE__ */ k("div", { ref: groupRef, class: ThemePicker_default.group, role: "radiogroup", "aria-labelledby": labelledBy, onKeyDown }, THEME_VARIANTS.map((variant) => {
+      const checked = variant === value2;
+      return /* @__PURE__ */ k(
+        "button",
+        {
+          key: variant,
+          type: "button",
+          role: "radio",
+          class: ThemePicker_default.option,
+          "data-variant": variant,
+          "aria-checked": checked,
+          "aria-label": t3(`theme_variant_${variant}`),
+          tabIndex: checked ? 0 : -1,
+          disabled,
+          onClick: () => onChange(variant)
+        },
+        /* @__PURE__ */ k("span", { class: ThemePicker_default.primary }, /* @__PURE__ */ k("span", { class: ThemePicker_default.secondary }, /* @__PURE__ */ k("span", { class: ThemePicker_default.accent })))
+      );
+    }));
+  }
+
   // pages/onboarding/app/v4/components/SettingsContent.module.css
   var SettingsContent_default = {
     rows: "SettingsContent_rows",
@@ -21423,9 +21634,8 @@
         data: settingsRowItems[rowId](t3, platform)
       };
     });
-    return /* @__PURE__ */ k(Container, null, /* @__PURE__ */ k("div", { class: SettingsContent_default.rows }, rows.filter((item) => item.visible).map((item, index2) => /* @__PURE__ */ k(S, { key: item.id }, index2 > 0 && /* @__PURE__ */ k("div", { class: (0, import_classnames10.default)(SettingsContent_default.divider, item.isEntering && SettingsContent_default.fadeIn) }), /* @__PURE__ */ k(
-      SettingListItem,
-      {
+    return /* @__PURE__ */ k(Container, null, /* @__PURE__ */ k("div", { class: SettingsContent_default.rows }, rows.filter((item) => item.visible).map((item, index2) => {
+      const rowProps = {
         dispatch,
         updateSystemValue,
         item,
@@ -21434,10 +21644,11 @@
           setExitingIndex(globalState.activeRow);
         },
         onTransitionEnd: () => setExitingIndex(null)
-      }
-    )))), globalState.status.kind === "idle" && globalState.status.error && /* @__PURE__ */ k("p", null, globalState.status.error), isDone && /* @__PURE__ */ k("div", { class: (0, import_classnames10.default)(SettingsContent_default.actions, isAnimating && SettingsContent_default.fadeInDelayed) }, /* @__PURE__ */ k(Button, { size: "wide", disabled: isBusy, onClick: isLastStep ? dismiss : advance }, isLastStep ? t3("startBrowsing") : t3("nextButton"), isLastStep && /* @__PURE__ */ k(Launch, null))));
+      };
+      return /* @__PURE__ */ k(S, { key: item.id }, index2 > 0 && /* @__PURE__ */ k("div", { class: (0, import_classnames10.default)(SettingsContent_default.divider, item.isEntering && SettingsContent_default.fadeIn) }), item.data.kind === "theme" ? /* @__PURE__ */ k(ThemeRow, { ...rowProps }) : /* @__PURE__ */ k(SettingListItem, { ...rowProps }));
+    })), globalState.status.kind === "idle" && globalState.status.error && /* @__PURE__ */ k("p", null, globalState.status.error), isDone && /* @__PURE__ */ k("div", { class: (0, import_classnames10.default)(SettingsContent_default.actions, isAnimating && SettingsContent_default.fadeInDelayed) }, /* @__PURE__ */ k(Button, { size: "wide", disabled: isBusy, onClick: isLastStep ? dismiss : advance }, isLastStep ? t3("startBrowsing") : t3("nextButton"), isLastStep && /* @__PURE__ */ k(Launch, null))));
   }
-  function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransitionEnd }) {
+  function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransitionEnd, picker }) {
     const { data: data2, current, isExiting, isEntering, pending } = item;
     const { t: t3 } = useTypedTranslation();
     const [subtitleRef, subtitleMounted] = usePresence(!isExiting, {
@@ -21460,7 +21671,40 @@
       updateSystemValue(data2.id, { enabled: enabled2 }, current);
     };
     const showDetails = current || isExiting || isEntering;
-    return /* @__PURE__ */ k("div", { class: (0, import_classnames10.default)(SettingsContent_default.row, isEntering && SettingsContent_default.fadeIn), "data-testid": "ListItem", "data-id": data2.id }, /* @__PURE__ */ k("div", { class: SettingsContent_default.rowContent }, /* @__PURE__ */ k("div", { class: SettingsContent_default.rowMain }, /* @__PURE__ */ k("img", { ref: iconRef, class: SettingsContent_default.rowIcon, src: "assets/img/steps/" + data2.icon, alt: "" }), /* @__PURE__ */ k("div", { class: SettingsContent_default.rowText }, /* @__PURE__ */ k("p", { class: SettingsContent_default.rowTitle }, data2.title), showDetails && data2.secondaryText && subtitleMounted && /* @__PURE__ */ k("p", { ref: subtitleRef, class: SettingsContent_default.rowSubtitle }, data2.secondaryText)), /* @__PURE__ */ k(InlineAction, { item, onAction: handleAction })), showDetails && buttonsMounted && /* @__PURE__ */ k("div", { ref: buttonsRef, class: SettingsContent_default.rowButtons }, /* @__PURE__ */ k(Button, { variant: "secondary", disabled: pending, onClick: () => handleAction(false) }, t3("skipButton")), /* @__PURE__ */ k(Button, { disabled: pending, onClick: () => handleAction(true) }, data2.acceptText))));
+    return /* @__PURE__ */ k("div", { class: (0, import_classnames10.default)(SettingsContent_default.row, isEntering && SettingsContent_default.fadeIn), "data-testid": "ListItem", "data-id": data2.id }, /* @__PURE__ */ k("div", { class: SettingsContent_default.rowContent }, /* @__PURE__ */ k("div", { class: SettingsContent_default.rowMain }, /* @__PURE__ */ k("img", { ref: iconRef, class: SettingsContent_default.rowIcon, src: "assets/img/steps/" + data2.icon, alt: "" }), /* @__PURE__ */ k("div", { class: SettingsContent_default.rowText }, /* @__PURE__ */ k("p", { class: SettingsContent_default.rowTitle, id: `row-title-${data2.id}` }, data2.title), showDetails && data2.secondaryText && subtitleMounted && /* @__PURE__ */ k("p", { ref: subtitleRef, class: SettingsContent_default.rowSubtitle }, data2.secondaryText)), /* @__PURE__ */ k(InlineAction, { item, onAction: handleAction })), showDetails && picker, showDetails && buttonsMounted && /* @__PURE__ */ k("div", { ref: buttonsRef, class: SettingsContent_default.rowButtons }, /* @__PURE__ */ k(Button, { variant: "secondary", disabled: pending, onClick: () => handleAction(false) }, t3("skipButton")), /* @__PURE__ */ k(Button, { disabled: pending, onClick: () => handleAction(true) }, data2.acceptText))));
+  }
+  function ThemeRow({ updateSystemValue, ...props }) {
+    const { step } = useGlobalState();
+    const [initialThemeVariant] = d2(() => {
+      const variant = step.id === "customize" ? step.themeVariant : void 0;
+      return variant && THEME_VARIANTS.includes(variant) ? variant : "default";
+    });
+    const [themeVariant, setThemeVariant] = d2(initialThemeVariant);
+    const { item, dispatch } = props;
+    const preview = (variant) => {
+      if (variant === themeVariant) return;
+      setThemeVariant(variant);
+      dispatch({ kind: "preview-theme", themeVariant: variant });
+    };
+    return /* @__PURE__ */ k(
+      SettingListItem,
+      {
+        ...props,
+        updateSystemValue: (id, payload, current) => {
+          if (!payload.enabled) preview(initialThemeVariant);
+          updateSystemValue(id, payload, current);
+        },
+        picker: /* @__PURE__ */ k(
+          ThemePicker,
+          {
+            labelledBy: `row-title-${item.data.id}`,
+            value: themeVariant,
+            onChange: preview,
+            disabled: item.pending || item.isExiting || item.isEntering
+          }
+        )
+      }
+    );
   }
   function InlineAction({ item, onAction }) {
     const { isDarkMode } = useEnv();
@@ -21472,6 +21716,7 @@
     if (item.uiValue === "accepted" || item.uiValue === "skipped" && item.systemValue.enabled && item.data.kind === "one-time") {
       return /* @__PURE__ */ k("div", { class: SettingsContent_default.rowInline }, /* @__PURE__ */ k(BounceIn, { delay: "normal" }, /* @__PURE__ */ k("img", { src: "assets/img/v4/icons/check-circle.svg", width: "16", height: "16", alt: "Completed Action" })));
     }
+    if (item.uiValue === "skipped" && item.data.kind === "theme") return null;
     if (item.uiValue === "skipped") {
       return /* @__PURE__ */ k("div", { class: SettingsContent_default.rowInline }, /* @__PURE__ */ k(FadeIn, null, item.data.kind === "one-time" && /* @__PURE__ */ k(Button, { variant: "secondary", disabled: item.pending, onClick: () => onAction(true) }, item.data.acceptTextRecall || item.data.acceptText), item.data.kind === "toggle" && /* @__PURE__ */ k(
         Switch,
@@ -22848,104 +23093,6 @@
       };
     }
   };
-  var settingsRowItems = {
-    "default-browser": (t3) => ({
-      id: "default-browser",
-      icon: "v3/Browser-Default-Color-24.svg",
-      title: t3("row_default-browser_title_v3"),
-      kind: "one-time",
-      acceptText: t3("row_default-browser_accept")
-    }),
-    import: (t3) => ({
-      id: "import",
-      icon: "v4/import.svg",
-      title: t3("row_import_title_v3"),
-      secondaryText: t3("row_import_summary_v3"),
-      kind: "one-time",
-      acceptText: t3("row_import_accept_v3"),
-      acceptTextRecall: t3("row_import_accept")
-    }),
-    dock: (t3, platform) => {
-      const title = platform === "macos" ? t3("row_dock_title_v3") : t3("row_taskbar_title_v3");
-      const acceptText = platform === "macos" ? t3("row_dock_macos_accept") : t3("row_dock_accept");
-      const secondaryText = platform === "macos" ? t3("row_dock_summary_v3") : t3("row_taskbar_summary_v3");
-      return {
-        id: "dock",
-        icon: "v4/dock.svg",
-        title,
-        secondaryText,
-        kind: "one-time",
-        acceptText
-      };
-    },
-    bookmarks: (t3) => ({
-      id: "bookmarks",
-      icon: "v4/bookmark.svg",
-      title: t3("row_bookmarks_title_v3"),
-      kind: "toggle",
-      acceptText: t3("row_bookmarks_accept")
-    }),
-    "session-restore": (t3) => ({
-      id: "session-restore",
-      icon: "v4/session-restore.svg",
-      title: t3("row_session-restore_title_v3"),
-      kind: "toggle",
-      acceptText: t3("row_session-restore_accept")
-    }),
-    "home-shortcut": (t3) => ({
-      id: "home-shortcut",
-      icon: "v4/home.svg",
-      title: t3("row_home-shortcut_title_v3"),
-      kind: "toggle",
-      acceptText: t3("row_home-shortcut_accept")
-    }),
-    "placebo-ad-blocking": (t3) => ({
-      id: "placebo-ad-blocking",
-      icon: "v3/Ads-Blocked-Color-24.svg",
-      title: t3("row_placebo-ad-blocking_title_v3"),
-      secondaryText: t3("row_ad-blocking_desc_v3"),
-      kind: "one-time",
-      acceptText: t3("row_ad-blocking_accept_v3")
-    }),
-    "aggressive-ad-blocking": (t3) => ({
-      id: "aggressive-ad-blocking",
-      icon: "v3/Ads-Blocked-Color-24.svg",
-      title: t3("row_aggressive-ad-blocking_title_v3"),
-      secondaryText: t3("row_ad-blocking_desc_v3"),
-      kind: "one-time",
-      acceptText: t3("row_ad-blocking_accept_v3")
-    }),
-    "youtube-ad-blocking": (t3) => ({
-      id: "youtube-ad-blocking",
-      icon: "v3/Ads-Blocked-Color-24.svg",
-      title: t3("row_youtube-ad-blocking_title_v3"),
-      secondaryText: t3("row_youtube-ad-blocking_desc_v3"),
-      kind: "one-time",
-      acceptText: t3("row_youtube-ad-blocking_accept_v3")
-    }),
-    "address-bar-mode": (t3) => ({
-      id: "address-bar-mode",
-      icon: "v3/Ai-Chat-Color-24.svg",
-      title: t3("addressBarMode_title"),
-      kind: "toggle",
-      acceptText: t3("startBrowsing")
-    }),
-    "dock-instructions": (t3) => ({
-      id: "dock-instructions",
-      icon: "v4/dock.svg",
-      title: t3("row_dock_title_v3"),
-      secondaryText: t3("row_dock_summary_v3"),
-      kind: "one-time",
-      acceptText: t3("row_dock-instructions_accept")
-    }),
-    "chrome-extension-install": (t3) => ({
-      id: "chrome-extension-install",
-      icon: "v3/Browser-Default-Color-24.svg",
-      title: t3("getStarted_chromeExtension_label"),
-      kind: "one-time",
-      acceptText: t3("getStarted_chromeExtension_label")
-    })
-  };
   var stepDefinitions = {
     welcome: {
       id: "welcome",
@@ -23220,7 +23367,19 @@
       const message = error?.message || "unknown";
       dispatch({ kind: "error-boundary", error: { message, id: activeStep } });
     };
-    return /* @__PURE__ */ k("main", { class: isDarkMode ? "theme-dark" : "theme-light", "data-platform-name": platformName || "macos", "data-app-version": "v4" }, /* @__PURE__ */ k(Background, null), debugState && /* @__PURE__ */ k(Debug, { state: globalState }), /* @__PURE__ */ k("div", { class: App_default.container, "data-current": activeStep, "data-exiting": String(exiting) }, /* @__PURE__ */ k(ErrorBoundary, { didCatch, fallback: /* @__PURE__ */ k(Fallback, null) }, /* @__PURE__ */ k(SingleStep, null))), children);
+    return /* @__PURE__ */ k(
+      "main",
+      {
+        class: isDarkMode ? "theme-dark" : "theme-light",
+        "data-theme": isDarkMode ? "dark" : "light",
+        "data-platform-name": platformName || "macos",
+        "data-app-version": "v4"
+      },
+      /* @__PURE__ */ k(Background, null),
+      debugState && /* @__PURE__ */ k(Debug, { state: globalState }),
+      /* @__PURE__ */ k("div", { class: App_default.container, "data-current": activeStep, "data-exiting": String(exiting) }, /* @__PURE__ */ k(ErrorBoundary, { didCatch, fallback: /* @__PURE__ */ k(Fallback, null) }, /* @__PURE__ */ k(SingleStep, null))),
+      children
+    );
   }
   function Debug(props) {
     const { order, step, exiting, activeStep, nextStep } = props.state;
@@ -23457,7 +23616,7 @@
           continue;
         }
         console.log("KV", key2, value2);
-        nextSteps[key2] = { ...nextSteps[key2], ...value2 };
+        nextSteps[key2] = mergeStepDefinition(nextSteps[key2], value2);
       }
       return new _Settings({
         ...this,
@@ -23578,6 +23737,7 @@
         );
         switch (msg.method) {
           case "setOnboardingInstallOptions":
+          case "setThemeVariant":
           case "submitQuery":
           case "addFavorites":
           case "setDownloadReason":
@@ -23653,6 +23813,14 @@
                 id: "duckPlayerSingle",
                 kind: "info",
                 variant: "ad-free"
+              };
+            }
+            if (url.searchParams.has("theme")) {
+              stepDefinitions2.customize = {
+                id: "customize",
+                kind: "settings",
+                rows: ["bookmarks", "session-restore", "home-shortcut", "theme"],
+                ...url.searchParams.has("themeVariant") ? { themeVariant: url.searchParams.get("themeVariant") } : {}
               };
             }
             return Promise.resolve({
@@ -23788,6 +23956,15 @@
      */
     setShowHomeButton(params) {
       this.messaging.notify("setShowHomeButton", params);
+    }
+    /**
+     * Sent each time the user picks a colour on the customize step's theme row, so the browser
+     * previews it. Sent once more on Skip, with the starting colour, if the user changed it.
+     *
+     * @param {import('../types/onboarding.ts').SetThemeVariant} params
+     */
+    setThemeVariant(params) {
+      this.messaging.notify("setThemeVariant", params);
     }
     /**
      * Sent when the user wants to keep the application in the dock/taskbar.

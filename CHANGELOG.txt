@@ -1,2 +1,1 @@
-- Let Apple's Apple Pay SDK handle Payment Request API payments (#3339)
-- fix(new-tab): keep {actionLabel} out of ICU quotes in translations (#3308)
+- feat(onboarding): add a colour theme row to customize (#3287)

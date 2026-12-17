@@ -4818,7 +4818,7 @@
     const importConfig = {
       trackerLookup: void 0,
       injectName: "chrome-mv3-isolated",
-      contentScopeScriptsVersion: "25.1.0"
+      contentScopeScriptsVersion: "26.0.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
