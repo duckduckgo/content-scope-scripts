@@ -36,7 +36,7 @@ The page shows only the steps listed in `steps`, in its own order, and ignores u
 
 Each entry in `stepDefinitions` is merged over the page's default definition for that step, which is how native picks the rows of a settings step.
 
-The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, in `init` or in an `onConfigUpdate`. The row starts on it, and Skip puts it back. Without it, the row starts on `default`. An update that arrives once the row shows doesn't change the colour Skip puts back. The page takes on a colour only when the user picks one on the row.
+The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, in `init` or in an `onConfigUpdate`. The row starts on it, and Skip puts it back. Without it, the row starts on `default`. An update that arrives once the row shows doesn't change the colour Skip puts back. The page takes on a colour only when the user picks one on the row or presses Skip after a pick.
 
 ```json
 {
