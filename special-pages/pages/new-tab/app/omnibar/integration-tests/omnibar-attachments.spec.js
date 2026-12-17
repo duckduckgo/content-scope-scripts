@@ -1135,6 +1135,39 @@ test.describe('omnibar file attachment', () => {
         }
     }
 
+    test('attaches and sends a PDF when enabled inspection never responds', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const data = PDF_BYTES.toString('base64');
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.enablePdfInspection': 'true',
+                'omnibar.pdfInspection': JSON.stringify({ [data]: 'pending' }),
+            },
+        });
+        await omnibar.ready();
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+
+        await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_inspectPdf', count: 1 });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+
+        await page.clock.fastForward(10_000);
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        await expect(omnibar.fileChip().getByRole('button', { name: 'report.pdf', exact: true })).toBeVisible();
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveCount(0);
+        await omnibar.submitChat();
+
+        const { chat, files } = await omnibar.lastSubmitChatParams();
+        expect(chat).toBe('summarize this PDF');
+        expect(files).toEqual([{ fileName: 'report.pdf', mimeType: 'application/pdf', data }]);
+    });
+
     for (const optIn of ['false', 'omitted']) {
         test(`attaches a PDF without inspection when native opt-in is ${optIn}`, async ({ page }, workerInfo) => {
             const { ntp, omnibar } = setup(page, workerInfo);
