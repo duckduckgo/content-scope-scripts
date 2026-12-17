@@ -16,7 +16,7 @@ import { useAttachmentPrivacyNotice } from './useAttachmentPrivacyNotice';
 import { useLauncherPromoNotice } from './useLauncherPromoNotice';
 import { OmnibarContext } from './OmnibarProvider';
 import { useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
-import { ATTACHMENT_ERROR_DURATION, visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
+import { visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
 import { getImageErrorMessage } from './chat-tools/image-attachment/useImageAttachments';
 import styles from './NoticeDrawer.module.css';
 
@@ -353,9 +353,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     const createImageModelSwitch = useCreateImageModelSwitchNotice();
     const launcherPromo = useLauncherPromoNotice();
     const { launcherPromoShown } = useContext(OmnibarContext);
-    const error = state.config?.usageLimits?.blocksPrompt
-        ? undefined
-        : visibleAttachmentError(errors, !!(termsDisclaimer || attachmentPrivacy || usageLimits?.type === 'required'), performance.now());
+    const error = state.config?.usageLimits?.blocksPrompt ? undefined : visibleAttachmentError(errors, performance.now());
     const messages = {
         pageRead: t('omnibar_tabReadError'),
         imageRead: getImageErrorMessage(imageState.imageError, {
@@ -371,7 +369,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     };
     /** @type {NoticePresentation[]} */
     const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
-    const requiredNotices = error?.showWithRequired && !hasBlockingError && regularNotices[0]?.type === 'required' ? regularNotices : [];
+    const requiredNotices = !hasBlockingError && regularNotices[0]?.type === 'required' ? regularNotices : [];
     /** @type {NoticePresentation[]} */
     const notices = error
         ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
@@ -382,13 +380,11 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     const drawerRef = useReservedHeight(topType === 'required' || (reserveSpace && topType !== undefined), onReservedHeightChange);
 
     const isRevealed = topType !== undefined && (revealed || topType !== 'informational');
-    const { tabReadError, clearTabReadError } = tabAttachments;
+    const { tabReadError, markTabReadErrorVisible } = tabAttachments;
     const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
     useEffect(() => {
-        if (!visibleTabReadError) return;
-        const timer = setTimeout(() => clearTabReadError(visibleTabReadError), ATTACHMENT_ERROR_DURATION);
-        return () => clearTimeout(timer);
-    }, [visibleTabReadError, clearTabReadError]);
+        if (visibleTabReadError) markTabReadErrorVisible(visibleTabReadError);
+    }, [visibleTabReadError, markTabReadErrorVisible]);
 
     const [shownAtMount] = useState(isRevealed);
 
