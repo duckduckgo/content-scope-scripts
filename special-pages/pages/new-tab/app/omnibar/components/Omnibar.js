@@ -39,7 +39,6 @@ import { AttachMenu } from './chat-tools/tab-attachment/AttachMenu';
 import { MentionPicker } from './chat-tools/tab-attachment/MentionPicker';
 import { OpenTabsProvider } from './chat-tools/tab-attachment/OpenTabsProvider';
 import { useMentionPicker } from './chat-tools/tab-attachment/useMentionPicker';
-import { useTabAttachments } from './chat-tools/tab-attachment/useTabAttachments';
 import { NoticeDrawer } from './NoticeDrawer';
 import { TERMS_DISCLAIMER_ID, useTermsButtonLabel } from './useTermsDisclaimerNotice';
 import { useKeyboardFocusWithin } from './useKeyboardFocusWithin.js';
@@ -144,16 +143,13 @@ function OmnibarContent({
      * 1. .popup wraps whichever form is mounted, so both the search input and the Duck.ai
      *    textarea get the keyboard-only focus ring for free via the existing generic
      *    `input:focus, textarea:focus` selectors in Omnibar.module.css — no per-form wiring.
-     * 2. This div remounts on every resetKey bump (search submit, suggestion open, chat
-     *    submit) and on every mode switch; instantiating the hook up here, in Omnibar's own
-     *    render (which doesn't remount), keeps its document listeners attached once instead
-     *    of tearing them down and re-adding them on every submit.
+     * 2. The keyed root remounts on search submit, suggestion open, and chat submit. Keeping
+     *    the hook here keeps its document listeners attached across form resets.
      * `enabled: rebrand` skips listeners on legacy NTP (pill-ring CSS is rebrand-only).
      */
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
-    const { state, openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
-    const tabAttachments = useTabAttachments(tabId, state.config?.attachmentLimits?.tabs?.maxAttached);
+    const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
     const { hasOwnPick, reasoningEffort } = useModelPick();
     const { pickedModel } = useSelectedModel();
     useAnnounceImageGenerationForShownTab();
@@ -268,7 +264,7 @@ function OmnibarContent({
                 </div>
             )}
             <SearchFormProvider term={query} setTerm={setDraft} enableAi={enableAi} enableAskAiSuggestion={enableAskAiSuggestion}>
-                <AttachmentsProvider tabId={tabId} query={query} enableAttachTabs={enableAttachTabs} tabAttachments={tabAttachments}>
+                <AttachmentsProvider tabId={tabId} query={query} enableAttachTabs={enableAttachTabs}>
                     <AiChatsProvider
                         query={query}
                         autoFocus={autoFocus}
@@ -308,7 +304,6 @@ function OmnibarContent({
                                         autoFocus={autoFocus}
                                         enableRecentAiChats={enableRecentAiChats}
                                         enableVoiceChatAccess={enableVoiceChatAccess}
-                                        enableAttachTabs={enableAttachTabs}
                                         onChange={setDraft}
                                         onSubmit={handleSubmitChat}
                                         omnibarRef={spacerRef}
@@ -353,7 +348,6 @@ function OmnibarContent({
  * @param {boolean} [props.autoFocus]
  * @param {boolean} props.enableRecentAiChats
  * @param {boolean} [props.enableVoiceChatAccess]
- * @param {boolean} [props.enableAttachTabs]
  * @param {(query: string) => void} props.onChange
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
@@ -366,7 +360,6 @@ function AiChatContent({
     autoFocus,
     enableRecentAiChats,
     enableVoiceChatAccess = false,
-    enableAttachTabs = false,
     onChange,
     onSubmit,
     omnibarRef,
@@ -398,20 +391,16 @@ function AiChatContent({
         hasBlockingError,
         maxPromptCharacters,
         currentPromptLength,
+        canAttachImages,
+        canAttachFiles,
+        canAttachTabs,
+        canAttachText,
     } = useAttachmentsContext();
 
     const hasAttachedImages = imageState.attachedImages.length > 0;
     const imageGenerationPlaceholder = hasAttachedImages
         ? t('omnibar_imageGenerationWithAttachmentPlaceholder')
         : t('omnibar_imageGenerationPlaceholder');
-    const selectedModelSupportsImages = selectedModel?.supportsImageUpload ?? false;
-    const canAttachImages = selectedModelSupportsImages || imageGenerationActive;
-
-    const canAttachFiles = !imageGenerationActive && (!fileState.fileUploadDisabled || fileState.attachedFiles.length > 0);
-
-    const canAttachTabs = enableAttachTabs && !imageGenerationActive;
-    const pastedTextEnabled = state.config?.enablePastedText === true;
-    const canAttachText = pastedTextEnabled && !imageGenerationActive;
     const pastedTextLimits = resolvePastedTextLimits(state.config?.pastedTextLimits);
     const attachedTextPasted = canAttachText ? textPastedState.attachedTextPasted : [];
     const pastedAttachments = usePastedAttachments({

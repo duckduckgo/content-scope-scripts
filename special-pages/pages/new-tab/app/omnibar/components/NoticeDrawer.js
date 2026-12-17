@@ -17,7 +17,7 @@ import { useAttachmentPrivacyNotice } from './useAttachmentPrivacyNotice';
 import { useLauncherPromoNotice } from './useLauncherPromoNotice';
 import { OmnibarContext } from './OmnibarProvider';
 import { useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
-import { ATTACHMENT_ERROR_DURATION, visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
+import { visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
 import { getImageErrorMessage } from './chat-tools/image-attachment/useImageAttachments';
 import styles from './NoticeDrawer.module.css';
 
@@ -391,9 +391,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     const createImageModelSwitch = useCreateImageModelSwitchNotice();
     const launcherPromo = useLauncherPromoNotice();
     const { launcherPromoShown } = useContext(OmnibarContext);
-    const error = state.config?.usageLimits?.blocksPrompt
-        ? undefined
-        : visibleAttachmentError(errors, !!(termsDisclaimer || attachmentPrivacy || usageLimits?.type === 'required'), performance.now());
+    const error = state.config?.usageLimits?.blocksPrompt ? undefined : visibleAttachmentError(errors, performance.now());
     const reason =
         error?.id === 'imageRead' && imageState.imageError?.type === 'imageTooLarge'
             ? 'size_exceeded'
@@ -448,13 +446,11 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
 
     const showNotices = topType !== undefined && (revealed || topType !== 'informational');
     const isRevealed = showNotices || exiting;
-    const { tabReadError, clearTabReadError } = tabAttachments;
+    const { tabReadError, markTabReadErrorVisible } = tabAttachments;
     const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
     useEffect(() => {
-        if (!visibleTabReadError) return;
-        const timer = setTimeout(() => clearTabReadError(visibleTabReadError), ATTACHMENT_ERROR_DURATION);
-        return () => clearTimeout(timer);
-    }, [visibleTabReadError, clearTabReadError]);
+        if (visibleTabReadError) markTabReadErrorVisible(visibleTabReadError);
+    }, [visibleTabReadError, markTabReadErrorVisible]);
 
     const [shownAtMount] = useState(isRevealed);
 

@@ -5,6 +5,7 @@ import { OpenTabsContext } from './OpenTabsProvider';
 import { base64ByteLength } from '../attachments/attachmentText.js';
 import { inspectPdfAttachment } from '../file-attachment/inspectPdfAttachment.js';
 import { MAX_FILES, MAX_FILE_SIZE_MB, MAX_PDF_PAGES } from '../file-attachment/useFileAttachments.js';
+import { ATTACHMENT_ERROR_DURATION } from '../attachments/attachmentErrors';
 
 const { useStateWithLocalPersistence } = TabAttachments;
 
@@ -14,7 +15,7 @@ const { useStateWithLocalPersistence } = TabAttachments;
  * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
  * @typedef {TabMetadata & { addedAtRelative: number }} AttachedTab
  * @typedef {'pageRead' | 'pageFileTooLarge' | NonNullable<Awaited<ReturnType<typeof inspectPdfAttachment>>>} TabReadError
- * @typedef {{ url: string, promise: Promise<PageContext | null | undefined>, forSubmission?: boolean }} TabRead
+ * @typedef {{ url: string, promise: Promise<PageContext | null | undefined> }} TabRead
  */
 
 /** @param {PageContext} pageContext */
@@ -39,7 +40,8 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     openUrls.current = new Map(openTabs.map((tab) => [tab.tabId, tab.url]));
     const pdfReads = useRef(new WeakSet()).current;
     const [, updatePdfCount] = useState(0);
-    const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError, forSubmission?: boolean } | null} */ (null));
+    const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError } | null} */ (null));
+    const [shownTabReadError, markTabReadErrorVisible] = useState(/** @type {object | null} */ (null));
 
     const attachedTabs = useMemo(() => {
         return attachedEntries.flatMap((entry) => {
@@ -48,11 +50,14 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         });
     }, [attachedEntries, openTabs]);
 
-    const clearTabReadError = useCallback(
-        /** @param {object} error */
-        (error) => setTabReadError((current) => (current === error ? null : current)),
-        [],
-    );
+    // Start the timer on first display and keep it running while the drawer is hidden.
+    useLayoutEffect(() => {
+        if (!tabReadError || tabReadError !== shownTabReadError) return;
+        const timer = setTimeout(() => {
+            setTabReadError((current) => (current === tabReadError ? null : current));
+        }, ATTACHMENT_ERROR_DURATION);
+        return () => clearTimeout(timer);
+    }, [tabReadError, shownTabReadError]);
 
     useLayoutEffect(
         () => () => {
@@ -103,7 +108,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             }
             if (result.pageContext === null) {
                 setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
-                setTabReadError({ id: result.errorId, forSubmission: read.forSubmission });
+                setTabReadError({ id: result.errorId });
                 return null;
             }
             if (isPdfPageContext(result.pageContext)) {
@@ -171,7 +176,6 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                 const url = openUrls.current.get(id);
                 if (url === undefined) return [];
                 const read = ensureRead(id, url);
-                read.forSubmission = true;
                 return [{ id, read }];
             });
             const results = await Promise.all(pending.map(async ({ id, read }) => ({ id, read, context: await read.promise })));
@@ -207,7 +211,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         clearAttachedTabs,
         getTabsForSubmission,
         tabReadError,
-        clearTabReadError,
+        markTabReadErrorVisible,
         tabLimitExceeded: attachedTabs.length > maxTabs,
         maxTabs,
     };

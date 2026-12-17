@@ -1,11 +1,10 @@
 /**
  * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'characterLimit' | 'messageTooLong' | 'fileTooManyPages' | 'fileEncrypted' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable' | 'pageFileTooLarge' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
- * @typedef {{ id: AttachmentErrorId, active: boolean | object | null, deferExpiration?: boolean, showWithRequired?: boolean }} AttachmentErrorCondition
+ * @typedef {{ id: AttachmentErrorId, active: boolean | object | null, deferExpiration?: boolean }} AttachmentErrorCondition
  * @typedef {AttachmentErrorCondition & { expiresAt: number }} RankedAttachmentError
  */
 
 export const ATTACHMENT_ERROR_DURATION = 6000;
-const REJECTIONS_SHOWN_WITH_REQUIRED = new Set(['pageFileTooLarge', 'fileTooLarge', 'fileTooManyPages', 'fileEncrypted', 'fileUnreadable']);
 
 /**
  * Give newly active conditions a place at the front. A condition keeps its rank while it applies,
@@ -26,16 +25,13 @@ export function rankAttachmentErrors(previous, conditions, now) {
 }
 
 /**
- * Show PDF rejections and requested read failures alongside required notices.
+ * Select the newest active error that has not expired.
  * @param {RankedAttachmentError[]} ranked
- * @param {boolean} hasRequired
  * @param {number} now
  */
-export function visibleAttachmentError(ranked, hasRequired, now) {
-    const hasPersistent = ranked.some((error) => error.active === true);
+export function visibleAttachmentError(ranked, now) {
     for (let index = ranked.length - 1; index >= 0; index--) {
         const error = ranked[index];
-        if (hasRequired && !hasPersistent && !error.showWithRequired && !REJECTIONS_SHOWN_WITH_REQUIRED.has(error.id)) continue;
         if (error.expiresAt > now) return error;
     }
     return undefined;

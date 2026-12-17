@@ -10,6 +10,7 @@ import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from '../
 import { useAttachmentErrors } from './useAttachmentErrors';
 import { useTextPasted } from '../text-pasted/useTextPasted';
 import { getSupportedAttachmentTypeLabels } from '../tab-attachment/fileChannels';
+import { useTabAttachments } from '../tab-attachment/useTabAttachments';
 
 /**
  * @typedef {{
@@ -17,10 +18,14 @@ import { getSupportedAttachmentTypeLabels } from '../tab-attachment/fileChannels
  *   fileState: ReturnType<typeof useFileAttachments>,
  *   supportedAttachmentTypeLabels: string[],
  *   textPastedState: ReturnType<typeof useTextPasted>,
- *   tabAttachments: ReturnType<typeof import('../tab-attachment/useTabAttachments').useTabAttachments>,
+ *   tabAttachments: ReturnType<typeof useTabAttachments>,
  *   screenshotCapture: ReturnType<typeof useScreenshotCapture>,
  *   errors: ReturnType<typeof useAttachmentErrors>,
  *   hasBlockingError: boolean,
+ *   canAttachImages: boolean,
+ *   canAttachFiles: boolean,
+ *   canAttachTabs: boolean,
+ *   canAttachText: boolean,
  *   maxPromptCharacters: number,
  *   currentPromptLength: number,
  *   tabId: string|null|undefined,
@@ -34,11 +39,10 @@ const AttachmentsContext = createContext(null);
  * @param {object} props
  * @param {string} props.query
  * @param {boolean} props.enableAttachTabs
- * @param {AttachmentsContextValue['tabAttachments']} props.tabAttachments
  * @param {string|null|undefined} props.tabId
  * @param {import('preact').ComponentChildren} props.children
  */
-export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachments, children }) {
+export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }) {
     const { state } = useContext(OmnibarContext);
     const { selectedModel } = useSelectedModel();
     const attachmentLimits = state.config?.attachmentLimits;
@@ -55,22 +59,24 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
         attachmentsUnavailable,
     });
     const textPastedState = useTextPasted({ tabId });
+    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
 
     const screenshotCapture = useScreenshotCapture({ imageState });
-    const canAttachImages = selectedModel?.supportsImageUpload || imageGenerationActive;
-    const canAttachFiles = supportedFileTypes.length > 0;
+    const canAttachImages = (selectedModel?.supportsImageUpload ?? false) || imageGenerationActive;
+    const canAddFiles = supportedFileTypes.length > 0;
+    const canAttachFiles = !imageGenerationActive && (canAddFiles || fileState.attachedFiles.length > 0);
     const canAttachTabs = enableAttachTabs && !imageGenerationActive;
     const pastedTextEnabled = state.config?.enablePastedText === true;
-    const pastes = pastedTextEnabled && !imageGenerationActive ? textPastedState.attachedTextPasted : [];
-    const hasAttachment =
-        (canAttachImages && imageState.attachedImages.length > 0) || (canAttachFiles && fileState.attachedFiles.length > 0);
+    const canAttachText = pastedTextEnabled && !imageGenerationActive;
+    const pastes = canAttachText ? textPastedState.attachedTextPasted : [];
+    const hasAttachment = (canAttachImages && imageState.attachedImages.length > 0) || (canAddFiles && fileState.attachedFiles.length > 0);
     const currentPromptLength = promptLength(query, pastes);
     const generalPromptLimit = resolvePastedTextLimits(state.config?.pastedTextLimits).maxCharacters;
     const maxPromptCharacters = promptCharacterLimit({
         maxCharacters: generalPromptLimit,
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
-    const pickedFileCount = canAttachFiles ? fileState.attachedFiles.length : 0;
+    const pickedFileCount = canAddFiles ? fileState.attachedFiles.length : 0;
     const pdfTabCount = canAttachTabs ? tabAttachments.pdfTabCount : 0;
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
@@ -95,7 +101,6 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
             id: tabAttachments.tabReadError?.id ?? 'pageRead',
             active: canAttachTabs && tabAttachments.tabReadError,
             deferExpiration: true,
-            showWithRequired: tabAttachments.tabReadError?.forSubmission,
         },
         { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
         { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
@@ -127,6 +132,10 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
                 screenshotCapture,
                 errors,
                 hasBlockingError,
+                canAttachImages,
+                canAttachFiles,
+                canAttachTabs,
+                canAttachText,
                 maxPromptCharacters,
                 currentPromptLength,
                 tabId,

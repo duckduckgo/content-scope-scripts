@@ -24,10 +24,12 @@ function setup(page, workerInfo) {
  * @param {ReturnType<typeof setup>} harness
  * @param {boolean} allowed
  * @param {object} [extra]
+ * @param {string} [platformName]
  */
-async function openAiOmnibar({ ntp, omnibar }, allowed, extra = {}) {
+async function openAiOmnibar({ ntp, omnibar }, allowed, extra = {}, platformName) {
     await ntp.reducedMotion();
     await ntp.openPage({
+        platformName,
         additional: {
             'omnibar.mode': 'ai',
             'omnibar.enableAiChatTools': 'true',
@@ -270,11 +272,6 @@ test.describe('omnibar attachment privacy disclaimer', () => {
 
         await expect(terms).toBeVisible();
         await expect(privacy).toBeVisible();
-        await omnibar.attachTab('Tab That Fails to Extract');
-        await expect(omnibar.tabChip()).toHaveCount(0);
-        await expect(terms).toBeVisible();
-        await expect(error).toHaveCount(0);
-
         await omnibar.chatInput().click();
         await omnibar.chatInput().pressSequentially('@star');
         await omnibar.mentionOption('Starbucks Coffee Company').click();
@@ -298,6 +295,48 @@ test.describe('omnibar attachment privacy disclaimer', () => {
         await expect(privacy).toBeVisible();
         await expect(omnibar.context().getByRole('button', { name: 'Ask' })).toBeEnabled();
     });
+
+    for (const platformName of ['macos', 'windows']) {
+        test(`shows a failed @-attachment alongside terms and file privacy on ${platformName}`, async ({ page }, workerInfo) => {
+            const harness = setup(page, workerInfo);
+            const { omnibar } = harness;
+            await page.clock.install();
+            await openAiOmnibar(
+                harness,
+                true,
+                {
+                    'omnibar.requiresAiTermsAcceptance': 'true',
+                    'omnibar.enableAttachTabs': 'true',
+                },
+                platformName,
+            );
+            await attachFile(omnibar);
+
+            await omnibar.chatInput().focus();
+            await omnibar.chatInput().pressSequentially('@fails');
+            await omnibar.mentionOption('Tab That Fails to Extract').click();
+
+            const drawer = omnibar.noticeDrawer();
+            const alert = drawer.getByRole('alert');
+            await expect(alert).toHaveText("This page can't be read. Try adding it again.");
+            await expect(alert).toHaveCount(1);
+            await expect(omnibar.termsLink()).toBeVisible();
+            await expect(drawer.getByText(DISCLAIMER)).toBeVisible();
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            await expect(omnibar.fileChip()).toHaveCount(1);
+
+            await omnibar.chatInput().fill('summarize this file');
+            await expect(alert).toBeVisible();
+            await omnibar.askButton().click();
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.chat).toBe('summarize this file');
+            expect(params.aiTermsAccepted).toBe(true);
+            expect(params.pageContext ?? []).toEqual([]);
+            await expect(omnibar.chatInput()).toHaveValue('');
+            await expect(omnibar.fileChip()).toHaveCount(0);
+            expect(await alert.count()).toBe(0);
+        });
+    }
 
     test('stacks under the terms disclaimer on a first prompt', async ({ page }, workerInfo) => {
         const harness = setup(page, workerInfo);

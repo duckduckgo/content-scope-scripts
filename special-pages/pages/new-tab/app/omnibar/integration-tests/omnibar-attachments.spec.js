@@ -112,6 +112,83 @@ test.describe('attachment error color', () => {
 });
 
 test.describe('omnibar tab attachment', () => {
+    for (const platformName of ['macos', 'windows']) {
+        test(`keeps the prompt when a read fails during Ask and submits after the error expires on ${platformName}`, async ({
+            page,
+        }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.clock.install();
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                platformName,
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.requiresAiTermsAcceptance': 'true',
+                    'omnibar.tabReadDelay': '5000',
+                    'omnibar.unreadableTab': 'tab-2',
+                },
+            });
+            await omnibar.ready();
+            const prompt = 'summarize this page';
+            await omnibar.chatInput().fill(prompt);
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+
+            await omnibar.askButton().click();
+            await omnibar.expectMethodNotCalled('omnibar_submitChat');
+            await page.clock.fastForward(5000);
+
+            const alert = omnibar.noticeDrawer().getByRole('alert');
+            await expect(alert).toHaveText("This page can't be read. Try adding it again.");
+            await expect(omnibar.termsLink()).toBeVisible();
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            await expect(omnibar.chatInput()).toHaveValue(prompt);
+            await omnibar.expectMethodNotCalled('omnibar_submitChat');
+
+            await page.clock.fastForward(6100);
+            await expect(alert).toHaveCount(0);
+            await omnibar.askButton().click();
+
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.chat).toBe(prompt);
+            expect(params.aiTermsAccepted).toBe(true);
+            expect(params.pageContext ?? []).toEqual([]);
+            await expect(omnibar.chatInput()).toHaveValue('');
+            await expect(alert).toHaveCount(0);
+        });
+
+        test(`expires a visible read error while Create Image hides it on ${platformName}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.clock.install();
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                platformName,
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.enableImageGeneration': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                },
+            });
+            await omnibar.ready();
+            await omnibar.attachTab('Tab That Fails to Extract');
+            const alert = omnibar.noticeDrawer().getByRole('alert');
+            await expect(alert).toHaveText("This page can't be read. Try adding it again.");
+
+            await omnibar.toolsMenuButton().click();
+            await omnibar.createImageMenuItem().click();
+            await expect(omnibar.createImageChip()).toBeVisible();
+            await expect(alert).toHaveCount(0);
+            await page.clock.fastForward(6100);
+
+            await omnibar.createImageChip().click();
+            await expect(omnibar.chatInput()).toBeVisible();
+            await expect(alert).toHaveCount(0);
+        });
+    }
+
     test('waits for a pending page read at Send', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await page.clock.install();
@@ -289,37 +366,39 @@ test.describe('omnibar tab attachment', () => {
         });
     }
 
-    for (const data of ['', 'JVBERg==']) {
-        test(`shows the unreadable PDF tab notice alongside required terms (${data ? 'native rejection' : 'empty content'})`, async ({
-            page,
-        }, workerInfo) => {
-            const { ntp, omnibar } = setup(page, workerInfo);
-            await ntp.reducedMotion();
-            await ntp.openPage({
-                platformName: 'windows',
-                additional: {
-                    'omnibar.mode': 'ai',
-                    'omnibar.enableAttachTabs': 'true',
-                    'omnibar.requiresAiTermsAcceptance': 'true',
-                    'omnibar.pdfTabs': 'tab-2',
-                    'omnibar.pdfTabData': data,
-                    'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'unreadable' } }),
-                },
+    for (const platformName of /** @type {const} */ (['windows', 'macos'])) {
+        for (const data of ['', 'JVBERg==']) {
+            test(`shows the unreadable PDF tab notice alongside required terms on ${platformName} (${data ? 'native rejection' : 'empty content'})`, async ({
+                page,
+            }, workerInfo) => {
+                const { ntp, omnibar } = setup(page, workerInfo);
+                await ntp.reducedMotion();
+                await ntp.openPage({
+                    platformName,
+                    additional: {
+                        'omnibar.mode': 'ai',
+                        'omnibar.enableAttachTabs': 'true',
+                        'omnibar.requiresAiTermsAcceptance': 'true',
+                        'omnibar.pdfTabs': 'tab-2',
+                        'omnibar.pdfTabData': data,
+                        'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'unreadable' } }),
+                    },
+                });
+                await omnibar.ready();
+                const drawer = omnibar.noticeDrawer();
+                const terms = drawer.getByText('DuckDuckGo anonymizes your chats.', { exact: true });
+                await expect(terms).toBeVisible();
+
+                await omnibar.attachTab('Starbucks Coffee Company');
+
+                await expect(drawer.getByRole('alert')).toHaveText(
+                    "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+                );
+                await expect(terms).toBeVisible();
+                await expect(omnibar.tabChip()).toHaveCount(0);
+                await omnibar.expectMethodCalledWith('omnibar_attachmentErrorShown', { error: 'fileUnreadable', reason: 'unreadable' });
             });
-            await omnibar.ready();
-            const drawer = omnibar.noticeDrawer();
-            const terms = drawer.getByText('DuckDuckGo anonymizes your chats.', { exact: true });
-            await expect(terms).toBeVisible();
-
-            await omnibar.attachTab('Starbucks Coffee Company');
-
-            await expect(drawer.getByRole('alert')).toHaveText(
-                "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
-            );
-            await expect(terms).toBeVisible();
-            await expect(omnibar.tabChip()).toHaveCount(0);
-            await omnibar.expectMethodCalledWith('omnibar_attachmentErrorShown', { error: 'fileUnreadable', reason: 'unreadable' });
-        });
+        }
     }
 
     test('attaches and submits a PDF tab when native returns a different URL', async ({ page }, workerInfo) => {
