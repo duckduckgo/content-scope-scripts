@@ -25,6 +25,8 @@ test('temporary errors expire and cannot replace a required notice', () => {
     const initial = rankAttachmentErrors([], [first], 0);
     const ranked = rankAttachmentErrors(initial, [first, second], 100);
     equal(visibleAttachmentError(ranked, true, 200), undefined);
+    const sendFailure = rankAttachmentErrors([], [{ ...first, showWithRequired: true }], 0);
+    equal(visibleAttachmentError(sendFailure, true, 200)?.id, 'pageRead');
     equal(visibleAttachmentError(ranked, false, 200)?.id, 'imageRead');
     equal(visibleAttachmentError(ranked, false, 6100), undefined);
 });
