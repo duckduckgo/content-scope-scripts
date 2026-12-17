@@ -166,6 +166,10 @@ export class WebCompat extends ContentFeature {
             this.presentationFix();
         }
 
+        if (this.getFeatureSettingEnabled('applePayPaymentRequest')) {
+            this.applePayPaymentRequestFix();
+        }
+
         if (this.getFeatureSettingEnabled('webShare')) {
             this.shimWebShare();
         }
@@ -1102,6 +1106,77 @@ export class WebCompat extends ContentFeature {
         } catch {
             // Ignore exceptions that could be caused by conflicting with other extensions
         }
+    }
+
+    /**
+     * Lets Apple's Apple Pay JS SDK handle Apple Pay payments that a page makes with the Payment Request API.
+     *
+     * WebKit exposes `PaymentRequest` only together with native Apple Pay, which third-party browsers don't get.
+     * Apple's SDK (`https://applepay.cdn-apple.com/jsapi/…/apple-pay-sdk.js`) replaces `ApplePaySession` with its
+     * Scan Code with iPhone flow, but it takes over the Payment Request API only by wrapping an existing `PaymentRequest`.
+     * Without one, a page that uses the Payment Request API fails with a `ReferenceError`.
+     *
+     * This adds a minimal `PaymentRequest` just before the SDK script runs, so the SDK routes Apple Pay to its own flow.
+     * For any other payment method, `show()` rejects with `NotSupportedError`, as a browser does for a method it doesn't support.
+     * Pages that don't load the SDK keep their `window` unchanged.
+     */
+    applePayPaymentRequestFix() {
+        if (!globalThis.isSecureContext || 'PaymentRequest' in globalThis || 'ApplePaySession' in globalThis) {
+            return;
+        }
+
+        /** @param {Node} node */
+        const isApplePaySDK = (node) =>
+            node.nodeName === 'SCRIPT' && /** @type {HTMLScriptElement} */ (node).src.startsWith('https://applepay.cdn-apple.com/jsapi/');
+
+        const installPaymentRequest = () => {
+            if ('PaymentRequest' in globalThis) {
+                return;
+            }
+            const MyPaymentRequest = class extends EventTarget {
+                /**
+                 * @param {...any} args - method data and payment details
+                 */
+                constructor(...args) {
+                    if (args.length < 2) {
+                        throw new TypeError(`Failed to construct 'PaymentRequest': 2 arguments required, but only ${args.length} present.`);
+                    }
+                    super();
+                    this.id = args[1]?.id ?? crypto.randomUUID();
+                }
+
+                show() {
+                    return Promise.reject(new DOMException('The payment method is not supported.', 'NotSupportedError'));
+                }
+
+                abort() {
+                    return Promise.resolve();
+                }
+
+                canMakePayment() {
+                    return Promise.resolve(false);
+                }
+            };
+            // @ts-expect-error The shim implements only the part of PaymentRequest that Apple's SDK and pages use
+            this.shimInterface('PaymentRequest', MyPaymentRequest, {
+                disallowConstructor: false,
+                allowConstructorCall: false,
+                wrapToString: true,
+            });
+        };
+
+        const observer = new MutationObserver((records) => {
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    if (isApplePaySDK(node)) {
+                        observer.disconnect();
+                        installPaymentRequest();
+                        return;
+                    }
+                }
+            }
+        });
+        observer.observe(document, { childList: true, subtree: true });
     }
 
     /**

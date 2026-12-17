@@ -1119,3 +1119,99 @@ test.describe('Viewport fixes', () => {
         });
     });
 });
+
+test.describe('Apple Pay Payment Request API support', () => {
+    // Chromium has a native PaymentRequest; remove it to match WebKit without native Apple Pay.
+    const removePaymentRequestScript = `
+        delete window.PaymentRequest
+    `;
+    const enabledConfig = {
+        site: { enabledFeatures: ['webCompat'] },
+        featureSettings: { webCompat: { applePayPaymentRequest: 'enabled' } },
+    };
+
+    /**
+     * Adds a script tag with the given src, as a page does when it loads Apple's SDK.
+     * type="text/plain" keeps the browser from fetching it.
+     * @param {string} src
+     */
+    function addScriptAndReadPaymentRequest(src) {
+        const tag = document.createElement('script');
+        tag.type = 'text/plain';
+        tag.src = src;
+        document.head.appendChild(tag);
+        return new Promise((resolve) => setTimeout(() => resolve(typeof window.PaymentRequest), 0));
+    }
+
+    test('adds PaymentRequest when the page loads the Apple Pay SDK', async ({ page }) => {
+        await gotoAndWait(page, '/blank.html', enabledConfig, removePaymentRequestScript);
+        expect(await page.evaluate(() => typeof window.PaymentRequest)).toEqual('undefined');
+
+        const afterSDK = await page.evaluate(
+            addScriptAndReadPaymentRequest,
+            'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js',
+        );
+        expect(afterSDK).toEqual('function');
+    });
+
+    test('leaves the page unchanged when it loads another script', async ({ page }) => {
+        await gotoAndWait(page, '/blank.html', enabledConfig, removePaymentRequestScript);
+
+        const afterOtherScript = await page.evaluate(addScriptAndReadPaymentRequest, 'https://example.com/apple-pay-sdk.js');
+        expect(afterOtherScript).toEqual('undefined');
+    });
+
+    test('does nothing when the setting is disabled', async ({ page }) => {
+        await gotoAndWait(
+            page,
+            '/blank.html',
+            { site: { enabledFeatures: ['webCompat'] }, featureSettings: { webCompat: { applePayPaymentRequest: 'disabled' } } },
+            removePaymentRequestScript,
+        );
+
+        const afterSDK = await page.evaluate(
+            addScriptAndReadPaymentRequest,
+            'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js',
+        );
+        expect(afterSDK).toEqual('undefined');
+    });
+
+    test('the added PaymentRequest rejects show() as an unsupported payment method', async ({ page }) => {
+        await gotoAndWait(page, '/blank.html', enabledConfig, removePaymentRequestScript);
+        await page.evaluate(addScriptAndReadPaymentRequest, 'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js');
+
+        const result = await page.evaluate(async () => {
+            const request = new window.PaymentRequest([{ supportedMethods: 'https://example.com/pay' }], {
+                total: { label: 'Total', amount: { currency: 'USD', value: '1.00' } },
+            });
+            const canMakePayment = await request.canMakePayment();
+            let showError = null;
+            try {
+                await request.show();
+            } catch (e) {
+                showError = e.name;
+            }
+            let missingArgumentsError = null;
+            try {
+                Reflect.construct(window.PaymentRequest, [[]]);
+            } catch (e) {
+                missingArgumentsError = e.name;
+            }
+            return {
+                canMakePayment,
+                showError,
+                missingArgumentsError,
+                idType: typeof request.id,
+                toString: window.PaymentRequest.toString(),
+            };
+        });
+
+        expect(result).toEqual({
+            canMakePayment: false,
+            showError: 'NotSupportedError',
+            missingArgumentsError: 'TypeError',
+            idType: 'string',
+            toString: 'function PaymentRequest() { [native code] }',
+        });
+    });
+});
