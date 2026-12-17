@@ -772,9 +772,13 @@ export function omnibarMockTransport() {
                         params.get(`omnibar.tabReadDelay.${msg.params.tabId}`) ?? params.get('omnibar.tabReadDelay') ?? 150,
                     );
                     const unreadable = params.get('omnibar.unreadableTab') === msg.params.tabId;
+                    const override = window.__playwright_01?.mockResponses?.omnibar_getTabContent;
                     await new Promise((resolve) => setTimeout(resolve, delay));
                     if (params.get('omnibar.oversizedTab') === msg.params.tabId) {
                         return { pageContext: null, error: 'fileTooLarge' };
+                    }
+                    if (override) {
+                        return /** @type {import('../../../types/new-tab.js').GetTabContentResponse} */ (/** @type {unknown} */ (override));
                     }
                     const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
                     const contentUrl = params.get('omnibar.tabContentUrl');

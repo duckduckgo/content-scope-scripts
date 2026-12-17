@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { NewtabPage } from '../../../integration-tests/new-tab.page.js';
 import { OmnibarPage } from './omnibar.page.js';
+import { ATTACHMENT_ERROR_DURATION } from '../components/chat-tools/attachments/attachmentErrors.js';
 
 /**
  * Functional coverage for the omnibar attachment features (open-tab content +
@@ -47,33 +48,21 @@ const FILE_CONFIG = {
     ],
 };
 
-test('shows only one drawer alert when an unreadable tab and file limit error overlap', async ({ page }, workerInfo) => {
-    const { ntp, omnibar } = setup(page, workerInfo);
-    await page.clock.install();
-    await ntp.openPage({
-        additional: {
-            'omnibar.mode': 'ai',
-            'omnibar.enableAttachTabs': 'true',
-            'omnibar.selectedModelId': 'claude-haiku-4-5',
-            'omnibar.enableAiChatTools': 'true',
-            'omnibar.fileMaxPerConversation': '1',
-            'omnibar.unreadableTab': 'tab-2',
-        },
-    });
-    await omnibar.ready();
-    await omnibar
-        .fileInput()
-        .setInputFiles(['first.pdf', 'second.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
-    const alert = page.getByTestId('notice-drawer').getByRole('alert');
-    await expect(alert).toHaveText(/You can only add 1 files/);
-
-    await omnibar.attachTab('Starbucks Coffee Company');
-    await expect(alert).toHaveText("This page can't be read. Try adding it again.");
-    await expect(alert).toHaveCount(1);
-
-    await page.clock.fastForward(6100);
-    await expect(alert).toHaveText(/You can only add 1 files/);
-});
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {{ content?: string, data?: string, mimeType?: string }} body
+ */
+async function mockStarbucksTabContent(page, body) {
+    await page.evaluate((body) => {
+        window.__playwright_01.mockResponses = {
+            ...window.__playwright_01.mockResponses,
+            omnibar_getTabContent: {
+                // @ts-expect-error - mock response override
+                pageContext: { title: 'Starbucks Coffee Company', url: 'https://www.starbucks.com/', favicon: null, ...body },
+            },
+        };
+    }, body);
+}
 
 test.describe('attachment error color', () => {
     const backgrounds = [
@@ -157,6 +146,50 @@ test.describe('omnibar tab attachment', () => {
         expect(params.modelId).toBe(model.id);
         expect(params.pageContext?.map(({ tabId }) => tabId)).toEqual(['tab-2']);
     });
+
+    for (const platformName of ['windows', 'macos']) {
+        for (const [description, body] of /** @type {const} */ ([
+            ['empty', { content: '' }],
+            ['whitespace-only', { content: ' \n\t' }],
+            ['metadata-only', {}],
+        ])) {
+            test(`rejects tab reads with ${description} content on ${platformName}`, async ({ page }, workerInfo) => {
+                const { ntp, omnibar } = setup(page, workerInfo);
+                await ntp.openPage({
+                    platformName,
+                    additional: {
+                        'omnibar.mode': 'ai',
+                        'omnibar.enableAttachTabs': 'true',
+                        'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    },
+                });
+                await omnibar.ready();
+                await mockStarbucksTabContent(page, body);
+                await omnibar.attachTab('Starbucks Coffee Company');
+
+                await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
+                await expect(omnibar.tabChip()).toHaveCount(0);
+                await expect(omnibar.chatSubmitButton()).toBeDisabled();
+                await omnibar.expectMethodNotCalled('omnibar_submitChat');
+            });
+        }
+        test(`submits a PDF tab with empty extracted text on ${platformName}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.openPage({
+                platformName,
+                additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.selectedModelId': 'claude-haiku-4-5' },
+            });
+            await omnibar.ready();
+            const body = { content: '', data: PDF_BYTES.toString('base64'), mimeType: 'application/pdf' };
+            await mockStarbucksTabContent(page, body);
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(omnibar.tabChip()).toHaveCount(1);
+            await omnibar.submitChat();
+
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', ...body })]);
+        });
+    }
 
     for (const platformName of ['macos', 'windows']) {
         test(`keeps the prompt when a read fails during Ask and submits after the error expires on ${platformName}`, async ({
@@ -1506,7 +1539,6 @@ test.describe('omnibar file attachment', () => {
 
     test('reports each error when it appears and restores the persistent error when the new one expires', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
-        await page.clock.install();
         await ntp.openPage({
             additional: {
                 'omnibar.mode': 'ai',
@@ -1519,20 +1551,23 @@ test.describe('omnibar file attachment', () => {
         await omnibar.ready();
 
         const alert = page.getByTestId('notice-drawer').getByRole('alert');
+        const method = 'omnibar_attachmentErrorShown';
         await omnibar
             .fileInput()
             .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
         await expect(alert).toHaveText('You can only add 1 files per conversation.');
-        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectMethodCalledWith(method, { error: 'fileLimit', reason: 'count_exceeded' });
 
         await omnibar.attachTab('Tab That Fails to Extract');
         await expect(alert).toHaveText("This page can't be read. Try adding it again.");
-        await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 2 });
+        await expect(alert).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize these attachments' });
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectExactMethodCallCount(method, 2);
 
-        await page.clock.fastForward(6100);
-        await expect(alert).toHaveText('You can only add 1 files per conversation.');
-        const events = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 3 });
+        await expect(alert).toHaveText('You can only add 1 files per conversation.', { timeout: 2 * ATTACHMENT_ERROR_DURATION });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        const events = await ntp.mocks.waitForCallCount({ method, count: 3 });
         expect(events.map((event) => event.payload.params)).toEqual([
             { error: 'fileLimit', reason: 'count_exceeded' },
             { error: 'pageRead', reason: 'unreadable' },
@@ -1712,15 +1747,15 @@ test.describe('omnibar attachment per-tab persistence', () => {
         await expect(readError).toHaveCount(0);
     });
 
-    for (const [refresh, unreadable] of /** @type {const} */ ([
-        ['pending', false],
-        ['rejected', false],
-        ['rejected', true],
+    for (const [refresh, readResult] of /** @type {const} */ ([
+        ['pending', 'readable'],
+        ['rejected', 'readable'],
+        ['rejected', 'unreadable'],
+        ['rejected', 'empty content'],
     ])) {
-        test(`sends a restored tab with a ${refresh} open-tab refresh (${unreadable ? 'read failure' : 'readable'})`, async ({
-            page,
-        }, workerInfo) => {
+        test(`reads a restored tab at Send with a ${refresh} open-tab refresh (${readResult})`, async ({ page }, workerInfo) => {
             const { ntp, omnibar } = setup(page, workerInfo);
+            const unreadable = readResult === 'unreadable';
             await page.clock.install();
             await ntp.reducedMotion();
             await ntp.openPage({
@@ -1743,6 +1778,7 @@ test.describe('omnibar attachment per-tab persistence', () => {
                 },
                 { refresh, unreadable },
             );
+            if (readResult === 'empty content') await mockStarbucksTabContent(page, { content: '' });
             const requests = await ntp.mocks.outgoing({ names: ['omnibar_getOpenTabs'] });
             await omnibar.didSwitchToTab('01', ['01', '02']);
             await ntp.mocks.waitForCallCount({ method: 'omnibar_getOpenTabs', count: requests.length + 1 });
@@ -1755,7 +1791,7 @@ test.describe('omnibar attachment per-tab persistence', () => {
             else await omnibar.submitChat();
             await page.clock.runFor(200);
 
-            if (unreadable) {
+            if (readResult !== 'readable') {
                 await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
                 await expect(omnibar.tabChip()).toHaveCount(0);
                 await expect(omnibar.chatInput()).toHaveValue('summarize the restored tab');

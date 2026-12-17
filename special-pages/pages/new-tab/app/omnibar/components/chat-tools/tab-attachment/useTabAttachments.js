@@ -84,6 +84,9 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                 const rejection = await inspectPdfAttachment(pageContext.data, maxPagesPerFile, service);
                 if (rejection) return { pageContext: null, errorId: rejection };
             }
+            if (!pageContext.content?.trim() && !(pageContext.data && pageContext.mimeType)) {
+                return { pageContext: null, errorId: 'pageRead' };
+            }
             return { pageContext };
         } catch (err) {
             console.error('omnibar_getTabContent failed', err);

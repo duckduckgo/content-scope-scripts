@@ -291,6 +291,11 @@ export class OmnibarService {
         this.ntp.messaging.notify('omnibar_promptSuggestionClicked', params);
     }
 
+    /** @param {import('../../types/new-tab.js').AttachmentErrorShown} params */
+    attachmentErrorShown(params) {
+        this.ntp.messaging.notify('omnibar_attachmentErrorShown', params);
+    }
+
     /** @param {'image' | 'file'} kind */
     attachmentPrivacyDisclaimerShown(kind) {
         this.ntp.messaging.notify('omnibar_attachmentPrivacyDisclaimerShown', { kind });
