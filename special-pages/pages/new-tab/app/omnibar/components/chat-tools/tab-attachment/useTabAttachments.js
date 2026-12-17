@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { OmnibarContext } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
 import { OpenTabsContext } from './OpenTabsProvider';
@@ -10,9 +10,7 @@ const { useStateWithLocalPersistence } = TabAttachments;
  * @typedef {import('../../../../../types/new-tab.js').PageContext} PageContext
  * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
  * @typedef {TabMetadata & { addedAtRelative: number }} AttachedTab
- * @typedef {{ status: 'ready', pageContext: PageContext } | { status: 'error', id: TabReadError }} ReadResult
  * @typedef {'pageRead' | 'pageFileTooLarge'} TabReadError
- * @typedef {{ url: string } & ({ status: 'loading', promise: Promise<ReadResult> } | ReadResult)} TabRead
  */
 
 /** @param {string|null|undefined} tabId @param {number} [maxTabs] */
@@ -20,8 +18,9 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     const { getTabContent } = useContext(OmnibarContext);
     const { openTabs, hasFetched } = useContext(OpenTabsContext);
     const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence(tabId);
-    const reads = useRef(/** @type {Map<string, TabRead>} */ (new Map())).current;
-    const selection = useRef(0);
+    const reads = useRef(/** @type {Map<string, { url: string, promise: Promise<PageContext | null> }>} */ (new Map())).current;
+    const latestAttachedEntries = useRef(attachedEntries);
+    latestAttachedEntries.current = attachedEntries;
     const openUrls = useRef(/** @type {Map<string, string>} */ (new Map()));
     openUrls.current = new Map(openTabs.map((tab) => [tab.tabId, tab.url]));
     const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError } | null} */ (null));
@@ -39,36 +38,16 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         [],
     );
 
-    useEffect(() => () => reads.clear(), [reads]);
+    useLayoutEffect(() => () => reads.clear(), [reads]);
 
-    /** @param {string} id @param {string} url @returns {Promise<ReadResult>} */
-    const readTab = async (id, url) => {
+    /** @param {string} id */
+    const readTab = async (id) => {
         try {
-            const { pageContext, error } = await getTabContent(id);
-            if (error === 'fileTooLarge') return { status: 'error', id: 'pageFileTooLarge' };
-            if (pageContext?.url === url) return { status: 'ready', pageContext: { ...pageContext, tabId: id } };
+            return await getTabContent(id);
         } catch (err) {
             console.error('omnibar_getTabContent failed', err);
+            return { pageContext: null };
         }
-        return { status: 'error', id: 'pageRead' };
-    };
-
-    /** @param {string} id @param {string} url */
-    const startRead = (id, url) => {
-        const finishRead = async () => {
-            const result = await readTab(id, url);
-            if (reads.get(id) !== read || openUrls.current.get(id) !== url)
-                return /** @type {const} */ ({ status: 'error', id: 'pageRead' });
-            reads.set(id, { ...result, url });
-            if (result.status === 'error') {
-                setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
-                setTabReadError({ id: result.id });
-            }
-            return result;
-        };
-        const read = /** @type {const} */ ({ status: 'loading', url, promise: finishRead() });
-        reads.set(id, read);
-        return read;
     };
 
     // Persisted open tabs can be stale when the NTP remounts. Restore against the first fresh list.
@@ -79,57 +58,71 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             if (!visibleIds.has(id)) reads.delete(id);
         }
         for (const { tabId: id, url } of attachedTabs) {
-            if (reads.get(id)?.url !== url) startRead(id, url);
+            if (reads.get(id)?.url === url) continue;
+
+            /** @returns {Promise<PageContext | null>} */
+            const finishRead = async () => {
+                const { pageContext, error } = await readTab(id);
+                if (reads.get(id) !== read) return null;
+                if (error !== 'fileTooLarge' && pageContext?.url === url) return { ...pageContext, tabId: id };
+
+                setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
+                setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
+                return null;
+            };
+            const read = { url, promise: finishRead() };
+            reads.set(id, read);
         }
     });
 
-    /** @param {string} id */
-    const isAttached = (id) => attachedEntries.some((entry) => entry.tabId === id);
+    const isAttached = useCallback(
+        /** @param {string} tabId */
+        (tabId) => attachedEntries.some((entry) => entry.tabId === tabId),
+        [attachedEntries],
+    );
 
-    /** @param {string} id */
-    const removeTab = (id) => {
-        selection.current++;
-        reads.delete(id);
-        setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
-    };
+    const removeTab = useCallback(
+        /** @param {string} tabId */
+        (tabId) => {
+            setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== tabId));
+        },
+        [setAttachedEntries],
+    );
 
-    /** @param {TabMetadata} tab */
-    const toggleTab = ({ tabId: id, url }) => {
-        if (reads.has(id) || isAttached(id)) {
-            removeTab(id);
-            return;
-        }
-        selection.current++;
-        setAttachedEntries((prev) => [...prev, { tabId: id, addedAtRelative: performance.now() }]);
-        startRead(id, url);
-    };
+    const toggleTab = useCallback(
+        /** @param {TabMetadata} tab */
+        (tab) => {
+            setAttachedEntries((prev) =>
+                prev.some((entry) => entry.tabId === tab.tabId)
+                    ? prev.filter((entry) => entry.tabId !== tab.tabId)
+                    : [...prev, { tabId: tab.tabId, addedAtRelative: performance.now() }],
+            );
+        },
+        [setAttachedEntries],
+    );
 
-    const clearAttachedTabs = () => {
-        selection.current++;
-        reads.clear();
+    const clearAttachedTabs = useCallback(() => {
         setAttachedEntries([]);
-    };
+    }, [setAttachedEntries]);
 
     /** @returns {Promise<{pageContext: PageContext[]} | null>} Null aborts submission. */
     const getTabsForSubmission = async () => {
-        const version = selection.current;
         const results = await Promise.all(
             [...attachedTabs]
                 .sort((a, b) => a.addedAtRelative - b.addedAtRelative)
                 .map(async ({ tabId: id, url }) => {
-                    const cached = reads.get(id);
-                    const read = cached?.url === url ? cached : hasFetched ? startRead(id, url) : undefined;
-                    const result = read?.status === 'loading' ? await read.promise : read;
-                    return { id, url, result };
+                    const read = reads.get(id);
+                    const context = read?.url === url ? await read.promise : null;
+                    return { id, url, context };
                 }),
         );
-        if (version !== selection.current) return null;
+        if (latestAttachedEntries.current !== attachedEntries) return null;
         const current = results.filter(({ id }) => openUrls.current.has(id));
         if (current.length > maxTabs) return null;
         const pageContext = [];
-        for (const { id, url, result } of current) {
-            if (openUrls.current.get(id) !== url || result?.status !== 'ready') return null;
-            pageContext.push(result.pageContext);
+        for (const { id, url, context } of current) {
+            if (openUrls.current.get(id) !== url || !context) return null;
+            pageContext.push(context);
         }
         return { pageContext };
     };
