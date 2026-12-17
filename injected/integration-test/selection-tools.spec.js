@@ -137,6 +137,7 @@ test.describe('selectionTools', () => {
             language: 'en',
             rect: anyRect,
             devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+            selectionId: expect.any(Number),
         });
         // The text's own boxes, which sit a little inside the paragraph's line boxes.
         const paragraph = await boxOf(page, '#english');
@@ -426,7 +427,7 @@ test.describe('selectionTools', () => {
         expect((await sent(collector, 'selectionCleared')).slice(clears)).toEqual([{}]);
     });
 
-    test('reports the same selection again, for native to drop', async ({ page }, testInfo) => {
+    test('reports the same selection again with the same id', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
         await page.keyboard.press('ControlOrMeta+A');
@@ -435,6 +436,51 @@ test.describe('selectionTools', () => {
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(2);
         const [first, second] = await sent(collector, 'selectionChanged');
         expect(second).toEqual(first);
+    });
+
+    test('keeps the id when a key reports a selection that a click kept but cleared', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await selectParagraph(page, '#english');
+        const first = await reportedWith(collector, ENGLISH);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
+        await page.locator('#format-menu').click();
+        await expect.poll(() => sent(collector, 'selectionCleared')).toHaveLength(clears + 1);
+        await page.keyboard.press('Shift');
+        await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(reports + 1);
+        expect(first.selectionId).toEqual(expect.any(Number));
+        expect(await lastSent(collector, 'selectionChanged')).toMatchObject({ text: first.text, selectionId: first.selectionId });
+    });
+
+    test('gives a new id to the same text selected over another range', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await page.locator('#field').evaluate((/** @type {HTMLTextAreaElement} */ field) => {
+            field.value = 'hellohello';
+            field.focus();
+            field.setSelectionRange(5, 5);
+        });
+        await page.keyboard.press('Shift+End');
+        const first = await reportedWith(collector, 'hello');
+        await settle(page);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        await page.keyboard.press('Shift+Home');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports);
+        expect(await page.locator('#field').evaluate((/** @type {HTMLTextAreaElement} */ field) => field.selectionStart)).toBe(0);
+        const second = await lastSent(collector, 'selectionChanged');
+        expect(second.text).toBe(first.text);
+        expect(second.selectionId).not.toBe(first.selectionId);
+    });
+
+    test('gives a new id to the same word selected again', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await page.locator('#word').dblclick();
+        const first = await reportedWith(collector, 'serendipity');
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        // The first click collapses the selection, and the second selects the word again.
+        await page.locator('#word').dblclick();
+        const second = await reportedWith(collector, 'serendipity', reports);
+        expect(second.text).toBe(first.text);
+        expect(second.selectionId).not.toBe(first.selectionId);
     });
 
     test('sends nothing for password fields or selections in a modal dialog', async ({ page }, testInfo) => {
@@ -617,6 +663,8 @@ test.describe('selectionTools', () => {
             // For the toolbar native shows, collapsed, once the menu closes.
             rect: anyRect,
             devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+            // The selection the toolbar was already shown for.
+            selectionId: (await lastSent(collector, 'selectionChanged')).selectionId,
         });
         // Native hides its own toolbar for the menu, so the right-click leaves the report in place and sends no other.
         await settle(page);
