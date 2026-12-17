@@ -720,6 +720,7 @@ export function omnibarMockTransport() {
                 case 'omnibar_getOpenTabs': {
                     const params = new URLSearchParams(window.location.search);
                     await new Promise((resolve) => setTimeout(resolve, Number(params.get('omnibar.openTabsDelay') ?? 50)));
+                    if (params.get('omnibar.rejectOpenTabs') === 'true') throw new Error('Open tabs request failed');
                     if (params.get('omnibar.noOpenTabs') === 'true') {
                         return { tabs: [] };
                     }

@@ -68,7 +68,12 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, tabAttachm
         { id: 'fileLimit', active: canAttachFiles && fileState.fileLimitExceeded },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
         { id: 'promptLength', active: pastedTextEnabled && currentPromptLength > maxPromptCharacters },
-        { id: 'pageRead', active: canAttachTabs && tabAttachments.tabReadError, deferExpiration: true },
+        {
+            id: 'pageRead',
+            active: canAttachTabs && tabAttachments.tabReadError,
+            deferExpiration: true,
+            showWithRequired: tabAttachments.tabReadError?.forSubmission,
+        },
         { id: 'fileTooLarge', active: canAttachFiles && fileState.fileError },
         { id: 'imageRead', active: canAttachImages && imageState.imageError },
         { id: 'screenshot', active: screenshotCapture.captureError },

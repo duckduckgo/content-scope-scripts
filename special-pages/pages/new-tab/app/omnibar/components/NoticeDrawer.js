@@ -370,9 +370,12 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
         promptLength: t('omnibar_promptTooLongWarning', { limit: String(maxPromptCharacters) }),
     };
     /** @type {NoticePresentation[]} */
+    const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+    const requiredNotices = error?.showWithRequired && !hasBlockingError && regularNotices[0]?.type === 'required' ? regularNotices : [];
+    /** @type {NoticePresentation[]} */
     const notices = error
-        ? [{ type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
-        : visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
+        : regularNotices;
     const topType = notices[0]?.type;
 
     // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.
