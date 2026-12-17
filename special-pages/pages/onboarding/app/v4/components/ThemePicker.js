@@ -26,7 +26,6 @@ export function ThemePicker({ labelledBy, value, onChange, disabled = false }) {
         e.preventDefault();
         const index = THEME_VARIANTS.indexOf(value);
         const next = THEME_VARIANTS[(index + step + THEME_VARIANTS.length) % THEME_VARIANTS.length];
-        if (!next) return;
         onChange(next);
         const target = groupRef.current?.querySelector(`button[data-variant="${next}"]`);
         if (target instanceof HTMLElement) target.focus();

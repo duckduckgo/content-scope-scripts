@@ -198,7 +198,7 @@ function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransi
  */
 function ThemeRow({ updateSystemValue, ...props }) {
     const { step } = useGlobalState();
-    // Captured once: a config update mid-row must not move the colour that Skip restores
+    // A config update mid-row must not move the colour Skip restores
     const [initialThemeVariant] = useState(() => {
         const variant = step.id === 'customize' ? step.themeVariant : undefined;
         return variant && THEME_VARIANTS.includes(variant) ? variant : 'default';
@@ -217,8 +217,8 @@ function ThemeRow({ updateSystemValue, ...props }) {
         <SettingListItem
             {...props}
             updateSystemValue={(id, payload, current) => {
-                const needsRevert = !payload.enabled && themeVariant !== initialThemeVariant;
-                updateSystemValue(id, needsRevert ? { ...payload, themeVariant: initialThemeVariant } : payload, current);
+                if (!payload.enabled) preview(initialThemeVariant);
+                updateSystemValue(id, payload, current);
             }}
             picker={
                 <ThemePicker

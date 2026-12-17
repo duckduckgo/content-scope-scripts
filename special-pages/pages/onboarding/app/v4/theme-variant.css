@@ -1,7 +1,6 @@
 @import url("../../../../shared/styles/theme-mappings.css");
 
-/* Maps the NTP theme tokens onto onboarding's own tokens when a colour is picked.
-   The orange CTA (--ds-accent-button-*) is left as onboarding's brand colour. */
+/* The orange CTA (--ds-accent-button-*) stays onboarding's brand colour */
 body[data-theme-variant]:not([data-theme-variant="default"]) main[data-theme] {
     --ds-surface-backdrop: var(--ds-color-theme-surface-backdrop);
     --ds-surface-primary: var(--ds-color-theme-surface-primary);

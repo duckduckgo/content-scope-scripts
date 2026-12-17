@@ -225,8 +225,6 @@ export class OnboardingV4Page extends OnboardingPage {
     }
 
     /**
-     * Opens customize with the theme row listed, then skips the three rows before it.
-     *
      * @param {{ themeVariant?: string }} [options]
      */
     async goToThemeRow({ themeVariant } = {}) {
@@ -240,9 +238,9 @@ export class OnboardingV4Page extends OnboardingPage {
         });
         await this.reducedMotion();
         await this.openPage({ env: 'app', page: 'customize' });
-        for (let i = 0; i < 3; i++) {
-            await this.skippedCurrent();
-        }
+        await this.skippedCurrent();
+        await this.skippedCurrent();
+        await this.skippedCurrent();
         await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor();
     }
 

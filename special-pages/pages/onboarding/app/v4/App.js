@@ -1,5 +1,4 @@
 import { h } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
 import styles from './App.module.css';
 import { useGlobalDispatch, useGlobalState } from '../global';
 import { useEnv } from '../../../../shared/components/EnvironmentProvider';
@@ -8,7 +7,6 @@ import { ErrorBoundary } from '../../../../shared/components/ErrorBoundary';
 import { Fallback } from '../shared/components/Fallback';
 import { Background } from './components/Background.js';
 import { SingleStep } from './components/SingleStep';
-import { THEME_VARIANTS } from '../types';
 
 /**
  * @param {object} props
@@ -20,23 +18,7 @@ export function App({ children }) {
     const globalState = useGlobalState();
     const dispatch = useGlobalDispatch();
 
-    const { activeStep, activeRow, exiting } = globalState;
-
-    const customize = globalState.stepDefinitions.customize;
-    const sentVariant = customize?.id === 'customize' ? customize.themeVariant : undefined;
-    const browserVariant = sentVariant && THEME_VARIANTS.includes(sentVariant) ? sentVariant : undefined;
-
-    // Native sends the browser's colour in init or in a config update. The page follows it until
-    // the theme row shows; from then the row owns the colour, so an update can't undo a pick.
-    const rowOwnsColour = useRef(false);
-    const themeRowIndex = customize?.id === 'customize' ? customize.rows.indexOf('theme') : -1;
-    if (activeStep === 'customize' && themeRowIndex !== -1 && activeRow >= themeRowIndex) {
-        rowOwnsColour.current = true;
-    }
-
-    useEffect(() => {
-        if (browserVariant && !rowOwnsColour.current) document.body.dataset.themeVariant = browserVariant;
-    }, [browserVariant]);
+    const { activeStep, exiting } = globalState;
 
     const didCatch = ({ error }) => {
         const message = error?.message || 'unknown';

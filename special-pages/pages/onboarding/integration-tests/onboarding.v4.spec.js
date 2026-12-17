@@ -1069,9 +1069,9 @@ test.describe('onboarding v4', () => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             await onboarding.goToThemeRow({ themeVariant: 'violet' });
 
-            // ▶️ The row and the page start on the browser's current colour
+            // ▶️ The row starts on the browser's colour, and the page takes on a colour only once I pick one
             await onboarding.themeIsSelected('Violet');
-            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'violet');
+            await expect(page.locator('body')).not.toHaveAttribute('data-theme-variant');
 
             await page.getByRole('radio', { name: 'Green' }).click();
             await page.getByRole('radio', { name: 'Rose' }).click();
@@ -1094,16 +1094,17 @@ test.describe('onboarding v4', () => {
 
         test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
-            await onboarding.goToThemeRow();
+            await onboarding.goToThemeRow({ themeVariant: /** @type {any} */ ('teal') });
 
-            // ▶️ Without a current colour, the row starts on the default
+            // ▶️ A colour the page doesn't know starts the row on the default
             await onboarding.themeIsSelected('Default');
 
             await page.getByRole('radio', { name: 'Rose' }).click();
             await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
             await onboarding.skippedCurrent();
-            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'default');
 
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'default');
             await onboarding.didFireTelemetryEvents([
                 { name: 'row_skipped', value: 'bookmarks' },
                 { name: 'row_shown', value: 'session-restore' },
@@ -1113,7 +1114,6 @@ test.describe('onboarding v4', () => {
                 { name: 'row_shown', value: 'theme' },
                 { name: 'row_skipped', value: 'theme' },
             ]);
-            await onboarding.didSetThemeVariants(['rose', 'default']);
         });
 
         test('When I skip without picking, then nothing is sent', async ({ page }, workerInfo) => {
@@ -1125,31 +1125,9 @@ test.describe('onboarding v4', () => {
             await onboarding.didSetThemeVariants([]);
         });
 
-        test('When native sends a colour the page does not know, then the row starts on the default', async ({ page }, workerInfo) => {
-            const onboarding = OnboardingV4Page.create(page, workerInfo);
-            await onboarding.goToThemeRow({ themeVariant: /** @type {any} */ ('teal') });
-
-            await onboarding.themeIsSelected('Default');
-
-            await page.getByRole('radio', { name: 'Rose' }).click();
-            await onboarding.skippedCurrent();
-
-            // ▶️ Skip restores a colour the schema allows
-            await onboarding.didSetThemeVariants(['rose', 'default']);
-        });
-
-        test('When native updates the colour mid-row, then Skip still restores the starting colour', async ({ page }, workerInfo) => {
-            const onboarding = OnboardingV4Page.create(page, workerInfo);
-            await onboarding.goToThemeRow({ themeVariant: 'violet' });
-
-            await page.getByRole('radio', { name: 'Rose' }).click();
-            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'rose' } } });
-            await onboarding.skippedCurrent();
-
-            await onboarding.didSetThemeVariants(['rose', 'violet']);
-        });
-
-        test('When native sends the colour in a config update, then the page and the row start on it', async ({ page }, workerInfo) => {
+        test('When native sends the colour in a config update, then the row starts on it and Skip restores it', async ({
+            page,
+        }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             onboarding.withInitData({
                 stepDefinitions: { customize: { rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'] } },
@@ -1159,17 +1137,14 @@ test.describe('onboarding v4', () => {
 
             // ▶️ The colour arrives after init, as Windows sends it
             await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'violet' } } });
-            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'violet');
-
-            for (let i = 0; i < 3; i++) {
-                await onboarding.skippedCurrent();
-            }
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
             await onboarding.themeIsSelected('Violet');
 
-            // ▶️ Once the row shows, an update no longer moves the page off the user's pick
+            // ▶️ An update once the row shows doesn't move the colour Skip restores
             await page.getByRole('radio', { name: 'Rose' }).click();
             await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'green' } } });
-            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
             await onboarding.skippedCurrent();
 
             await onboarding.didSetThemeVariants(['rose', 'violet']);

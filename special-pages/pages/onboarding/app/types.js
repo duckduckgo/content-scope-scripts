@@ -96,7 +96,7 @@ const OPT_IN_STEPS = ['downloadReason', 'topSitesPicker', 'searchOrChat'];
 export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
 
 /**
- * @typedef {BooleanSystemValue & { themeVariant?: ThemeVariant }} SystemValue - values sent in messages to the host. Only the theme row carries `themeVariant`.
+ * @typedef {BooleanSystemValue} SystemValue - values sent in messages to the host
  * @typedef {import('../types/onboarding.ts').ThemeVariant} ThemeVariant
  * @typedef {import('../types/onboarding.ts').SystemValue} BooleanSystemValue
  * @typedef {'idle' | 'accepted' | 'skipped'} UIValue
@@ -126,6 +126,7 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @property {import('./paths.js').ReasonPaths<Step['id']>} reasonPaths - the known reasons and their steps; empty outside the segmented flow
  * @property {DownloadReason | null} downloadReason - the reason picked, or the only one native sent
  * @property {Partial<import('./step-requests.js').StepData>} stepData - answers to the requests sent before showing a step
+ * @property {ThemeVariant | null} themeVariant - the colour last previewed on the theme row, which the page takes on
  */
 
 /**

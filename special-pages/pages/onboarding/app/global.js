@@ -59,6 +59,9 @@ export function reducer(state, action) {
             step: nextStepDefs[state.activeStep] ?? state.step,
         };
     }
+    if (action.kind === 'preview-theme') {
+        return { ...state, themeVariant: action.themeVariant };
+    }
     switch (state.status.kind) {
         case 'idle': {
             switch (action.kind) {
@@ -127,7 +130,6 @@ export function reducer(state, action) {
             }
             switch (action.kind) {
                 case 'telemetry':
-                case 'preview-theme':
                     return state;
                 case 'title-complete': {
                     return { ...state, activeStepVisible: true };
@@ -261,6 +263,7 @@ export function GlobalProvider({
         reasonPaths,
         downloadReason,
         stepData: {},
+        themeVariant: null,
         values: {},
         UIValues: {
             dock: 'idle',
@@ -280,6 +283,10 @@ export function GlobalProvider({
     });
 
     const platform = usePlatformName();
+
+    useEffect(() => {
+        if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
+    }, [state.themeVariant]);
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
@@ -345,8 +352,6 @@ export function GlobalProvider({
             }
             if (msg.kind === 'preview-theme') {
                 messaging.setThemeVariant({ themeVariant: msg.themeVariant });
-                // Themes the page with the picked colour, as the NTP does
-                document.body.dataset.themeVariant = msg.themeVariant;
             }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
@@ -478,11 +483,7 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
             return payload;
         }
         case 'theme': {
-            // Each pick was already sent as a preview, so Next sends nothing. Skip carries the starting colour only when it needs putting back.
-            if (!payload.enabled && payload.themeVariant) {
-                messaging.setThemeVariant({ themeVariant: payload.themeVariant });
-                document.body.dataset.themeVariant = payload.themeVariant;
-            }
+            // The row already sent its colours as previews
             return payload;
         }
         case 'placebo-ad-blocking':
