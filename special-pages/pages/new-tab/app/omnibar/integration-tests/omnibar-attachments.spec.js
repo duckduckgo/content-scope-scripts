@@ -376,6 +376,86 @@ test.describe('omnibar tab attachment', () => {
         });
     }
 
+    for (const unreadable of [false, true]) {
+        test(`updates an attached tab after navigation when the new page is ${unreadable ? 'unreadable' : 'readable'}`, async ({
+            page,
+        }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.clock.install();
+            await ntp.openPage({
+                additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.selectedModelId': 'openai_gpt-oss-120b' },
+            });
+            await omnibar.ready();
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+            await page.clock.fastForward(150);
+            await omnibar.types({ mode: 'ai', value: 'summarize the current page' });
+            await page.evaluate((unreadable) => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('omnibar.navigatedTab', 'tab-2');
+                url.searchParams.set('omnibar.tabReadDelay', '10000');
+                if (unreadable) url.searchParams.set('omnibar.unreadableTab', 'tab-2');
+                window.history.replaceState(null, '', url);
+                document.dispatchEvent(new Event('visibilitychange'));
+            }, unreadable);
+
+            await expect(omnibar.removeTabButton('New page in the same tab')).toBeVisible();
+            await omnibar.submitChat();
+            expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
+            await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 2 });
+            await page.clock.fastForward(10000);
+
+            if (unreadable) {
+                await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
+                await expect(omnibar.tabChip()).toHaveCount(0);
+                await expect(omnibar.chatInput()).toHaveValue('summarize the current page');
+                expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
+            } else {
+                const params = await omnibar.lastSubmitChatParams();
+                expect(params.pageContext).toEqual([
+                    expect.objectContaining({
+                        tabId: 'tab-2',
+                        url: 'https://example.com/new-page',
+                        content: 'Mock content for the new page.',
+                    }),
+                ]);
+            }
+        });
+    }
+
+    test('keeps a read error until Duck.ai is shown again', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                'omnibar.tabReadDelay': '10000',
+                'omnibar.unreadableTab': 'tab-2',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+        await omnibar.switchMode({ mode: 'search' });
+        await page.clock.runFor(16500);
+        await omnibar.switchMode({ mode: 'ai' });
+        await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
+        await expect(omnibar.tabChip()).toHaveCount(0);
+    });
+
+    test('disables Send for a whitespace-only prompt with no attachments', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: { 'omnibar.mode': 'ai', 'omnibar.selectedModelId': 'openai_gpt-oss-120b' },
+        });
+        await omnibar.ready();
+        await omnibar.types({ mode: 'ai', value: '   ' });
+        await expect(omnibar.chatInput()).toHaveValue('   ');
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+    });
+
     test('keeps a pending tab when switching between Duck.ai and Search', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await page.clock.install();
@@ -1314,6 +1394,37 @@ test.describe('omnibar attachment per-tab persistence', () => {
 
         await omnibar.didSwitchToTab('01', ['01', '02']);
         await expect(omnibar.tabChip()).toHaveCount(2);
+    });
+
+    test('does not report a read error for a tab closed while away from the draft', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({ additional: config });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+        await page.clock.fastForward(150);
+        await expect(omnibar.tabChip()).toHaveCount(1);
+
+        await omnibar.didSwitchToTab('02', ['01', '02']);
+        await expect(omnibar.tabChip()).toHaveCount(0);
+        await page.evaluate(() => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('omnibar.noOpenTabs', 'true');
+            url.searchParams.set('omnibar.openTabsDelay', '10000');
+            url.searchParams.set('omnibar.unreadableTab', 'tab-2');
+            window.history.replaceState(null, '', url);
+        });
+        const requests = await ntp.mocks.outgoing({ names: ['omnibar_getOpenTabs'] });
+        await omnibar.didSwitchToTab('01', ['01', '02']);
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_getOpenTabs', count: requests.length + 1 });
+        await page.clock.runFor(500);
+        const readError = omnibar.context().getByText("This page can't be read. Try adding it again.");
+        await expect(readError).toHaveCount(0);
+        await page.clock.fastForward(10000);
+        await expect(omnibar.tabChip()).toHaveCount(0);
+        await expect(readError).toHaveCount(0);
     });
 
     test('attached files survive a browser-tab switch', async ({ page }, workerInfo) => {

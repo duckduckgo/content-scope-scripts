@@ -271,6 +271,7 @@ test.describe('omnibar attachment privacy disclaimer', () => {
         await expect(terms).toBeVisible();
         await expect(privacy).toBeVisible();
         await omnibar.attachTab('Tab That Fails to Extract');
+        await expect(omnibar.tabChip()).toHaveCount(0);
         await expect(terms).toBeVisible();
         await expect(error).toHaveCount(0);
 

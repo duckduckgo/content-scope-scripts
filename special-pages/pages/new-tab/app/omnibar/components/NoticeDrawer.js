@@ -17,7 +17,7 @@ import { useAttachmentPrivacyNotice } from './useAttachmentPrivacyNotice';
 import { useLauncherPromoNotice } from './useLauncherPromoNotice';
 import { OmnibarContext } from './OmnibarProvider';
 import { useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
-import { visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
+import { ATTACHMENT_ERROR_DURATION, visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
 import { getImageErrorMessage } from './chat-tools/image-attachment/useImageAttachments';
 import styles from './NoticeDrawer.module.css';
 
@@ -447,6 +447,14 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
     const drawerRef = useReservedHeight(topType === 'required' || (reserveSpace && topType !== undefined), onReservedHeightChange);
 
     const isRevealed = topType !== undefined && (revealed || exiting || topType !== 'informational');
+    const { tabReadError, clearTabReadError } = tabAttachments;
+    const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
+    useEffect(() => {
+        if (!visibleTabReadError) return;
+        const timer = setTimeout(() => clearTabReadError(visibleTabReadError), ATTACHMENT_ERROR_DURATION);
+        return () => clearTimeout(timer);
+    }, [visibleTabReadError, clearTabReadError]);
+
     const [shownAtMount] = useState(isRevealed);
 
     const launcherPromoVisible = isRevealed && launcherPromo !== null && notices.includes(launcherPromo);
