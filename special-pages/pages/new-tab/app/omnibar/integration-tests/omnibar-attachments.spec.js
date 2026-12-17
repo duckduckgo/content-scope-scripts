@@ -1552,6 +1552,26 @@ test.describe('omnibar PDF tab attachment', () => {
         await omnibar.expectMethodNotCalled('omnibar_submitChat');
     });
 
+    test('checks an already attached PDF tab when PDF inspection turns on', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = await openWithPdfTab(page, workerInfo, { 'omnibar.enablePdfInspection': 'false' });
+        await omnibar
+            .fileInput()
+            .setInputFiles(['a.pdf', 'b.pdf', 'c.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
+        await expect(omnibar.fileChip()).toHaveCount(3);
+        await omnibar.attachTab(TAB_TITLE);
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await expect(omnibar.fileLimitWarning()).toHaveCount(0);
+
+        await omnibar.didReceiveConfig({ ...FILE_CONFIG, enablePdfInspection: true });
+
+        await expect(omnibar.fileChip()).toHaveCount(4);
+        await expect(omnibar.context().getByText('You can only add 3 files per conversation.')).toBeVisible();
+        await omnibar.types({ mode: 'ai', value: 'summarize these' });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectExactMethodCallCount('omnibar_inspectPdf', 1);
+    });
+
     test('rejects a PDF tab larger than maxFileSizeMB', async ({ page }, workerInfo) => {
         const { omnibar } = await openWithPdfTab(page, workerInfo, { 'omnibar.fileMaxFileSizeMB': '1' }, Buffer.alloc(2 * 1024 * 1024, 1));
         await omnibar.attachTab(TAB_TITLE);

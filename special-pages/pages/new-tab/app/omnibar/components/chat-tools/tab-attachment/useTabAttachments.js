@@ -13,7 +13,7 @@ const { useStateWithLocalPersistence } = TabAttachments;
  * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
  * @typedef {TabMetadata & { addedAtRelative: number, pdfData?: string }} AttachedTab `pdfData` is set once a PDF tab passes the file checks.
  * @typedef {'pageRead' | 'pageFileTooLarge'} TabReadError
- * @typedef {{ url: string, promise: Promise<PageContext | null | undefined> }} TabRead
+ * @typedef {{ url: string, checksPdfs: boolean, promise: Promise<PageContext | null | undefined> }} TabRead
  * @typedef {{ validatePdf: (data: string) => Promise<FileError | null>, reportFileError: (error: FileError) => void }} PdfChecks
  */
 
@@ -78,7 +78,8 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdf
     /** @param {string} id @param {string} url @returns {TabRead} */
     const ensureRead = (id, url) => {
         const existing = reads.get(id);
-        if (existing?.url === url) return existing;
+        // Re-read when PDF checks were switched on or off since this read, so its result matches what the UI counts.
+        if (existing?.url === url && existing.checksPdfs === checksPdfs) return existing;
 
         const isStale = () =>
             reads.get(id) !== read ||
@@ -110,7 +111,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdf
             return null;
         };
         /** @type {TabRead} */
-        const read = { url, promise: finishRead() };
+        const read = { url, checksPdfs, promise: finishRead() };
         reads.set(id, read);
         return read;
     };
