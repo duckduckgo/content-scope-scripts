@@ -366,6 +366,11 @@ export class OmnibarService {
         return this.ntp.messaging.request('omnibar_getOpenTabs');
     }
 
+    /** @param {string} data */
+    inspectPdf(data) {
+        return this.ntp.messaging.request('omnibar_inspectPdf', { data });
+    }
+
     /**
      * Requests extracted page content and any failure reason native supplied.
      * @param {string} tabId
