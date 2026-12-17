@@ -94,6 +94,7 @@ const HIGH_EFFORT_SAME_GATED_SECTION = {
 };
 
 export function omnibarMockTransport() {
+    const navigatedPage = { title: 'New page in the same tab', url: 'https://example.com/new-page' };
     /** @type {import('../../../types/new-tab.ts').OmnibarConfig} */
     const config = {
         mode: 'search',
@@ -720,12 +721,15 @@ export function omnibarMockTransport() {
                     return response;
                 }
                 case 'omnibar_getOpenTabs': {
-                    await new Promise((resolve) => setTimeout(resolve, 50));
-                    if (new URLSearchParams(window.location.search).get('omnibar.noOpenTabs') === 'true') {
+                    const params = new URLSearchParams(window.location.search);
+                    await new Promise((resolve) => setTimeout(resolve, Number(params.get('omnibar.openTabsDelay') ?? 50)));
+                    if (params.get('omnibar.noOpenTabs') === 'true') {
                         return { tabs: [] };
                     }
                     const openTabsCount = parseInt(url.searchParams.get('omnibar.openTabsCount') ?? '', 10);
-                    return getMockOpenTabs(openTabsCount >= 0 ? openTabsCount : undefined);
+                    const { tabs } = getMockOpenTabs(openTabsCount >= 0 ? openTabsCount : undefined);
+                    const navigatedTab = params.get('omnibar.navigatedTab');
+                    return { tabs: tabs.map((tab) => (tab.tabId === navigatedTab ? { ...tab, ...navigatedPage } : tab)) };
                 }
                 case 'omnibar_captureScreenshot': {
                     // Simulates the user taking time to make the capture.
@@ -761,7 +765,13 @@ export function omnibarMockTransport() {
                     if (params.get('omnibar.oversizedTab') === msg.params.tabId) {
                         return { pageContext: null, error: 'fileTooLarge' };
                     }
-                    return { pageContext: unreadable ? null : getMockTabContent(msg.params.tabId) };
+                    const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
+                    return {
+                        pageContext:
+                            pageContext && params.get('omnibar.navigatedTab') === msg.params.tabId
+                                ? { ...pageContext, ...navigatedPage, content: 'Mock content for the new page.' }
+                                : pageContext,
+                    };
                 }
                 default: {
                     throw new Error('unhandled request' + msg);
