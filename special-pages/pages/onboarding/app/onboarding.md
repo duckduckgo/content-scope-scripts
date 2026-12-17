@@ -102,7 +102,9 @@ Outside the segmented flow, the page doesn't send these requests.
 ### `setDownloadReason`
 {@link "Onboarding Messages".SetDownloadReasonRequest}
 
-Sent once, when the user moves into a reason's path. Native stores the reason, applies its defaults, then replies `{}`. The page waits for the reply before it sends any request for the next step or `stepCompleted`, so native applies the reason first. If the request fails or gets no reply within 2 seconds, the page moves on anyway.
+Version 24.12.0 sent `setDownloadReason` as a notification. Before sending `paths.downloadReason` in `init` with this version of the page, update the native handler to accept a request and reply `{}` after it stores the reason and applies its defaults.
+
+The page sends the request once when the user enters a path. It waits for the reply before requesting data for the next step or sending `stepCompleted`. If the request fails or gets no reply within 2 seconds, the page continues. Each subsequent step request has its own timeout.
 
 ```json
 {
@@ -121,6 +123,8 @@ Sent when the user wants to make DuckDuckGo the default browser. The page shows 
 {@link "Onboarding Messages".OnConfigUpdateSubscription}
 
 Lets native push new step definitions or exclusions after `init`, for example to change the rows of the customize step.
+
+If native excludes an upcoming step while a request is pending, the page ignores any answer for that step. It prepares the next remaining step and reports its ID in `stepCompleted.next`. If no steps remain, the page dismisses onboarding.
 
 ```json
 {

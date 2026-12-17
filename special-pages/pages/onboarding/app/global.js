@@ -1,5 +1,5 @@
 import { createContext, h } from 'preact';
-import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useReducer, useRef } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
 import { awaitReply, prepareNextStep, stepRequestFor } from './step-requests.js';
 
@@ -277,6 +277,8 @@ export function GlobalProvider({
     });
 
     const platform = usePlatformName();
+    // Config updates can arrive before Preact renders the new order, even in the same turn as a reply.
+    const pendingExclusions = useRef(/** @type {Set<string> | null} */ (null));
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
@@ -285,11 +287,18 @@ export function GlobalProvider({
             const reason = msg.kind === 'advance' && state.downloadReason && entersPath(state) ? state.downloadReason : null;
             const segmented = state.downloadReason !== null;
             const upcoming = nextStepId(state.order, state.activeStep);
+            if (msg.kind === 'advance' && pendingExclusions.current) return;
             if (msg.kind === 'advance' && (reason || (upcoming && stepRequestFor(upcoming, segmented)))) {
+                const excluded = new Set();
+                pendingExclusions.current = excluded;
                 dispatch({ kind: 'prepare-next' });
                 const prepare = async () => {
-                    if (reason) await awaitReply('setDownloadReason', () => messaging.setDownloadReason({ reason }));
-                    return prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging });
+                    try {
+                        if (reason) await awaitReply('setDownloadReason', () => messaging.setDownloadReason({ reason }));
+                        return await prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging, excluded });
+                    } finally {
+                        pendingExclusions.current = null;
+                    }
                 };
                 prepare()
                     // eslint-disable-next-line promise/prefer-await-to-then
@@ -351,6 +360,7 @@ export function GlobalProvider({
 
     useEffect(() => {
         const unsubscribe = messaging.onConfigUpdate((data) => {
+            for (const id of data.exclude ?? []) pendingExclusions.current?.add(id);
             dispatch({
                 kind: 'config-update',
                 stepDefinitions: data.stepDefinitions,

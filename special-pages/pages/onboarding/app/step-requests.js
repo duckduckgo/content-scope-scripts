@@ -178,19 +178,22 @@ const TIMED_OUT = Symbol('timed out');
  *
  * @param {object} params
  * @param {string[]} params.order
+ * @param {ReadonlySet<string>} [params.excluded] - steps removed by config updates since preparation started
  * @param {string} params.from
  * @param {boolean} params.segmented - true once a download reason is set
  * @param {OnboardingPage} params.messaging
  * @param {number} [params.timeoutMs]
  * @return {Promise<PreparedNext>}
  */
-export async function prepareNextStep({ order, from, segmented, messaging, timeoutMs = STEP_REQUEST_TIMEOUT_MS }) {
+export async function prepareNextStep({ order, from, segmented, messaging, excluded, timeoutMs = STEP_REQUEST_TIMEOUT_MS }) {
     /** @type {string[]} */
     const skipped = [];
     for (const id of order.slice(order.indexOf(from) + 1)) {
+        if (excluded?.has(id)) continue;
         const request = stepRequestFor(id, segmented);
         if (!request) return { skipped, next: id, data: {} };
         const answer = await askStep(/** @type {keyof StepData} */ (id), request, messaging, timeoutMs);
+        if (excluded?.has(id)) continue;
         if (answer.show) return { skipped, next: id, data: { [id]: answer.data } };
         skipped.push(id);
     }
