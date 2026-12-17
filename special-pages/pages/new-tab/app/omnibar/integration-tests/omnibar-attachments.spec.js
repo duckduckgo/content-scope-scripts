@@ -25,7 +25,67 @@ function setup(page, workerInfo) {
     return { ntp, omnibar };
 }
 
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {{ content?: string, data?: string, mimeType?: string }} body
+ */
+async function mockStarbucksTabContent(page, body) {
+    await page.evaluate((body) => {
+        window.__playwright_01.mockResponses = {
+            ...window.__playwright_01.mockResponses,
+            omnibar_getTabContent: {
+                // @ts-expect-error - mock response override
+                pageContext: { title: 'Starbucks Coffee Company', url: 'https://www.starbucks.com/', favicon: null, ...body },
+            },
+        };
+    }, body);
+}
+
 test.describe('omnibar tab attachment', () => {
+    for (const platformName of ['windows', 'macos']) {
+        for (const [description, body] of /** @type {const} */ ([
+            ['empty', { content: '' }],
+            ['whitespace-only', { content: ' \n\t' }],
+            ['metadata-only', {}],
+        ])) {
+            test(`rejects tab reads with ${description} content on ${platformName}`, async ({ page }, workerInfo) => {
+                const { ntp, omnibar } = setup(page, workerInfo);
+                await ntp.openPage({
+                    platformName,
+                    additional: {
+                        'omnibar.mode': 'ai',
+                        'omnibar.enableAttachTabs': 'true',
+                        'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    },
+                });
+                await omnibar.ready();
+                await mockStarbucksTabContent(page, body);
+                await omnibar.attachTab('Starbucks Coffee Company');
+
+                await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
+                await expect(omnibar.tabChip()).toHaveCount(0);
+                await expect(omnibar.chatSubmitButton()).toBeDisabled();
+                await omnibar.expectMethodNotCalled('omnibar_submitChat');
+            });
+        }
+        test(`submits a PDF tab with empty extracted text on ${platformName}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.openPage({
+                platformName,
+                additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.selectedModelId': 'claude-haiku-4-5' },
+            });
+            await omnibar.ready();
+            const body = { content: '', data: PDF_BYTES.toString('base64'), mimeType: 'application/pdf' };
+            await mockStarbucksTabContent(page, body);
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(omnibar.tabChip()).toHaveCount(1);
+            await omnibar.submitChat();
+
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', ...body })]);
+        });
+    }
+
     test('waits for a pending page read at Send', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await page.clock.install();
@@ -999,15 +1059,15 @@ test.describe('omnibar attachment per-tab persistence', () => {
         await expect(readError).toHaveCount(0);
     });
 
-    for (const [refresh, unreadable] of /** @type {const} */ ([
-        ['pending', false],
-        ['rejected', false],
-        ['rejected', true],
+    for (const [refresh, readResult] of /** @type {const} */ ([
+        ['pending', 'readable'],
+        ['rejected', 'readable'],
+        ['rejected', 'unreadable'],
+        ['rejected', 'empty content'],
     ])) {
-        test(`sends a restored tab with a ${refresh} open-tab refresh (${unreadable ? 'read failure' : 'readable'})`, async ({
-            page,
-        }, workerInfo) => {
+        test(`reads a restored tab at Send with a ${refresh} open-tab refresh (${readResult})`, async ({ page }, workerInfo) => {
             const { ntp, omnibar } = setup(page, workerInfo);
+            const unreadable = readResult === 'unreadable';
             await page.clock.install();
             await ntp.reducedMotion();
             await ntp.openPage({
@@ -1030,6 +1090,7 @@ test.describe('omnibar attachment per-tab persistence', () => {
                 },
                 { refresh, unreadable },
             );
+            if (readResult === 'empty content') await mockStarbucksTabContent(page, { content: '' });
             const requests = await ntp.mocks.outgoing({ names: ['omnibar_getOpenTabs'] });
             await omnibar.didSwitchToTab('01', ['01', '02']);
             await ntp.mocks.waitForCallCount({ method: 'omnibar_getOpenTabs', count: requests.length + 1 });
@@ -1042,7 +1103,7 @@ test.describe('omnibar attachment per-tab persistence', () => {
             else await omnibar.submitChat();
             await page.clock.runFor(200);
 
-            if (unreadable) {
+            if (readResult !== 'readable') {
                 await expect(omnibar.context().getByText("This page can't be read. Try adding it again.")).toBeVisible();
                 await expect(omnibar.tabChip()).toHaveCount(0);
                 await expect(omnibar.chatInput()).toHaveValue('summarize the restored tab');
