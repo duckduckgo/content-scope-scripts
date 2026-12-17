@@ -146,28 +146,36 @@ test.describe('omnibar tab attachment', () => {
             }
         });
     }
-    test('attaches a tab, renders a chip, and includes its pageContext on submit', async ({ page }, workerInfo) => {
-        const { ntp, omnibar } = setup(page, workerInfo);
-        await ntp.reducedMotion();
-        await ntp.openPage({
-            // model with no image/file support isolates the paperclip menu to the tabs route
-            additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.selectedModelId': 'openai_gpt-oss-120b' },
+    for (const [variant, contentUrl] of [
+        ['as listed', 'https://www.starbucks.com'],
+        ['with a trailing slash', 'https://www.starbucks.com/'],
+        ['with a fragment', 'https://www.starbucks.com#menu'],
+    ]) {
+        test(`attaches and submits a tab when its content URL is returned ${variant}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    'omnibar.tabContentUrl': contentUrl,
+                },
+            });
+            await omnibar.ready();
+
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(omnibar.tabChip()).toHaveCount(1);
+            await omnibar.types({ mode: 'ai', value: 'compare these' });
+            await omnibar.submitChat();
+
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.chat).toBe('compare these');
+            expect(params.pageContext).toEqual([
+                expect.objectContaining({ tabId: 'tab-2', title: 'Starbucks Coffee Company', url: contentUrl }),
+            ]);
         });
-        await omnibar.ready();
-
-        await omnibar.attachTab('Starbucks Coffee Company');
-
-        await expect(omnibar.tabChip()).toHaveCount(1);
-
-        await omnibar.types({ mode: 'ai', value: 'compare these' });
-        await omnibar.submitChat();
-
-        const params = await omnibar.lastSubmitChatParams();
-        expect(params.chat).toBe('compare these');
-        expect(params.pageContext).toHaveLength(1);
-        expect(params.pageContext?.[0].tabId).toBe('tab-2');
-        expect(params.pageContext?.[0].title).toBe('Starbucks Coffee Company');
-    });
+    }
 
     for (const platformName of /** @type {const} */ (['windows', 'macos'])) {
         test(`skips an empty ${platformName} submission when its only tab closes during the read`, async ({ page }, workerInfo) => {
