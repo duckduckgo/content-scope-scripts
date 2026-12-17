@@ -714,9 +714,12 @@ export function omnibarMockTransport() {
                     }
                 }
                 case 'omnibar_getTabContent': {
-                    const delay = Number(url.searchParams.get('omnibar.tabReadDelay') ?? 150);
+                    const params = new URLSearchParams(window.location.search);
+                    const delay = Number(
+                        params.get(`omnibar.tabReadDelay.${msg.params.tabId}`) ?? params.get('omnibar.tabReadDelay') ?? 150,
+                    );
+                    const unreadable = params.get('omnibar.unreadableTab') === msg.params.tabId;
                     await new Promise((resolve) => setTimeout(resolve, delay));
-                    const unreadable = url.searchParams.get('omnibar.unreadableTab') === msg.params.tabId;
                     return { pageContext: unreadable ? null : getMockTabContent(msg.params.tabId) };
                 }
                 default: {

@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -77,6 +77,15 @@ function isComposerTextarea(target) {
     return target instanceof HTMLTextAreaElement && !target.closest('[data-text-pasted-modal]');
 }
 
+/** @param {Parameters<typeof OmnibarContent>[0]} props */
+export function Omnibar(props) {
+    return (
+        <OpenTabsProvider tabId={props.tabId} enabled={props.mode === 'ai' && (props.enableAttachTabs ?? false)}>
+            <OmnibarContent {...props} />
+        </OpenTabsProvider>
+    );
+}
+
 /**
  * @param {object} props
  * @param {OmnibarConfig['mode']} props.mode
@@ -91,7 +100,7 @@ function isComposerTextarea(target) {
  * @param {boolean} [props.showSuggestedPrompts]
  * @param {string|null|undefined} props.tabId
  */
-export function Omnibar({
+function OmnibarContent({
     mode,
     setMode,
     enableAi,
@@ -130,7 +139,8 @@ export function Omnibar({
      */
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
-    const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
+    const { state, openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
+    const tabAttachments = useTabAttachments(tabId, state.config?.attachmentLimits?.tabs?.maxAttached);
     const { hasOwnPick, reasoningEffort } = useModelPick();
     const { pickedModel } = useSelectedModel();
     useAnnounceImageGenerationForShownTab();
@@ -276,20 +286,18 @@ export function Omnibar({
                                         <SuggestionsList onOpenSuggestion={handleOpenSuggestion} onSubmitChat={handleSubmitChat} />
                                     </>
                                 ) : (
-                                    <OpenTabsProvider tabId={tabId} enabled={enableAttachTabs}>
-                                        <AiChatContent
-                                            query={query}
-                                            promptPlaceholder={promptPlaceholder}
-                                            autoFocus={autoFocus}
-                                            enableRecentAiChats={enableRecentAiChats}
-                                            enableVoiceChatAccess={enableVoiceChatAccess}
-                                            enableAttachTabs={enableAttachTabs}
-                                            tabId={tabId}
-                                            onChange={setQuery}
-                                            onSubmit={handleSubmitChat}
-                                            omnibarRef={spacerRef}
-                                        />
-                                    </OpenTabsProvider>
+                                    <AiChatContent
+                                        query={query}
+                                        promptPlaceholder={promptPlaceholder}
+                                        autoFocus={autoFocus}
+                                        enableRecentAiChats={enableRecentAiChats}
+                                        enableVoiceChatAccess={enableVoiceChatAccess}
+                                        enableAttachTabs={enableAttachTabs}
+                                        tabAttachments={tabAttachments}
+                                        onChange={setQuery}
+                                        onSubmit={handleSubmitChat}
+                                        omnibarRef={spacerRef}
+                                    />
                                 )}
                             </div>
                             {mode === 'ai' && (
@@ -328,7 +336,7 @@ export function Omnibar({
  * @param {boolean} props.enableRecentAiChats
  * @param {boolean} [props.enableVoiceChatAccess]
  * @param {boolean} [props.enableAttachTabs]
- * @param {string|null|undefined} [props.tabId]
+ * @param {ReturnType<typeof useTabAttachments>} props.tabAttachments
  * @param {(query: string) => void} props.onChange
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
@@ -340,7 +348,7 @@ function AiChatContent({
     enableRecentAiChats,
     enableVoiceChatAccess = false,
     enableAttachTabs = false,
-    tabId,
+    tabAttachments,
     onChange,
     onSubmit,
     omnibarRef,
@@ -361,6 +369,12 @@ function AiChatContent({
     const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
     const hasVisibleImagesRef = useRef(false);
     const submittingRef = useRef(false);
+    useLayoutEffect(
+        () => () => {
+            submittingRef.current = false;
+        },
+        [],
+    );
     const [imageWarning, setImageWarning] = useState(false);
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
     const { imageState, fileState, textPastedState } = useAttachmentsContext();
@@ -394,7 +408,6 @@ function AiChatContent({
     const screenshotModes = state.config?.screenshotModes ?? [];
     const canCaptureScreenshot = screenshotModes.length > 0;
     const screenshotCapture = useScreenshotCapture({ imageState });
-    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
     const textareaRef = useRef(/** @type {HTMLTextAreaElement|null} */ (null));
     const mention = useMentionPicker({
         enabled: canAttachTabs && !blocksPrompt,
@@ -455,7 +468,7 @@ function AiChatContent({
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
             const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
-            if (!tabs) return;
+            if (!tabs || !submittingRef.current) return;
             const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
             if (platformName === 'windows' && !chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
@@ -533,7 +546,7 @@ function AiChatContent({
     const hasSendableAttachments =
         (canAttachImages && hasAttachedImages) ||
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
-        (canAttachTabs && (tabAttachments.attachedTabs.length > 0 || tabAttachments.pendingCount > 0)) ||
+        (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
     const disabled = blocksPrompt || (!query && !hasSendableAttachments) || imageWarning || fileWarning || tabWarning || promptTooLong;
 
@@ -544,7 +557,6 @@ function AiChatContent({
         !hasAttachedImages &&
         fileState.attachedFiles.length === 0 &&
         tabAttachments.attachedTabs.length === 0 &&
-        tabAttachments.pendingCount === 0 &&
         attachedTextPasted.length === 0 &&
         !query;
 

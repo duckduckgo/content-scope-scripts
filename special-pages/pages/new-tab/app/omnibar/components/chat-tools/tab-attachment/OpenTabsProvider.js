@@ -7,11 +7,11 @@ const { useStateWithLocalPersistence } = OpenTabsList;
 
 /**
  * @typedef {import('../../../../../types/new-tab.js').TabMetadata} TabMetadata
- * @typedef {{ openTabs: TabMetadata[], isLoadingTabs: boolean, refetchTabs: () => Promise<TabMetadata[] | undefined> }} OpenTabsValue
+ * @typedef {{ openTabs: TabMetadata[], isLoadingTabs: boolean, refetchTabs: () => Promise<void> }} OpenTabsValue
  */
 
 export const OpenTabsContext = createContext(
-    /** @type {OpenTabsValue} */ ({ openTabs: [], isLoadingTabs: false, refetchTabs: () => Promise.resolve(undefined) }),
+    /** @type {OpenTabsValue} */ ({ openTabs: [], isLoadingTabs: false, refetchTabs: async () => {} }),
 );
 
 /**
@@ -36,10 +36,8 @@ export function OpenTabsProvider({ tabId, enabled, children }) {
             const response = await getOpenTabs();
             setRawTabs(response.tabs ?? []);
             setHasFetched(true);
-            return response.tabs ?? [];
         } catch (err) {
             console.error('omnibar_getOpenTabs failed', err);
-            return undefined;
         } finally {
             setIsFetching(false);
         }
