@@ -1107,6 +1107,10 @@ export interface OmnibarConfig {
    * Whether the server is temporarily unable to accept file attachments.
    */
   fileAttachmentsUnavailable?: boolean;
+  /**
+   * Enables native PDF inspection before attachment. The omnibar sends inspection requests only when this is true.
+   */
+  enablePdfInspection?: boolean;
   mode: OmnibarMode;
   isEligibleForFreeTrial?: IsEligibleForFreeTrial;
   enableAi?: EnableDuckAi;

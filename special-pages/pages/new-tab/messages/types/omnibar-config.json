@@ -236,6 +236,10 @@
       "description": "Whether the server is temporarily unable to accept file attachments.",
       "type": "boolean"
     },
+    "enablePdfInspection": {
+      "description": "Enables native PDF inspection before attachment. The omnibar sends inspection requests only when this is true.",
+      "type": "boolean"
+    },
     "mode": {
       "title": "Omnibar Mode",
       "type": "string",
