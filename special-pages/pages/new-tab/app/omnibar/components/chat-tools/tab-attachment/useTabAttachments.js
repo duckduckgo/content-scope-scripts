@@ -76,7 +76,11 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             ) {
                 return undefined;
             }
-            if (pageContext) return { ...pageContext, tabId: id };
+            if (pageContext) {
+                const hasText = pageContext.content?.trim();
+                const hasDocument = 'data' in pageContext && pageContext.data && 'mimeType' in pageContext && pageContext.mimeType;
+                if (hasText || hasDocument) return { ...pageContext, tabId: id };
+            }
 
             setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
             setTabReadError({});
