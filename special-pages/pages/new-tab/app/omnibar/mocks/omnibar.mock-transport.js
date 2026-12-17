@@ -104,6 +104,7 @@ export function omnibarMockTransport() {
         showCustomizePopover: false,
         enableRecentAiChats: false,
         enableAiChatTools: false,
+        enablePdfInspection: parseBooleanQueryParam('omnibar.enablePdfInspection') ?? true,
         showAttachmentPrivacyDisclaimer: false,
         aiModelSections: [
             {
