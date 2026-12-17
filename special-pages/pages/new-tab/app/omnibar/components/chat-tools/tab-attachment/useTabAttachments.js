@@ -64,7 +64,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
             const finishRead = async () => {
                 const { pageContext, error } = await readTab(id);
                 if (reads.get(id) !== read) return null;
-                if (error !== 'fileTooLarge' && pageContext?.url === url) return { ...pageContext, tabId: id };
+                if (error !== 'fileTooLarge' && pageContext) return { ...pageContext, tabId: id };
 
                 setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
                 setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
