@@ -56,14 +56,13 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
 
     /**
      * @param {string} id
-     * @param {string} url
      * @returns {Promise<{ pageContext: PageContext } | { pageContext: null, errorId: TabReadError }>}
      */
-    const readTab = async (id, url) => {
+    const readTab = async (id) => {
         try {
             const { pageContext, error } = await getTabContent(id);
             if (error === 'fileTooLarge') return { pageContext: null, errorId: 'pageFileTooLarge' };
-            if (pageContext?.url !== url) return { pageContext: null, errorId: 'pageRead' };
+            if (!pageContext) return { pageContext: null, errorId: 'pageRead' };
             if (isPdfPageContext(pageContext)) {
                 if (!pageContext.data) return { pageContext: null, errorId: 'fileUnreadable' };
                 if (base64ByteLength(pageContext.data) > maxFileSizeMB * 1024 * 1024) {
@@ -91,7 +90,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
 
             /** @returns {Promise<PageContext | null>} */
             const finishRead = async () => {
-                const result = await readTab(id, url);
+                const result = await readTab(id);
                 if (reads.get(id) !== read) return null;
                 if (result.pageContext === null) {
                     setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));

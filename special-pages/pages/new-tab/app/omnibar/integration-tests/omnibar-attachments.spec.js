@@ -146,28 +146,36 @@ test.describe('omnibar tab attachment', () => {
             }
         });
     }
-    test('attaches a tab, renders a chip, and includes its pageContext on submit', async ({ page }, workerInfo) => {
-        const { ntp, omnibar } = setup(page, workerInfo);
-        await ntp.reducedMotion();
-        await ntp.openPage({
-            // model with no image/file support isolates the paperclip menu to the tabs route
-            additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.selectedModelId': 'openai_gpt-oss-120b' },
+    for (const [variant, contentUrl] of [
+        ['as listed', 'https://www.starbucks.com'],
+        ['with a trailing slash', 'https://www.starbucks.com/'],
+        ['with a fragment', 'https://www.starbucks.com#menu'],
+    ]) {
+        test(`attaches and submits a tab when its content URL is returned ${variant}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    'omnibar.tabContentUrl': contentUrl,
+                },
+            });
+            await omnibar.ready();
+
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(omnibar.tabChip()).toHaveCount(1);
+            await omnibar.types({ mode: 'ai', value: 'compare these' });
+            await omnibar.submitChat();
+
+            const params = await omnibar.lastSubmitChatParams();
+            expect(params.chat).toBe('compare these');
+            expect(params.pageContext).toEqual([
+                expect.objectContaining({ tabId: 'tab-2', title: 'Starbucks Coffee Company', url: contentUrl }),
+            ]);
         });
-        await omnibar.ready();
-
-        await omnibar.attachTab('Starbucks Coffee Company');
-
-        await expect(omnibar.tabChip()).toHaveCount(1);
-
-        await omnibar.types({ mode: 'ai', value: 'compare these' });
-        await omnibar.submitChat();
-
-        const params = await omnibar.lastSubmitChatParams();
-        expect(params.chat).toBe('compare these');
-        expect(params.pageContext).toHaveLength(1);
-        expect(params.pageContext?.[0].tabId).toBe('tab-2');
-        expect(params.pageContext?.[0].title).toBe('Starbucks Coffee Company');
-    });
+    }
 
     for (const nativeRejects of [true, false]) {
         test(`shows the plan file size error for an oversized Windows PDF tab (native rejects: ${nativeRejects})`, async ({
@@ -300,6 +308,31 @@ test.describe('omnibar tab attachment', () => {
             await expect(omnibar.fileChip()).toHaveCount(0);
         });
     }
+
+    test('attaches and submits a PDF tab when native returns a different URL', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const contentUrl = 'https://example.com/document.pdf#page=2';
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': PDF_BYTES.toString('base64'),
+                'omnibar.tabContentUrl': contentUrl,
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await omnibar.submitChat();
+
+        const { pageContext } = await omnibar.lastSubmitChatParams();
+        expect(pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', url: contentUrl, mimeType: 'application/pdf' })]);
+    });
 
     test('counts Windows PDF tabs and picked files against the same plan cap', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);

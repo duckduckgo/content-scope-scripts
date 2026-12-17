@@ -766,6 +766,8 @@ export function omnibarMockTransport() {
                         return { pageContext: null, error: 'fileTooLarge' };
                     }
                     const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
+                    const contentUrl = params.get('omnibar.tabContentUrl');
+                    if (pageContext && contentUrl) pageContext.url = contentUrl;
                     if (pageContext && params.get('omnibar.pdfTabs')?.split(',').includes(msg.params.tabId)) {
                         const size = Number(params.get('omnibar.pdfTabBytes')) || 0;
                         const data = params.get('omnibar.pdfTabData') ?? btoa('x'.repeat(size));
