@@ -170,19 +170,25 @@ test.describe('omnibar tab attachment', () => {
     });
 
     for (const platformName of /** @type {const} */ (['windows', 'macos'])) {
-        test(`removes a closed tab from the ${platformName} draft and submission after a visibility refetch`, async ({
-            page,
-        }, workerInfo) => {
+        test(`skips an empty ${platformName} submission when its only tab closes during the read`, async ({ page }, workerInfo) => {
             const { ntp, omnibar } = setup(page, workerInfo);
+            await page.clock.install();
             await ntp.reducedMotion();
             await ntp.openPage({
                 platformName,
-                additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.selectedModelId': 'openai_gpt-oss-120b' },
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    'omnibar.tabReadDelay': '10000',
+                },
             });
             await omnibar.ready();
             await omnibar.attachTab('Starbucks Coffee Company');
             await expect(omnibar.tabChip()).toHaveCount(1);
-            await omnibar.types({ mode: 'ai', value: 'keep this prompt' });
+            await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+            await omnibar.submitChat();
+            expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(0);
             await page.evaluate(() => {
                 const url = new URL(window.location.href);
                 url.searchParams.set('omnibar.noOpenTabs', 'true');
@@ -191,9 +197,13 @@ test.describe('omnibar tab attachment', () => {
             });
 
             await expect(omnibar.tabChip()).toHaveCount(0);
+            await page.clock.fastForward(10000);
+
+            await omnibar.types({ mode: 'ai', value: 'keep this prompt' });
             await omnibar.submitChat();
             const params = await omnibar.lastSubmitChatParams();
             expect(params.chat).toBe('keep this prompt');
+            expect(await ntp.mocks.outgoing({ names: ['omnibar_submitChat'] })).toHaveLength(1);
             expect(params.pageContext).toBeUndefined();
         });
     }
