@@ -94,3 +94,12 @@ test.describe('OmnibarService.getTabContent', () => {
         equal(await service.getTabContent('tab-broken'), null);
     });
 });
+
+test('requests native PDF inspection with unprefixed base64 and returns the result', async () => {
+    const response = { status: 'readable', pageCount: 2 };
+    const { ntp, calls } = createFakeNtp(response);
+    const service = new OmnibarService(ntp);
+
+    deepEqual(await service.inspectPdf('JVBERg=='), response);
+    deepEqual(calls, [{ name: 'omnibar_inspectPdf', params: { data: 'JVBERg==' } }]);
+});
