@@ -2,6 +2,7 @@ import ContentFeature from '../content-feature.js';
 import { isBeingFramed } from '../utils.js';
 import { classify } from './selection-tools/classify.js';
 import {
+    editorOffsets,
     isEditingFocused,
     isInCodeBlock,
     isInTopLayer,
@@ -43,6 +44,9 @@ export default class SelectionTools extends ContentFeature {
 
     /** @type {unknown[] | null} where the selection was when last reported, kept after it's cleared */
     _reportedEnds = null;
+
+    /** @type {unknown[] | null} editorOffsets of _reportedEnds, taken while its nodes were in the editor */
+    _reportedOffsets = null;
 
     /** The selection has left _reportedEnds since, even if it's back: collapsing and selecting the same text selects it again. */
     _selectionLeft = false;
@@ -191,7 +195,8 @@ export default class SelectionTools extends ContentFeature {
      * @param {unknown[]} ends
      */
     _noteSelectionLeft(ends) {
-        if (this._reportedEnds && !sameEnds(ends, this._reportedEnds)) this._selectionLeft = true;
+        // Once left, checking again could only cost a walk over the editor's text.
+        if (this._reportedEnds && !this._selectionLeft && !this._isReported(ends, this._reportedEnds)) this._selectionLeft = true;
     }
 
     /**
@@ -200,10 +205,23 @@ export default class SelectionTools extends ContentFeature {
      */
     _nextSelectionId() {
         const ends = selectionEnds();
-        if (this._selectionLeft || !this._reportedEnds || !sameEnds(ends, this._reportedEnds)) this._selectionId++;
+        if (this._selectionLeft || !this._reportedEnds || !this._isReported(ends, this._reportedEnds)) this._selectionId++;
         this._reportedEnds = ends;
+        this._reportedOffsets = editorOffsets(ends);
         this._selectionLeft = false;
         return this._selectionId;
+    }
+
+    /**
+     * Whether the selection is where it was last reported: at the same ends, or over the same characters of the same
+     * editor, as after the editor's Bold button rewraps the selected text in new nodes.
+     * @param {unknown[]} ends
+     * @param {unknown[]} reportedEnds
+     */
+    _isReported(ends, reportedEnds) {
+        if (sameEnds(ends, reportedEnds)) return true;
+        const offsets = this._reportedOffsets && editorOffsets(ends);
+        return offsets !== null && this._reportedOffsets !== null && sameEnds(offsets, this._reportedOffsets);
     }
 
     /**

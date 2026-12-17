@@ -114,6 +114,39 @@ function boxOf(page, selector) {
     });
 }
 
+/**
+ * Adds a rich-text editor holding `text`, with a Bold button that keeps the selection as editors' buttons do.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} text
+ */
+async function addEditor(page, text) {
+    await page.evaluate((text) => {
+        const editor = document.createElement('div');
+        editor.id = 'editor';
+        editor.contentEditable = 'true';
+        editor.textContent = text;
+        const bold = document.createElement('button');
+        bold.id = 'bold';
+        bold.type = 'button';
+        bold.textContent = 'Bold';
+        bold.addEventListener('mousedown', (event) => event.preventDefault());
+        bold.addEventListener('click', () => document.execCommand('bold'));
+        document.body.prepend(editor, bold);
+    }, text);
+}
+
+/**
+ * Puts the caret in the editor's text at `offset`.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} offset
+ */
+async function placeCaret(page, offset) {
+    await page.locator('#editor').evaluate((editor, offset) => {
+        editor.focus();
+        window.getSelection()?.collapse(editor.firstChild, offset);
+    }, offset);
+}
+
 const anyRect = { left: expect.any(Number), top: expect.any(Number), right: expect.any(Number), bottom: expect.any(Number) };
 
 test.describe('selectionTools', () => {
@@ -469,6 +502,42 @@ test.describe('selectionTools', () => {
         const second = await lastSent(collector, 'selectionChanged');
         expect(second.text).toBe(first.text);
         expect(second.selectionId).not.toBe(first.selectionId);
+    });
+
+    test('gives a new id to the same text selected over another range in an editor', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await addEditor(page, 'hellohello');
+        await placeCaret(page, 5);
+        await page.keyboard.press('Shift+End');
+        const first = await reportedWith(collector, 'hello');
+        await settle(page);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        await page.keyboard.press('Shift+Home');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports);
+        expect(await page.evaluate(() => window.getSelection()?.getRangeAt(0).startOffset)).toBe(0);
+        const second = await lastSent(collector, 'selectionChanged');
+        expect(second.text).toBe(first.text);
+        expect(second.selectionId).not.toBe(first.selectionId);
+    });
+
+    test('keeps the id when an editor button reformats the selected text', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await addEditor(page, 'Make these words bold please');
+        await placeCaret(page, 5);
+        for (let i = 0; i < 'these words'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+        const first = await reportedWith(collector, 'these words');
+        await settle(page);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        await page.locator('#bold').click();
+        // The editor wrapped the selected text in new nodes, and kept it selected.
+        await expect(page.locator('#editor b')).toHaveText('these words');
+        expect(await page.evaluate(() => String(window.getSelection()))).toBe('these words');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports);
+        await page.keyboard.press('Shift');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports + 1);
+        for (const report of (await sent(collector, 'selectionChanged')).slice(reports)) {
+            expect(report).toMatchObject({ text: first.text, selectionId: first.selectionId });
+        }
     });
 
     test('gives a new id to the same word selected again', async ({ page }, testInfo) => {

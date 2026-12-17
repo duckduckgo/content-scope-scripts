@@ -574,6 +574,27 @@ export function selectionEnds() {
 }
 
 /**
+ * Where ends from selectionEnds fall in their editor's text: the editing host and the character offsets of the start
+ * and end. These outlast an editor's formatting, which replaces the selected nodes and keeps the same text selected.
+ * Null outside an editor, where pages don't rewrap the selection and counting from the start of the page would cost a
+ * walk over its text.
+ * @param {unknown[]} ends
+ * @returns {unknown[] | null}
+ */
+export function editorOffsets(ends) {
+    if (ends.length !== 4) return null;
+    const [startNode, startOffset, endNode, endOffset] = /** @type {[Node, number, Node, number]} */ (ends);
+    const host = editingHostOf(elementOf(startNode));
+    if (!host || !host.contains(endNode)) return null;
+    const before = document.createRange();
+    before.setStart(host, 0);
+    before.setEnd(startNode, startOffset);
+    const start = before.toString().length;
+    before.setEnd(endNode, endOffset);
+    return [host, start, before.toString().length];
+}
+
+/**
  * Whether focus is somewhere the user edits text, where select-all takes only that text rather than the whole page.
  */
 export function isEditingFocused() {
