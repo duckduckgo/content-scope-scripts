@@ -766,6 +766,8 @@ export function omnibarMockTransport() {
                         return { pageContext: null, error: 'fileTooLarge' };
                     }
                     const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
+                    const contentUrl = params.get('omnibar.tabContentUrl');
+                    if (pageContext && contentUrl) pageContext.url = contentUrl;
                     return {
                         pageContext:
                             pageContext && params.get('omnibar.navigatedTab') === msg.params.tabId
