@@ -1117,6 +1117,8 @@ export class WebCompat extends ContentFeature {
      * Without one, a page that uses the Payment Request API fails with a `ReferenceError`.
      *
      * This adds a minimal `PaymentRequest` just before the SDK script runs, so the SDK routes Apple Pay to its own flow.
+     * It also adds `PaymentRequestUpdateEvent`, which the SDK constructs when the user changes the card, coupon code,
+     * shipping contact or shipping method on the iPhone.
      * For any other payment method, `show()` rejects with `NotSupportedError`, as a browser does for a method it doesn't support.
      * Pages that don't load the SDK keep their `window` unchanged.
      */
@@ -1162,6 +1164,22 @@ export class WebCompat extends ContentFeature {
             };
             // @ts-expect-error The shim implements only the part of PaymentRequest that Apple's SDK and pages use
             this.shimInterface('PaymentRequest', MyPaymentRequest, {
+                disallowConstructor: false,
+                allowConstructorCall: false,
+                wrapToString: true,
+            });
+
+            if ('PaymentRequestUpdateEvent' in globalThis) {
+                return;
+            }
+            // Apple's SDK sets its own updateWith on each event it constructs, so the default only needs to exist.
+            const MyPaymentRequestUpdateEvent = class extends Event {
+                /**
+                 * @param {Promise<PaymentDetailsUpdate> | PaymentDetailsUpdate} _detailsPromise
+                 */
+                updateWith(_detailsPromise) {}
+            };
+            this.shimInterface('PaymentRequestUpdateEvent', MyPaymentRequestUpdateEvent, {
                 disallowConstructor: false,
                 allowConstructorCall: false,
                 wrapToString: true,

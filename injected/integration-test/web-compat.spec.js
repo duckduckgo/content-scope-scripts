@@ -1121,9 +1121,10 @@ test.describe('Viewport fixes', () => {
 });
 
 test.describe('Apple Pay Payment Request API support', () => {
-    // Chromium has a native PaymentRequest; remove it to match WebKit without native Apple Pay.
+    // Chromium has a native PaymentRequest and PaymentRequestUpdateEvent; remove them to match WebKit without native Apple Pay.
     const removePaymentRequestScript = `
         delete window.PaymentRequest
+        delete window.PaymentRequestUpdateEvent
     `;
     const enabledConfig = {
         site: { enabledFeatures: ['webCompat'] },
@@ -1185,6 +1186,37 @@ test.describe('Apple Pay Payment Request API support', () => {
         expect(afterInlineScript).toEqual('undefined');
     });
 
+    test('adds PaymentRequestUpdateEvent that the Apple Pay SDK can construct', async ({ page }) => {
+        await gotoAndWait(page, '/blank.html', enabledConfig, removePaymentRequestScript);
+        expect(await page.evaluate(() => typeof window.PaymentRequestUpdateEvent)).toEqual('undefined');
+        await page.evaluate(addScriptAndReadPaymentRequest, 'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js');
+
+        const result = await page.evaluate(() => {
+            // Constructs and updates the event the way Apple's SDK does when the user picks a card on the iPhone.
+            const event = new window.PaymentRequestUpdateEvent('paymentmethodchange');
+            let updatedWith = null;
+            event.updateWith = (details) => {
+                updatedWith = details;
+            };
+            event.updateWith({ total: { label: 'Total', amount: { currency: 'USD', value: '2.00' } } });
+            return {
+                type: event.type,
+                isEvent: event instanceof Event,
+                hasDefaultUpdateWith: typeof window.PaymentRequestUpdateEvent.prototype.updateWith,
+                updatedWith,
+                toString: window.PaymentRequestUpdateEvent.toString(),
+            };
+        });
+
+        expect(result).toEqual({
+            type: 'paymentmethodchange',
+            isEvent: true,
+            hasDefaultUpdateWith: 'function',
+            updatedWith: { total: { label: 'Total', amount: { currency: 'USD', value: '2.00' } } },
+            toString: 'function PaymentRequestUpdateEvent() { [native code] }',
+        });
+    });
+
     test('does nothing when the setting is disabled', async ({ page }) => {
         await gotoAndWait(
             page,
@@ -1198,6 +1230,7 @@ test.describe('Apple Pay Payment Request API support', () => {
             'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js',
         );
         expect(afterSDK).toEqual('undefined');
+        expect(await page.evaluate(() => typeof window.PaymentRequestUpdateEvent)).toEqual('undefined');
     });
 
     test('the added PaymentRequest rejects show() as an unsupported payment method', async ({ page }) => {
