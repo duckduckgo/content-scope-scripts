@@ -1,5 +1,6 @@
 import { h, Fragment } from 'preact';
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useMediaQuery } from '../../../../../shared/hooks/useMediaQuery.js';
 import cn from 'classnames';
 import { DismissButton } from '../../components/DismissButton';
 import { ChevronSmall, InfoIcon, ShieldCheckIcon } from '../../components/Icons';
@@ -391,24 +392,33 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
         messageTooLong: t('omnibar_attachmentMessageTooLong'),
         fileTooManyPages: t('omnibar_attachmentFileTooManyPages', { limit: String(fileState.maxPagesPerFile) }),
         fileUnreadable: t('omnibar_attachmentFileUnreadable'),
+        fileEncrypted: t('omnibar_attachmentFileEncrypted'),
         fileUnsupported: supportedTypes
             ? t('omnibar_attachmentFileUnsupported', { types: supportedTypes })
             : t('omnibar_attachmentFileUnsupportedGeneric'),
         attachmentsUnavailable: t('omnibar_featureUnavailable'),
     };
-    /** @type {NoticePresentation[]} */
+    const errorMessage = error ? messages[error.id] : undefined;
+    const [lastErrorMessage, setLastErrorMessage] = useState(errorMessage);
+    const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    useLayoutEffect(() => {
+        if (errorMessage !== undefined || reducedMotion) setLastErrorMessage(errorMessage);
+    }, [errorMessage, reducedMotion]);
+    const exiting = !error && !reducedMotion && lastErrorMessage !== undefined;
+
     const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
-    const requiredNotices = !hasBlockingError && regularNotices[0]?.type === 'required' ? regularNotices : [];
+    const requiredNotices = regularNotices[0]?.type === 'required' && !hasBlockingError ? regularNotices : [];
     /** @type {NoticePresentation[]} */
     const notices = error
-        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: messages[error.id], secondaryText: null }]
+        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: errorMessage, secondaryText: null }]
         : regularNotices;
-    const topType = notices[0]?.type;
+    const topType = notices[0]?.type ?? (exiting ? 'action' : undefined);
 
     // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.
     const drawerRef = useReservedHeight(topType === 'required' || (reserveSpace && topType !== undefined), onReservedHeightChange);
 
-    const isRevealed = topType !== undefined && (revealed || topType !== 'informational');
+    const showNotices = topType !== undefined && (revealed || topType !== 'informational');
+    const isRevealed = showNotices || exiting;
     const { tabReadError, markTabReadErrorVisible } = tabAttachments;
     const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
     useEffect(() => {
@@ -417,7 +427,7 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
 
     const [shownAtMount] = useState(isRevealed);
 
-    const launcherPromoVisible = isRevealed && launcherPromo !== null && notices.includes(launcherPromo);
+    const launcherPromoVisible = showNotices && launcherPromo !== null && notices.includes(launcherPromo);
     useEffect(() => {
         if (launcherPromoVisible) launcherPromoShown();
         launcherPromoVisibleRef.current = launcherPromoVisible;
@@ -442,9 +452,29 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = 
             onMouseDown={keepComposerFocus}
         >
             <div class={styles.card}>
-                {notices.map((presentation, index) => (
-                    <NoticeRow key={index} presentation={presentation} />
-                ))}
+                {showNotices && notices.map((presentation, index) => <NoticeRow key={index} presentation={presentation} />)}
+                {exiting && (
+                    <div
+                        class={styles.exitingError}
+                        aria-hidden="true"
+                        data-notice-exiting=""
+                        onAnimationEnd={(event) => {
+                            if (event.target === event.currentTarget) setLastErrorMessage(undefined);
+                        }}
+                    >
+                        <div class={styles.exitingErrorClip}>
+                            <NoticeRow
+                                presentation={{
+                                    type: 'action',
+                                    icon: 'alert',
+                                    isError: true,
+                                    message: lastErrorMessage,
+                                    secondaryText: null,
+                                }}
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

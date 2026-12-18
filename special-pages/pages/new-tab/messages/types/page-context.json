@@ -20,6 +20,14 @@
     "favicon": {
       "$ref": "./favicon.json"
     },
+    "mimeType": {
+      "description": "MIME type of the document when native returns binary page context",
+      "type": "string"
+    },
+    "data": {
+      "description": "Base64-encoded document bytes when native returns binary page context",
+      "type": "string"
+    },
     "content": {
       "description": "Markdown-formatted extracted page content. Empty string is allowed for pages with no extractable content.",
       "type": "string"
@@ -31,14 +39,6 @@
     "fullContentLength": {
       "description": "The unbounded length of the source content, before any truncation. Useful for surfacing truncation indicators in the UI.",
       "type": "number"
-    },
-    "mimeType": {
-      "description": "MIME type of the tab's document when the tab shows a file, such as \"application/pdf\". Sent together with `data`.",
-      "type": "string"
-    },
-    "data": {
-      "description": "Base64-encoded bytes of the tab's document when the tab shows a file. Sent together with `mimeType`.",
-      "type": "string"
     }
   }
 }

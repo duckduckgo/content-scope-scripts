@@ -45,10 +45,9 @@ export function NextStepsListConsumer() {
     const useRebrandAssets = useNewTabPageRebranding();
 
     if (state.status === 'ready' && state.data.content && state.data.content.length > 0) {
-        // Filter to only known IDs (skip unknown ones), and skip the install card when its title's placeholders can't be filled
+        // Filter to only known IDs (skip unknown ones), and skip the install card when its summary's placeholder can't be filled
         const items = state.data.content.filter(
-            (x) =>
-                x.id in variants && (x.id !== 'passwordManagerInstall' || (x.replacements?.extensionName && x.replacements?.browserName)),
+            (x) => x.id in variants && (x.id !== 'passwordManagerInstall' || x.replacements?.extensionName),
         );
 
         // If no known items, don't render

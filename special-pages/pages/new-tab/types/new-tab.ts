@@ -1501,6 +1501,14 @@ export interface PageContext {
   url: string;
   favicon: Favicon;
   /**
+   * MIME type of the document when native returns binary page context
+   */
+  mimeType?: string;
+  /**
+   * Base64-encoded document bytes when native returns binary page context
+   */
+  data?: string;
+  /**
    * Markdown-formatted extracted page content. Empty string is allowed for pages with no extractable content.
    */
   content?: string;
@@ -1512,14 +1520,6 @@ export interface PageContext {
    * The unbounded length of the source content, before any truncation. Useful for surfacing truncation indicators in the UI.
    */
   fullContentLength?: number;
-  /**
-   * MIME type of the tab's document when the tab shows a file, such as "application/pdf". Sent together with `data`.
-   */
-  mimeType?: string;
-  /**
-   * Base64-encoded bytes of the tab's document when the tab shows a file. Sent together with `mimeType`.
-   */
-  data?: string;
 }
 /**
  * File attached to a Duck.ai prompt. Shape mirrors Duck.ai's `NativePromptFile` input so native forwards entries unchanged.

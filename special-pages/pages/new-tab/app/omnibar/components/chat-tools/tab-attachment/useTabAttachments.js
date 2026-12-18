@@ -1,7 +1,10 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { OmnibarContext } from '../../OmnibarProvider';
+import { OmnibarContext, useOmnibarService } from '../../OmnibarProvider';
 import { TabAttachments } from '../../PersistentOmnibarValuesProvider';
 import { OpenTabsContext } from './OpenTabsProvider';
+import { base64ByteLength } from '../attachments/attachmentText.js';
+import { inspectPdfAttachment } from '../file-attachment/inspectPdfAttachment.js';
+import { MAX_FILES, MAX_FILE_SIZE_MB, MAX_PDF_PAGES } from '../file-attachment/useFileAttachments.js';
 import { ATTACHMENT_ERROR_DURATION } from '../attachments/attachmentErrors';
 
 const { useStateWithLocalPersistence } = TabAttachments;
@@ -9,21 +12,26 @@ const { useStateWithLocalPersistence } = TabAttachments;
 /**
  * @typedef {import('../../../../../types/new-tab.js').TabMetadata} TabMetadata
  * @typedef {import('../../../../../types/new-tab.js').PageContext} PageContext
- * @typedef {import('../file-attachment/useFileAttachments').FileError} FileError
  * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
- * @typedef {TabMetadata & { addedAtRelative: number, pdfData?: string }} AttachedTab `pdfData` is set once a PDF tab passes the file checks.
- * @typedef {'pageRead' | 'pageFileTooLarge'} TabReadError
- * @typedef {{ url: string, checksPdfs: boolean, promise: Promise<PageContext | null | undefined> }} TabRead
- * @typedef {{ validatePdf: (data: string) => Promise<FileError | null>, reportFileError: (error: FileError) => void }} PdfChecks
+ * `pdfData` holds the bytes of a tab that shows a PDF, once its read passed the file checks.
+ * @typedef {TabMetadata & { addedAtRelative: number, pdfData?: string }} AttachedTab
+ * @typedef {'pageRead' | 'pageFileTooLarge' | NonNullable<Awaited<ReturnType<typeof inspectPdfAttachment>>>} TabReadError
+ * @typedef {{ url: string, promise: Promise<PageContext | null | undefined> }} TabRead
  */
 
-/**
- * @param {string|null|undefined} tabId
- * @param {number} [maxTabs]
- * @param {PdfChecks | null} [pdfChecks] - when set, a PDF tab is checked and shown like a picked PDF file.
- */
-export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdfChecks = null) {
-    const { getTabContent } = useContext(OmnibarContext);
+/** @param {PageContext} pageContext */
+function isPdfPageContext(pageContext) {
+    return pageContext.mimeType === 'application/pdf';
+}
+
+/** @param {string|null|undefined} tabId @param {number} [maxTabs] */
+export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
+    const service = useOmnibarService();
+    const { getTabContent, state } = useContext(OmnibarContext);
+    const fileLimits = state.config?.attachmentLimits?.files;
+    const maxFileSizeMB = fileLimits?.maxFileSizeMB ?? MAX_FILE_SIZE_MB;
+    const maxPagesPerFile = fileLimits?.maxPagesPerFile ?? MAX_PDF_PAGES;
+    const maxFiles = fileLimits?.maxPerConversation ?? MAX_FILES;
     const { openTabs, hasFetched } = useContext(OpenTabsContext);
     const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence(tabId);
     const reads = useRef(/** @type {Map<string, TabRead>} */ (new Map())).current;
@@ -31,22 +39,17 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdf
     latestAttachedEntries.current = attachedEntries;
     const openUrls = useRef(/** @type {Map<string, string>} */ (new Map()));
     openUrls.current = new Map(openTabs.map((tab) => [tab.tabId, tab.url]));
+    const pdfReads = useRef(/** @type {WeakMap<TabRead, string>} */ (new WeakMap())).current;
+    const [, updatePdfCount] = useState(0);
     const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError } | null} */ (null));
     const [shownTabReadError, markTabReadErrorVisible] = useState(/** @type {object | null} */ (null));
-    const [pdfReads, setPdfReads] = useState(/** @type {Record<string, { url: string, data: string }>} */ ({}));
-    const checksPdfs = pdfChecks !== null;
 
-    /** @type {AttachedTab[]} */
     const attachedTabs = useMemo(() => {
         return attachedEntries.flatMap((entry) => {
             const tab = openTabs.find((tab) => tab.tabId === entry.tabId);
-            if (!tab) return [];
-            const pdf = pdfReads[tab.tabId];
-            // A tab that navigated away from its PDF stays a webpage until its new read lands.
-            const pdfData = checksPdfs && pdf?.url === tab.url ? pdf.data : undefined;
-            return [{ ...tab, addedAtRelative: entry.addedAtRelative, pdfData }];
+            return tab ? [{ ...tab, addedAtRelative: entry.addedAtRelative }] : [];
         });
-    }, [attachedEntries, openTabs, pdfReads, checksPdfs]);
+    }, [attachedEntries, openTabs]);
 
     // Start the timer on first display and keep it running while the drawer is hidden.
     useLayoutEffect(() => {
@@ -65,65 +68,64 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdf
         [reads],
     );
 
-    /** @param {string} id */
+    /**
+     * @param {string} id
+     * @returns {Promise<{ pageContext: PageContext } | { pageContext: null, errorId: TabReadError }>}
+     */
     const readTab = async (id) => {
         try {
-            return await getTabContent(id);
+            const { pageContext, error } = await getTabContent(id);
+            if (error === 'fileTooLarge') return { pageContext: null, errorId: 'pageFileTooLarge' };
+            if (!pageContext) return { pageContext: null, errorId: 'pageRead' };
+            if (isPdfPageContext(pageContext)) {
+                if (!pageContext.data) return { pageContext: null, errorId: 'fileUnreadable' };
+                if (base64ByteLength(pageContext.data) > maxFileSizeMB * 1024 * 1024) {
+                    return { pageContext: null, errorId: 'pageFileTooLarge' };
+                }
+                const rejection = await inspectPdfAttachment(pageContext.data, maxPagesPerFile, service);
+                if (rejection) return { pageContext: null, errorId: rejection };
+            }
+            if (!pageContext.content?.trim() && !(pageContext.data && pageContext.mimeType)) {
+                return { pageContext: null, errorId: 'pageRead' };
+            }
+            return { pageContext };
         } catch (err) {
             console.error('omnibar_getTabContent failed', err);
-            return { pageContext: null };
+            return { pageContext: null, errorId: 'pageRead' };
         }
     };
 
     /** @param {string} id @param {string} url @returns {TabRead} */
     const ensureRead = (id, url) => {
         const existing = reads.get(id);
-        // Re-read when PDF checks were switched on or off since this read, so its result matches what the UI counts.
-        if (existing?.url === url && existing.checksPdfs === checksPdfs) return existing;
-
-        const isStale = () =>
-            reads.get(id) !== read ||
-            openUrls.current.get(id) !== url ||
-            !latestAttachedEntries.current?.some((entry) => entry.tabId === id);
-        const detach = () => setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
+        if (existing?.url === url) return existing;
 
         /** @returns {TabRead['promise']} */
         const finishRead = async () => {
-            const { pageContext, error } = await readTab(id);
-            if (isStale()) return undefined;
-            if (error !== 'fileTooLarge' && pageContext) {
-                const { content, data, mimeType } = pageContext;
-                if (pdfChecks && data && mimeType === 'application/pdf') {
-                    const fileError = await pdfChecks.validatePdf(data);
-                    if (isStale()) return undefined;
-                    if (fileError) {
-                        detach();
-                        pdfChecks.reportFileError(fileError);
-                        return null;
-                    }
-                    setPdfReads((prev) => ({ ...prev, [id]: { url, data } }));
-                }
-                if (content?.trim() || (data && mimeType)) return { ...pageContext, tabId: id };
+            const result = await readTab(id);
+            if (
+                reads.get(id) !== read ||
+                openUrls.current.get(id) !== url ||
+                !latestAttachedEntries.current?.some((entry) => entry.tabId === id)
+            ) {
+                return undefined;
             }
-
-            detach();
-            setTabReadError({ id: error === 'fileTooLarge' ? 'pageFileTooLarge' : 'pageRead' });
-            return null;
+            if (result.pageContext === null) {
+                setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
+                setTabReadError({ id: result.errorId });
+                return null;
+            }
+            if (isPdfPageContext(result.pageContext) && result.pageContext.data) {
+                pdfReads.set(read, result.pageContext.data);
+                updatePdfCount((revision) => revision + 1);
+            }
+            return { ...result.pageContext, tabId: id };
         };
         /** @type {TabRead} */
-        const read = { url, checksPdfs, promise: finishRead() };
+        const read = { url, promise: finishRead() };
         reads.set(id, read);
         return read;
     };
-
-    // Drop the bytes of PDF tabs that are no longer attached.
-    useLayoutEffect(() => {
-        const visibleIds = new Set(attachedTabs.map((tab) => tab.tabId));
-        setPdfReads((prev) => {
-            const kept = Object.entries(prev).filter(([id]) => visibleIds.has(id));
-            return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
-        });
-    }, [attachedTabs]);
 
     // Persisted open tabs can be stale when the NTP remounts. Restore against the first fresh list.
     useLayoutEffect(() => {
@@ -167,8 +169,11 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdf
         setAttachedEntries([]);
     }, [setAttachedEntries]);
 
-    /** @returns {Promise<{pageContext: PageContext[]} | null | undefined>} Null denotes a visible error or warning. */
-    const getTabsForSubmission = async () => {
+    /**
+     * @param {number} fileCount Number of picked files included in this submission.
+     * @returns {Promise<{pageContext: PageContext[]} | null | undefined>} Null denotes a visible error or warning.
+     */
+    const getTabsForSubmission = async (fileCount) => {
         const orderedTabs = [...attachedTabs].sort((a, b) => a.addedAtRelative - b.addedAtRelative);
         while (latestAttachedEntries.current === attachedEntries) {
             const pending = orderedTabs.flatMap(({ tabId: id }) => {
@@ -189,13 +194,24 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY, pdf
                 pageContext.push(context);
             }
             // A tab navigated while we were reading. Retry against the current URL.
-            if (pageContext.length === current.length) return { pageContext };
+            if (pageContext.length !== current.length) continue;
+            if (fileCount + pageContext.filter(isPdfPageContext).length > maxFiles) return null;
+            return { pageContext };
         }
         return undefined;
     };
 
+    /** @type {AttachedTab[]} */
+    const attachedTabsWithPdfData = attachedTabs.map((tab) => {
+        const read = reads.get(tab.tabId);
+        const pdfData = read?.url === tab.url ? pdfReads.get(read) : undefined;
+        return pdfData ? { ...tab, pdfData } : tab;
+    });
+    const pdfTabCount = attachedTabsWithPdfData.filter((tab) => tab.pdfData).length;
+
     return {
-        attachedTabs,
+        attachedTabs: attachedTabsWithPdfData,
+        pdfTabCount,
         isAttached,
         removeTab,
         toggleTab,

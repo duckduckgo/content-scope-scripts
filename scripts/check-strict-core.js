@@ -115,7 +115,6 @@ const CORE_FILES = new Set([
     'injected/src/features/google-rejected.js',
     'injected/src/features/page-observer.js',
     'injected/src/features/print.js',
-    'injected/src/features/admiral-stub.js',
     'injected/src/features/referrer.js',
     'injected/src/features/tracker-protection.js',
     'injected/src/features/tracker-protection/tracker-resolver.js',

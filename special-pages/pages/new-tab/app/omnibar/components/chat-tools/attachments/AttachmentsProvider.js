@@ -22,7 +22,6 @@ import { useTabAttachments } from '../tab-attachment/useTabAttachments';
  *   screenshotCapture: ReturnType<typeof useScreenshotCapture>,
  *   errors: ReturnType<typeof useAttachmentErrors>,
  *   hasBlockingError: boolean,
- *   exceedsFileLimit: (fileCount: number, pageContext: PageContext[]) => boolean,
  *   canAttachImages: boolean,
  *   canAttachFiles: boolean,
  *   canAttachTabs: boolean,
@@ -32,8 +31,6 @@ import { useTabAttachments } from '../tab-attachment/useTabAttachments';
  *   tabId: string|null|undefined,
  * }} AttachmentsContextValue
  */
-
-/** @typedef {import('../../../../../types/new-tab.js').PageContext} PageContext */
 
 /** @type {import('preact').Context<AttachmentsContextValue|null>} */
 const AttachmentsContext = createContext(null);
@@ -62,9 +59,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         attachmentsUnavailable,
     });
     const textPastedState = useTextPasted({ tabId });
-    const pdfInspectionEnabled = state.config?.enablePdfInspection === true;
-    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached, pdfInspectionEnabled ? fileState : null);
-    const pdfTabCount = tabAttachments.attachedTabs.filter((tab) => tab.pdfData).length;
+    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
 
     const screenshotCapture = useScreenshotCapture({ imageState });
     const canAttachImages = (selectedModel?.supportsImageUpload ?? false) || imageGenerationActive;
@@ -81,9 +76,11 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         maxCharacters: generalPromptLimit,
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
+    const pickedFileCount = canAddFiles ? fileState.attachedFiles.length : 0;
+    const pdfTabCount = canAttachTabs ? tabAttachments.pdfTabCount : 0;
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
-        { id: 'fileLimit', active: canAddFiles && fileState.attachedFiles.length + pdfTabCount > fileState.maxFiles },
+        { id: 'fileLimit', active: pickedFileCount + pdfTabCount > fileState.maxFiles },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
         {
             id: 'promptLength',
@@ -108,6 +105,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
         { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
         { id: 'fileUnreadable', active: fileState.fileErrors.fileUnreadable ?? null },
+        { id: 'fileEncrypted', active: fileState.fileErrors.fileEncrypted ?? null },
         {
             id: 'fileUnsupported',
             active: (!imageGenerationActive && fileState.hasUnsupportedFiles) || fileState.fileErrors.fileUnsupported || null,
@@ -125,14 +123,6 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         { id: 'screenshot', active: screenshotCapture.captureError },
     ]);
     const hasBlockingError = errors.some((error) => error.active === true);
-    // Send is not blocked while a PDF tab is checked, so the submit path re-checks the limit with the tabs it read.
-    /** @type {AttachmentsContextValue['exceedsFileLimit']} */
-    const exceedsFileLimit = (fileCount, pageContext) => {
-        const pdfTabs = pdfInspectionEnabled
-            ? pageContext.filter((context) => context.mimeType === 'application/pdf' && context.data).length
-            : 0;
-        return canAddFiles && fileCount + pdfTabs > fileState.maxFiles;
-    };
     return (
         <AttachmentsContext.Provider
             value={{
@@ -144,7 +134,6 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
                 screenshotCapture,
                 errors,
                 hasBlockingError,
-                exceedsFileLimit,
                 canAttachImages,
                 canAttachFiles,
                 canAttachTabs,
