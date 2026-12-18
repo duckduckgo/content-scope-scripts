@@ -4,7 +4,7 @@
  */
 import ContentFeature from '../content-feature.js';
 // eslint-disable-next-line no-redeclare
-import { URL } from '../captured-globals.js';
+import { URL, Map as CapturedMap, getOwnPropertyDescriptor } from '../captured-globals.js';
 import { DDGProxy, DDGReflect } from '../utils.js';
 import { wrapToString, wrapFunction } from '../wrapper-utils.js';
 /**
@@ -1250,6 +1250,8 @@ export class WebCompat extends ContentFeature {
             /** @type {import('../types/web-compat.js').ApplePayPaymentStartedParams['api']} */
             let api = 'applePaySession';
 
+            let cancelReported = false;
+
             session.begin = wrapToString(function (/** @type {any[]} */ ...args) {
                 api = args[0] === 'payreqapi' ? 'paymentRequest' : 'applePaySession';
                 let result;
@@ -1260,6 +1262,7 @@ export class WebCompat extends ContentFeature {
                     notifyFinished({ api, result: 'error' });
                     throw e;
                 }
+                cancelReported = false;
                 notifyStarted({ api });
                 return result;
             }, begin);
@@ -1274,23 +1277,49 @@ export class WebCompat extends ContentFeature {
                 } catch {
                     // A page-controlled `status` getter can throw.
                 }
+                // A call that throws completed nothing, so it reports nothing.
+                const result = completePayment.apply(this, args);
+                // A retried payment completes more than once: with a failure, then with the final status.
                 notifyFinished({ api, result: succeeded ? 'success' : 'failure' });
-                return completePayment.apply(this, args);
+                return result;
             }, completePayment);
 
             // The SDK calls `oncancel` when the user closes the Apple Pay code, or the page aborts the session.
-            let onCancel = session.oncancel;
-            const notifyingOnCancel = function (/** @type {any[]} */ ...args) {
-                notifyFinished({ api, result: 'cancel' });
-                return onCancel.apply(this, args);
+            // Only an own writable data property is wrapped, as the SDK has today. If the SDK stores `oncancel` in
+            // any other way, wrapping it could hide the page's handler from the SDK, so it stays unchanged.
+            const descriptor = getOwnPropertyDescriptor(session, 'oncancel');
+            if (!descriptor || !('value' in descriptor) || !descriptor.writable || !descriptor.configurable) {
+                return;
+            }
+            let onCancel = descriptor.value;
+            // Each page handler gets its own wrapper that always calls that handler. A page that saves `oncancel` and
+            // calls it from its next handler then reaches its earlier handler, as it does without the wrapper.
+            const wrapperForHandler = new CapturedMap();
+            const handlerForWrapper = new CapturedMap();
+            /** @param {Function} handler */
+            const wrap = (handler) => {
+                let wrapper = wrapperForHandler.get(handler);
+                if (!wrapper) {
+                    wrapper = function (/** @type {any[]} */ ...args) {
+                        // A cancel passes through every wrapper of a handler chain, but is one cancel.
+                        if (!cancelReported) {
+                            cancelReported = true;
+                            notifyFinished({ api, result: 'cancel' });
+                        }
+                        return handler.apply(this, args);
+                    };
+                    wrapperForHandler.set(handler, wrapper);
+                    handlerForWrapper.set(wrapper, handler);
+                }
+                return wrapper;
             };
             Object.defineProperty(session, 'oncancel', {
                 configurable: true,
-                enumerable: true,
-                get: () => (typeof onCancel === 'function' ? notifyingOnCancel : onCancel),
+                enumerable: descriptor.enumerable,
+                get: () => (typeof onCancel === 'function' ? wrap(onCancel) : onCancel),
                 set: (value) => {
-                    // A page that reads `oncancel` and sets it back gets its own handler, not the wrapper twice.
-                    onCancel = value === notifyingOnCancel ? onCancel : value;
+                    // A wrapper that the page sets back stands for the page's own handler.
+                    onCancel = handlerForWrapper.get(value) ?? value;
                 },
             });
         };

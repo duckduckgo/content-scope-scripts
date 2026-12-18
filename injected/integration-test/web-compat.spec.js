@@ -1298,6 +1298,7 @@ test.describe('Apple Pay payment reporting', () => {
                     active = true;
                 };
                 this.completePayment = () => {
+                    if (!active) throw 'InvalidAccessError: The session is not active.';
                     active = false;
                     return 'completed';
                 };
@@ -1335,9 +1336,10 @@ test.describe('Apple Pay payment reporting', () => {
      * Loads the stub SDK the way a page loads Apple's SDK, and records what C-S-S sends to native.
      * @param {import('@playwright/test').Page} page
      * @param {object} config
+     * @param {string} sdk - the SDK script
      */
-    async function gotoAndLoadSDK(page, config = enabledConfig) {
-        await page.route(SDK_URL, (route) => route.fulfill({ contentType: 'text/javascript', body: STUB_SDK }));
+    async function gotoAndLoadSDK(page, config = enabledConfig, sdk = STUB_SDK) {
+        await page.route(SDK_URL, (route) => route.fulfill({ contentType: 'text/javascript', body: sdk }));
         await gotoAndWait(page, '/blank.html', config, removePaymentRequestScript);
         await page.evaluate(
             (src) =>
@@ -1467,6 +1469,88 @@ test.describe('Apple Pay payment reporting', () => {
         });
 
         expect(result).toEqual({ initial: null, afterSet: 'function', pageHandlerCalls: 1, afterReset: null });
+    });
+
+    test('calls each handler once and reports one cancel when the page chains oncancel handlers', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        const calls = await page.evaluate(() => {
+            const session = new /** @type {any} */ (window).ApplePaySession(3, {});
+            /** @type {string[]} */
+            const handlerCalls = [];
+            session.oncancel = () => handlerCalls.push('first');
+            const previous = session.oncancel;
+            session.oncancel = () => {
+                handlerCalls.push('second');
+                previous();
+            };
+            session.begin();
+            session.abort();
+            return handlerCalls;
+        });
+
+        expect(calls).toEqual(['second', 'first']);
+        expect(await notifyCalls(page)).toEqual([
+            { method: 'applePaySdkLoaded', params: {} },
+            { method: 'applePayPaymentStarted', params: { api: 'applePaySession' } },
+            { method: 'applePayPaymentFinished', params: { api: 'applePaySession', result: 'cancel' } },
+        ]);
+    });
+
+    test('reports nothing when completePayment throws', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        const thrown = await page.evaluate(() => {
+            try {
+                new /** @type {any} */ (window).ApplePaySession(3, {}).completePayment(0);
+                return null;
+            } catch (e) {
+                return e;
+            }
+        });
+
+        expect(thrown).toEqual('InvalidAccessError: The session is not active.');
+        expect(await notifyCalls(page)).toEqual([{ method: 'applePaySdkLoaded', params: {} }]);
+    });
+
+    test('leaves oncancel unchanged when the SDK stores it in an accessor', async ({ page }) => {
+        const accessorSDK = `(() => {
+            window.ApplePaySession = class {
+                #oncancel = null;
+                get oncancel() {
+                    return this.#oncancel;
+                }
+                set oncancel(value) {
+                    this.#oncancel = value;
+                }
+                constructor() {
+                    this.begin = () => {};
+                    this.completePayment = () => 'completed';
+                    this.abort = () => {
+                        if (this.#oncancel) this.#oncancel();
+                    };
+                }
+            };
+            window.ApplePaySession.STATUS_SUCCESS = 0;
+        })();`;
+        await gotoAndLoadSDK(page, enabledConfig, accessorSDK);
+
+        const result = await page.evaluate(() => {
+            const session = new /** @type {any} */ (window).ApplePaySession(3, {});
+            let pageHandlerCalls = 0;
+            session.oncancel = () => {
+                pageHandlerCalls++;
+            };
+            session.begin();
+            session.abort();
+            return { pageHandlerCalls, ownOncancel: Object.getOwnPropertyDescriptor(session, 'oncancel') ?? null };
+        });
+
+        expect(result).toEqual({ pageHandlerCalls: 1, ownOncancel: null });
+        expect(await notifyCalls(page)).toEqual([
+            { method: 'applePaySdkLoaded', params: {} },
+            { method: 'applePayPaymentStarted', params: { api: 'applePaySession' } },
+        ]);
     });
 
     test('reports nothing when the setting is disabled', async ({ page }) => {
