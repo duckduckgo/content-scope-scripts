@@ -1307,14 +1307,14 @@ export class WebCompat extends ContentFeature {
             const wrap = (handler) => {
                 let wrapper = wrapperForHandler.get(handler);
                 if (!wrapper) {
-                    wrapper = function (/** @type {any[]} */ ...args) {
+                    wrapper = wrapToString(function (/** @type {any[]} */ ...args) {
                         // A cancel passes through every wrapper of a handler chain, but is one cancel.
                         if (!cancelReported) {
                             cancelReported = true;
                             notifyFinished({ api, result: 'cancel' });
                         }
                         return handler.apply(this, args);
-                    };
+                    }, handler);
                     wrapperForHandler.set(handler, wrapper);
                     handlerForWrapper.set(wrapper, handler);
                 }

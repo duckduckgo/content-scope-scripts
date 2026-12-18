@@ -1456,19 +1456,21 @@ test.describe('Apple Pay payment reporting', () => {
             const session = new /** @type {any} */ (window).ApplePaySession(3, {});
             const initial = session.oncancel;
             let pageHandlerCalls = 0;
-            session.oncancel = () => {
+            const pageHandler = () => {
                 pageHandlerCalls++;
             };
+            session.oncancel = pageHandler;
             const afterSet = typeof session.oncancel;
+            const toStringMatches = session.oncancel.toString() === pageHandler.toString();
             // eslint-disable-next-line no-self-assign
             session.oncancel = session.oncancel;
             session.begin();
             session.abort();
             session.oncancel = null;
-            return { initial, afterSet, pageHandlerCalls, afterReset: session.oncancel };
+            return { initial, afterSet, toStringMatches, pageHandlerCalls, afterReset: session.oncancel };
         });
 
-        expect(result).toEqual({ initial: null, afterSet: 'function', pageHandlerCalls: 1, afterReset: null });
+        expect(result).toEqual({ initial: null, afterSet: 'function', toStringMatches: true, pageHandlerCalls: 1, afterReset: null });
     });
 
     test('calls each handler once and reports one cancel when the page chains oncancel handlers', async ({ page }) => {
