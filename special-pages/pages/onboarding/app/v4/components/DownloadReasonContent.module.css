@@ -1,0 +1,75 @@
+/* Two cards a row; an odd last card sits centred under the others */
+.reasons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--sp-2); /* 8px */
+    width: calc(340 * var(--px-in-rem));
+}
+
+.reason {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(5.833 * var(--px-in-rem));
+    width: calc(50% - var(--sp-1)); /* half, less half the 8px gap */
+    box-sizing: border-box;
+    padding: calc(14.583 * var(--px-in-rem)) calc(11.667 * var(--px-in-rem));
+    border: 1px solid transparent;
+    border-radius: calc(17.5 * var(--px-in-rem));
+    background: var(--ds-surface-tertiary);
+    box-shadow:
+        0 0.182px 0.365px rgba(0, 0, 0, 0.16),
+        0 0.729px 1.458px rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+
+    /* The shadow doesn't show on the dark bubble, so a hairline marks the card instead */
+    :global(.theme-dark) & {
+        border-color: var(--color-white-at-12);
+    }
+
+    &:hover {
+        background: var(--ds-accent-alt-glow-secondary);
+        box-shadow:
+            0 0.182px 0.729px 0 rgba(0, 0, 0, 0.16),
+            0 0.729px 2.917px 0 rgba(0, 0, 0, 0.06);
+    }
+
+    &:has(.input:checked) {
+        border-color: var(--ds-accent-primary);
+        background: var(--ds-accent-alt-glow-secondary);
+    }
+
+    &:has(.input:focus-visible) {
+        outline: 2px solid var(--ds-accent-primary);
+        outline-offset: 2px;
+    }
+}
+
+/* Hidden, but still the focusable radio that gives the group its keyboard behaviour */
+.input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.icon {
+    width: var(--sp-10); /* 40px */
+    height: var(--sp-10); /* 40px */
+}
+
+.label {
+    font-family: var(--font-product);
+    font-size: calc(14 * var(--px-in-rem));
+    line-height: calc(17.5 * var(--px-in-rem));
+    color: var(--ds-text-primary);
+    text-align: center;
+    white-space: pre-line;
+}
+
+.next {
+    width: calc(204 * var(--px-in-rem));
+}

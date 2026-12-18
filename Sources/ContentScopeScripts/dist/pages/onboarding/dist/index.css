@@ -4667,6 +4667,67 @@ body[data-theme-variant]:not([data-theme-variant=default]) main[data-theme] {
   gap: var(--sp-2);
 }
 
+/* pages/onboarding/app/v4/components/DownloadReasonContent.module.css */
+.DownloadReasonContent_reasons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: calc(340 * var(--px-in-rem));
+}
+.DownloadReasonContent_reason {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(5.833 * var(--px-in-rem));
+  width: calc(50% - var(--sp-1));
+  box-sizing: border-box;
+  padding: calc(14.583 * var(--px-in-rem)) calc(11.667 * var(--px-in-rem));
+  border: 1px solid transparent;
+  border-radius: calc(17.5 * var(--px-in-rem));
+  background: var(--ds-surface-tertiary);
+  box-shadow: 0 0.182px 0.365px rgba(0, 0, 0, 0.16), 0 0.729px 1.458px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+}
+.theme-dark .DownloadReasonContent_reason {
+  border-color: var(--color-white-at-12);
+}
+.DownloadReasonContent_reason:hover {
+  background: var(--ds-accent-alt-glow-secondary);
+  box-shadow: 0 0.182px 0.729px 0 rgba(0, 0, 0, 0.16), 0 0.729px 2.917px 0 rgba(0, 0, 0, 0.06);
+}
+.DownloadReasonContent_reason:has(.DownloadReasonContent_input:checked) {
+  border-color: var(--ds-accent-primary);
+  background: var(--ds-accent-alt-glow-secondary);
+}
+.DownloadReasonContent_reason:has(.DownloadReasonContent_input:focus-visible) {
+  outline: 2px solid var(--ds-accent-primary);
+  outline-offset: 2px;
+}
+.DownloadReasonContent_input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.DownloadReasonContent_icon {
+  width: var(--sp-10);
+  height: var(--sp-10);
+}
+.DownloadReasonContent_label {
+  font-family: var(--font-product);
+  font-size: calc(14 * var(--px-in-rem));
+  line-height: calc(17.5 * var(--px-in-rem));
+  color: var(--ds-text-primary);
+  text-align: center;
+  white-space: pre-line;
+}
+.DownloadReasonContent_next {
+  width: calc(204 * var(--px-in-rem));
+}
+
 /* pages/onboarding/app/v4/components/SingleStep.module.css */
 .SingleStep_layout {
   --bubble-width: 530px;

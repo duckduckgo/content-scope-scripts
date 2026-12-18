@@ -1,7 +1,7 @@
 import { createContext, h } from 'preact';
-import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useReducer, useRef } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
-import { prepareNextStep, stepRequestFor } from './step-requests.js';
+import { awaitReply, prepareNextStep, stepRequestFor } from './step-requests.js';
 import { mergeStepDefinition } from './v4/data/row-items.js';
 
 /**
@@ -283,6 +283,8 @@ export function GlobalProvider({
     });
 
     const platform = usePlatformName();
+    // Config updates can arrive before Preact renders the new order, even in the same turn as a reply.
+    const pendingExclusions = useRef(/** @type {Set<string> | null} */ (null));
 
     useEffect(() => {
         if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
@@ -290,16 +292,25 @@ export function GlobalProvider({
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
-            if (msg.kind === 'advance' && state.downloadReason && entersPath(state)) {
-                messaging.setDownloadReason({ reason: state.downloadReason });
-            }
-
-            // A step with a request is asked before it's shown, and before the step leaving for it reports `next`
+            // Before the step leaving for the next one reports `next`, the page waits for native to apply the reason,
+            // then asks the next step's request, if it has one.
+            const reason = msg.kind === 'advance' && state.downloadReason && entersPath(state) ? state.downloadReason : null;
             const segmented = state.downloadReason !== null;
             const upcoming = nextStepId(state.order, state.activeStep);
-            if (msg.kind === 'advance' && upcoming && stepRequestFor(upcoming, segmented)) {
+            if (msg.kind === 'advance' && pendingExclusions.current) return;
+            if (msg.kind === 'advance' && (reason || (upcoming && stepRequestFor(upcoming, segmented)))) {
+                const excluded = new Set();
+                pendingExclusions.current = excluded;
                 dispatch({ kind: 'prepare-next' });
-                prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging })
+                const prepare = async () => {
+                    try {
+                        if (reason) await awaitReply('setDownloadReason', () => messaging.setDownloadReason({ reason }));
+                        return await prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging, excluded });
+                    } finally {
+                        pendingExclusions.current = null;
+                    }
+                };
+                prepare()
                     // eslint-disable-next-line promise/prefer-await-to-then
                     .then((prepared) => {
                         dispatch({ kind: 'next-prepared', ...prepared });
@@ -365,6 +376,7 @@ export function GlobalProvider({
 
     useEffect(() => {
         const unsubscribe = messaging.onConfigUpdate((data) => {
+            for (const id of data.exclude ?? []) pendingExclusions.current?.add(id);
             dispatch({
                 kind: 'config-update',
                 stepDefinitions: data.stepDefinitions,

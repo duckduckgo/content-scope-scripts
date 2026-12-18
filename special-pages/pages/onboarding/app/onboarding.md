@@ -53,7 +53,7 @@ The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Na
 
 - No known reason: the page leaves out `downloadReason` and shows the rest of `steps`.
 - One known reason: the page leaves out the reason screen and goes straight into that path. It sends `setDownloadReason` when the user leaves the step before, such as `getStarted`.
-- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason`, then `stepCompleted`, then shows that path's steps.
+- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason` and waits for the reply, then sends `stepCompleted` and shows that path's steps.
 
 In the segmented flow, the progress counter counts only the chosen path's steps. The reason screen and `searchOrChat` show no counter. `resume` isn't read yet.
 
@@ -108,9 +108,22 @@ When the request fails, times out or the answer isn't usable:
 - `requestAISearchSettings` and `requestAdBlockingSettings`: the page shows the step with the design's starting values.
 - `requestSearchOrChatMode`: the page uses `search`.
 
-On `searchOrChat`, `search` shows search alone, with no Ask AI tab. `duckAi` shows both tabs and starts on Ask AI, and `both` starts on Search. After Search Only on `addressBarMode`, the page shows search alone whatever the mode.
+On `searchOrChat`, `search` shows search alone and `duckAi` shows Duck.ai alone ("Now, try a private AI chat!"), both with no tabs. `both` shows the Search and Ask AI tabs, starting on Search. Native's answer already takes earlier choices such as Search Only on `addressBarMode` into account, so the page applies no rule of its own in the segmented flow. Outside it, Search Only on `addressBarMode` shows search alone, and otherwise both tabs show.
 
 Outside the segmented flow, the page doesn't send these requests.
+
+### `setDownloadReason`
+{@link "Onboarding Messages".SetDownloadReasonRequest}
+
+Version 24.12.0 sent `setDownloadReason` as a notification. Before sending `paths.downloadReason` in `init` with this version of the page, update the native handler to accept a request and reply `{}` after it stores the reason and applies its defaults.
+
+The page sends the request once when the user enters a path. It waits for the reply before requesting data for the next step or sending `stepCompleted`. If the request fails or gets no reply within 2 seconds, the page continues. Each subsequent step request has its own timeout.
+
+```json
+{
+  "reason": "noAI"
+}
+```
 
 ### `requestSetAsDefault`
 {@link "Onboarding Messages".RequestSetAsDefaultRequest}
@@ -123,6 +136,8 @@ Sent when the user wants to make DuckDuckGo the default browser. The page shows 
 {@link "Onboarding Messages".OnConfigUpdateSubscription}
 
 Lets native push new step definitions or exclusions after `init`, for example to change the rows of the customize step.
+
+If native excludes an upcoming step while a request is pending, the page ignores any answer for that step. It prepares the next remaining step and reports its ID in `stepCompleted.next`. If no steps remain, the page dismisses onboarding.
 
 ```json
 {
@@ -171,17 +186,6 @@ Sent each time the user picks a colour on the theme row, so the browser previews
 ```json
 {
   "themeVariant": "green"
-}
-```
-
-### `setDownloadReason`
-{@link "Onboarding Messages".SetDownloadReasonNotification}
-
-Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
-
-```json
-{
-  "reason": "noAI"
 }
 ```
 

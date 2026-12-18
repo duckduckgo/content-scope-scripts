@@ -18531,13 +18531,20 @@
     if (request.segmentedOnly && !segmented) return null;
     return request;
   }
-  async function askStep(id, request, messaging2, timeoutMs) {
+  async function withTimeout(promise, timeoutMs) {
     let timer;
     const timeout = new Promise((resolve) => {
       timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
     });
     try {
-      const answer = await Promise.race([request.ask(messaging2), timeout]);
+      return await Promise.race([promise, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function askStep(id, request, messaging2, timeoutMs) {
+    try {
+      const answer = await withTimeout(request.ask(messaging2), timeoutMs);
       if (answer === TIMED_OUT) {
         console.warn(`the ${id} request got no answer within ${timeoutMs}ms, using its fallback`);
         return request.fallback;
@@ -18546,14 +18553,22 @@
     } catch (e3) {
       console.warn(`the ${id} request failed, using its fallback`, e3);
       return request.fallback;
-    } finally {
-      clearTimeout(timer);
+    }
+  }
+  async function awaitReply(name2, send, timeoutMs = STEP_REQUEST_TIMEOUT_MS) {
+    try {
+      if (await withTimeout(send(), timeoutMs) === TIMED_OUT) {
+        console.warn(`${name2} got no reply within ${timeoutMs}ms, moving on`);
+      }
+    } catch (e3) {
+      console.warn(`${name2} failed, moving on`, e3);
     }
   }
   var TIMED_OUT = /* @__PURE__ */ Symbol("timed out");
-  async function prepareNextStep({ order, from, segmented, messaging: messaging2, timeoutMs = STEP_REQUEST_TIMEOUT_MS }) {
+  async function prepareNextStep({ order, from, segmented, messaging: messaging2, excluded, timeoutMs = STEP_REQUEST_TIMEOUT_MS }) {
     const skipped = [];
     for (const id of order.slice(order.indexOf(from) + 1)) {
+      if (excluded?.has(id)) continue;
       const request = stepRequestFor(id, segmented);
       if (!request) return { skipped, next: id, data: {} };
       const answer = await askStep(
@@ -18563,6 +18578,7 @@
         messaging2,
         timeoutMs
       );
+      if (excluded?.has(id)) continue;
       if (answer.show) return { skipped, next: id, data: { [id]: answer.data } };
       skipped.push(id);
     }
@@ -18909,19 +18925,32 @@
       }
     });
     const platform = usePlatformName();
+    const pendingExclusions = A2(
+      /** @type {Set<string> | null} */
+      null
+    );
     h2(() => {
       if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
     }, [state.themeVariant]);
     const proxy = q2(
       (msg) => {
-        if (msg.kind === "advance" && state.downloadReason && entersPath(state)) {
-          messaging2.setDownloadReason({ reason: state.downloadReason });
-        }
+        const reason = msg.kind === "advance" && state.downloadReason && entersPath(state) ? state.downloadReason : null;
         const segmented = state.downloadReason !== null;
         const upcoming = nextStepId(state.order, state.activeStep);
-        if (msg.kind === "advance" && upcoming && stepRequestFor(upcoming, segmented)) {
+        if (msg.kind === "advance" && pendingExclusions.current) return;
+        if (msg.kind === "advance" && (reason || upcoming && stepRequestFor(upcoming, segmented))) {
+          const excluded = /* @__PURE__ */ new Set();
+          pendingExclusions.current = excluded;
           dispatch({ kind: "prepare-next" });
-          prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging: messaging2 }).then((prepared) => {
+          const prepare = async () => {
+            try {
+              if (reason) await awaitReply("setDownloadReason", () => messaging2.setDownloadReason({ reason }));
+              return await prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging: messaging2, excluded });
+            } finally {
+              pendingExclusions.current = null;
+            }
+          };
+          prepare().then((prepared) => {
             dispatch({ kind: "next-prepared", ...prepared });
             if (prepared.next === null) {
               messaging2.dismissToAddressBar();
@@ -18979,6 +19008,7 @@
     );
     h2(() => {
       const unsubscribe = messaging2.onConfigUpdate((data2) => {
+        for (const id of data2.exclude ?? []) pendingExclusions.current?.add(id);
         dispatch({
           kind: "config-update",
           stepDefinitions: data2.stepDefinitions,
@@ -20452,6 +20482,34 @@
       title: "I\u2019ll keep them a click away on your home screen.",
       note: "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
     },
+    searchOrChat_duckAiOnly_title: {
+      title: "Now, try a private AI chat!",
+      note: "Title for the last onboarding step, where the user can ask Duck.ai (DuckDuckGo's private AI chat) a question, shown when the user's setup leads to AI chat rather than search."
+    },
+    downloadReason_title: {
+      title: "Set things up your way",
+      note: "Title of the onboarding step where the user picks what interests them most, which decides the next steps. Also the accessible name of the list of choices."
+    },
+    downloadReason_subtitle: {
+      title: "Choose one option that interests you most, and we\u2019ll set you up quickly.",
+      note: "Line under the title of the step where the user picks what interests them most."
+    },
+    downloadReason_browserPrivately: {
+      title: "Search and\nbrowse privately",
+      note: "Choice for users who mostly want to search and browse the web privately. The line break should be kept."
+    },
+    downloadReason_privateAIChat: {
+      title: "Chat with AI\nprivately",
+      note: "Choice for users who mostly want to chat with AI privately in Duck.ai (DuckDuckGo's private AI chat). The line break should be kept."
+    },
+    downloadReason_noAI: {
+      title: "Disable\nAI features",
+      note: "Choice for users who want to turn off AI features. The line break should be kept."
+    },
+    downloadReason_blockAds: {
+      title: "Block ads\nand pop-ups",
+      note: "Choice for users who mostly want to block ads and cookie pop-ups. The line break should be kept."
+    },
     row_theme_title: {
       title: "Pick a color theme that suits you",
       note: "Heading for a row of colour swatches that change the browser theme colour."
@@ -20704,7 +20762,7 @@
   var backgroundForStep = {
     welcome: "background-01",
     getStarted: "background-01",
-    downloadReason: "background-01",
+    downloadReason: "background-02",
     makeDefaultSingle: "background-01",
     systemSettings: "background-02",
     duckPlayerSingle: "background-02",
@@ -22638,10 +22696,13 @@
       { label: t3("searchOrChat_surpriseMe"), query: `!image ${t3("searchOrChat_searchSurpriseQuery")}`, icon: "surprise" }
     ];
   }
-  function SearchOrChatContent({ variant, initialMode = "search", submitQuery }) {
+  function SearchOrChatContent({ variant, submitQuery }) {
     const { t: t3 } = useTypedTranslation();
     const { activeStepVisible } = useGlobalState();
-    const [mode, setMode] = d2(initialMode);
+    const [mode, setMode] = d2(
+      /** @type {QueryMode} */
+      variant === "duckAiOnly" ? "duckAi" : "search"
+    );
     const [text2, setText] = d2("");
     const [submitted, setSubmitted] = d2(false);
     const inputRef = A2(
@@ -22912,23 +22973,45 @@
     return DOWNLOAD_REASONS_ORDER.filter((reason) => reasonPaths[reason]?.length);
   }
 
-  // pages/onboarding/app/v4/components/DownloadReasonContent.js
-  var PLACEHOLDER_LABELS = {
-    browserPrivately: "Browse privately",
-    privateAIChat: "Private AI chat",
-    noAI: "Search without AI",
-    blockAds: "Block ads"
+  // pages/onboarding/app/v4/components/DownloadReasonContent.module.css
+  var DownloadReasonContent_default = {
+    reasons: "DownloadReasonContent_reasons",
+    reason: "DownloadReasonContent_reason",
+    input: "DownloadReasonContent_input",
+    icon: "DownloadReasonContent_icon",
+    label: "DownloadReasonContent_label",
+    next: "DownloadReasonContent_next"
   };
+
+  // pages/onboarding/app/v4/components/DownloadReasonContent.js
   function DownloadReasonContent({ chooseDownloadReason, advance }) {
+    const { t: t3 } = useTypedTranslation();
     const { reasonPaths } = useGlobalState();
+    const name2 = g2();
+    const [picked, setPicked] = d2(
+      /** @type {import('../../types').DownloadReason | null} */
+      null
+    );
     const chosen = A2(false);
-    const choose = (reason) => {
-      if (chosen.current) return;
+    const reasons = knownReasons(reasonPaths);
+    const selected = reasons.find((reason) => reason === picked);
+    const next = () => {
+      if (!selected || chosen.current) return;
       chosen.current = true;
-      chooseDownloadReason(reason);
+      chooseDownloadReason(selected);
       advance();
     };
-    return /* @__PURE__ */ k(Container, null, knownReasons(reasonPaths).map((reason) => /* @__PURE__ */ k(Button, { key: reason, variant: "secondary", onClick: () => choose(reason) }, PLACEHOLDER_LABELS[reason])));
+    return /* @__PURE__ */ k(Container, null, /* @__PURE__ */ k("div", { role: "radiogroup", "aria-label": t3("downloadReason_title"), class: DownloadReasonContent_default.reasons }, reasons.map((reason) => /* @__PURE__ */ k("label", { key: reason, class: DownloadReasonContent_default.reason }, /* @__PURE__ */ k(
+      "input",
+      {
+        type: "radio",
+        name: name2,
+        value: reason,
+        checked: reason === selected,
+        onChange: () => setPicked(reason),
+        class: DownloadReasonContent_default.input
+      }
+    ), /* @__PURE__ */ k("img", { class: DownloadReasonContent_default.icon, src: `assets/img/v4/reasons/${reason}.svg`, alt: "" }), /* @__PURE__ */ k("span", { class: DownloadReasonContent_default.label }, t3(`downloadReason_${reason}`))))), /* @__PURE__ */ k(Button, { class: DownloadReasonContent_default.next, disabled: !selected, onClick: next }, t3("nextButton")));
   }
 
   // pages/onboarding/app/v4/data/data.js
@@ -23022,11 +23105,18 @@
       };
     },
     // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
-    // The title is a stand-in until the Download reason screen brings the design and translated copy.
-    downloadReason: ({ enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+    downloadReason: ({ t: t3, enqueueNext, onTitleComplete, chooseDownloadReason }) => {
       return {
         topBubble: {
-          content: /* @__PURE__ */ k(StepHeader, { title: "Set things up your way", onTitleComplete })
+          content: /* @__PURE__ */ k(
+            StepHeader,
+            {
+              title: t3("downloadReason_title"),
+              subtitle: t3("downloadReason_subtitle"),
+              onTitleComplete
+            }
+          ),
+          tail: "right"
         },
         bottomBubble: {
           content: /* @__PURE__ */ k(DownloadReasonContent, { chooseDownloadReason, advance: enqueueNext })
@@ -23073,26 +23163,27 @@
     },
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t: t3, globalState, submitQuery, onTitleComplete }) => {
-      const nativeMode = globalState.stepData.searchOrChat?.mode;
-      const variant = nativeMode === "search" || globalState.values["address-bar-mode"]?.enabled === false ? "searchOnly" : "searchAndDuckAi";
-      const title = variant === "searchOnly" ? t3("searchOrChat_searchOnly_title") : t3("searchOrChat_title");
+      const variant = searchOrChatVariant(globalState);
+      const title = {
+        searchOnly: t3("searchOrChat_searchOnly_title"),
+        searchAndDuckAi: t3("searchOrChat_title"),
+        duckAiOnly: t3("searchOrChat_duckAiOnly_title")
+      }[variant];
       return {
         topBubble: {
           content: /* @__PURE__ */ k(StepHeader, { title, onTitleComplete })
         },
         bottomBubble: {
-          content: /* @__PURE__ */ k(
-            SearchOrChatContent,
-            {
-              variant,
-              initialMode: variant === "searchAndDuckAi" && nativeMode === "duckAi" ? "duckAi" : "search",
-              submitQuery
-            }
-          )
+          content: /* @__PURE__ */ k(SearchOrChatContent, { variant, submitQuery })
         }
       };
     }
   };
+  var VARIANT_FOR_MODE = { search: "searchOnly", both: "searchAndDuckAi", duckAi: "duckAiOnly" };
+  function searchOrChatVariant({ stepData, values }) {
+    if (stepData.searchOrChat) return VARIANT_FOR_MODE[stepData.searchOrChat.mode];
+    return values["address-bar-mode"]?.enabled === false ? "searchOnly" : "searchAndDuckAi";
+  }
   var stepDefinitions = {
     welcome: {
       id: "welcome",
@@ -23740,14 +23831,10 @@
           case "setThemeVariant":
           case "submitQuery":
           case "addFavorites":
-          case "setDownloadReason":
-          case "setAiModel":
           case "setSearchAssist":
           case "setHideAIImages":
           case "setCookiePopUpProtection":
-          case "setAcceptSomeCookies":
-          case "setDuckAiEnabled":
-          case "setNewTabOpensDuckAi": {
+          case "setAcceptSomeCookies": {
             break;
           }
           default: {
@@ -23849,6 +23936,11 @@
             return Promise.resolve(adBlockingSettings);
           case "requestSearchOrChatMode":
             return Promise.resolve(searchOrChatMode);
+          case "setDownloadReason":
+          case "setAiModel":
+          case "setDuckAiEnabled":
+          case "setNewTabOpensDuckAi":
+            return Promise.resolve({});
           case "requestImport":
           case "requestSetAsDefault":
           case "requestDockOptIn": {
@@ -23995,11 +24087,12 @@
       return this.messaging.request("shouldShowTopSitesPicker");
     }
     /**
-     * Native stores the reason and applies its defaults.
+     * Native stores the reason and applies its defaults, then replies {}.
      * @param {import('../types/onboarding.ts').SetDownloadReason} params
+     * @returns {Promise<import('../types/onboarding.ts').SetDownloadReasonRequest['result']>}
      */
     setDownloadReason(params) {
-      this.messaging.notify("setDownloadReason", params);
+      return this.messaging.request("setDownloadReason", params);
     }
     /** @returns {Promise<import('../types/onboarding.ts').AIModels>} */
     requestAIModels() {

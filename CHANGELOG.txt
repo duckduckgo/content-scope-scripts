@@ -1,1 +1,1 @@
-- feat(onboarding): add a colour theme row to customize (#3287)
+- Onboarding: add the download reason design and searchOrChat versions (#3332)
