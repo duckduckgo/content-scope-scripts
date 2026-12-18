@@ -1,5 +1,5 @@
 /**
- * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'characterLimit' | 'messageTooLong' | 'fileTooManyPages' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
+ * @typedef {'imageLimit' | 'fileLimit' | 'tabLimit' | 'promptLength' | 'characterLimit' | 'messageTooLong' | 'fileTooManyPages' | 'fileEncrypted' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable' | 'pageFileTooLarge' | 'pageRead' | 'imageRead' | 'fileTooLarge' | 'screenshot'} AttachmentErrorId
  * @typedef {{ id: AttachmentErrorId, active: boolean | object | null, deferExpiration?: boolean, transientExpiresAt?: number }} AttachmentErrorCondition
  * @typedef {AttachmentErrorCondition & { expiresAt: number }} RankedAttachmentError
  */
@@ -17,7 +17,7 @@ export const ATTACHMENT_ERROR_DURATION = 6000;
 export function rankAttachmentErrors(previous, conditions, now) {
     const next = previous.filter((error) => conditions.some(({ id, active }) => id === error.id && active === error.active));
     for (const condition of conditions) {
-        if (!condition.active || next.some(({ id }) => id === condition.id)) continue;
+        if (!condition.active || next.some(({ id, active }) => id === condition.id && active === condition.active)) continue;
         const expiresAt =
             condition.active === true || condition.deferExpiration
                 ? Infinity

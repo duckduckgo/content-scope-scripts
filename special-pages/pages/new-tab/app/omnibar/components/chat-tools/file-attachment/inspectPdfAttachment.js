@@ -4,7 +4,7 @@ const PDF_INSPECTION_TIMEOUT_MS = 10_000;
  * @param {string} data
  * @param {number} pageLimit
  * @param {Pick<import('../../../omnibar.service.js').OmnibarService, 'inspectPdf'> | null} service
- * @returns {Promise<'fileUnreadable' | 'fileTooManyPages' | null>}
+ * @returns {Promise<'fileUnreadable' | 'fileTooManyPages' | 'fileEncrypted' | null>}
  */
 export async function inspectPdfAttachment(data, pageLimit, service) {
     if (!service) return null;
@@ -21,6 +21,7 @@ export async function inspectPdfAttachment(data, pageLimit, service) {
             case 'readable':
                 return result.pageCount > pageLimit ? 'fileTooManyPages' : null;
             case 'encrypted':
+                return 'fileEncrypted';
             case 'unreadable':
                 return 'fileUnreadable';
             default:

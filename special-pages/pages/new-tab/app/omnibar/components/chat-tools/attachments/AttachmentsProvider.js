@@ -76,9 +76,11 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
         maxCharacters: generalPromptLimit,
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
+    const pickedFileCount = canAddFiles ? fileState.attachedFiles.length : 0;
+    const pdfTabCount = canAttachTabs ? tabAttachments.pdfTabCount : 0;
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
-        { id: 'fileLimit', active: canAddFiles && fileState.fileLimitExceeded },
+        { id: 'fileLimit', active: pickedFileCount + pdfTabCount > fileState.maxFiles },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
         {
             id: 'promptLength',
@@ -96,13 +98,14 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
                 (!pastedTextEnabled || currentPromptLength <= generalPromptLimit),
         },
         {
-            id: 'pageRead',
+            id: tabAttachments.tabReadError?.id ?? 'pageRead',
             active: canAttachTabs && tabAttachments.tabReadError,
             deferExpiration: true,
         },
         { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
         { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
         { id: 'fileUnreadable', active: fileState.fileErrors.fileUnreadable ?? null },
+        { id: 'fileEncrypted', active: fileState.fileErrors.fileEncrypted ?? null },
         {
             id: 'fileUnsupported',
             active: (!imageGenerationActive && fileState.hasUnsupportedFiles) || fileState.fileErrors.fileUnsupported || null,

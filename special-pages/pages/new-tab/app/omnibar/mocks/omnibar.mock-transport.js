@@ -775,12 +775,20 @@ export function omnibarMockTransport() {
                     const unreadable = params.get('omnibar.unreadableTab') === msg.params.tabId;
                     const override = window.__playwright_01?.mockResponses?.omnibar_getTabContent;
                     await new Promise((resolve) => setTimeout(resolve, delay));
+                    if (params.get('omnibar.oversizedTab') === msg.params.tabId) {
+                        return { pageContext: null, error: 'fileTooLarge' };
+                    }
                     if (override) {
                         return /** @type {import('../../../types/new-tab.js').GetTabContentResponse} */ (/** @type {unknown} */ (override));
                     }
                     const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
                     const contentUrl = params.get('omnibar.tabContentUrl');
                     if (pageContext && contentUrl) pageContext.url = contentUrl;
+                    if (pageContext && params.get('omnibar.pdfTabs')?.split(',').includes(msg.params.tabId)) {
+                        const size = Number(params.get('omnibar.pdfTabBytes')) || 0;
+                        const data = params.get('omnibar.pdfTabData') ?? btoa('x'.repeat(size));
+                        return { pageContext: { ...pageContext, mimeType: 'application/pdf', data } };
+                    }
                     return {
                         pageContext:
                             pageContext && params.get('omnibar.navigatedTab') === msg.params.tabId
