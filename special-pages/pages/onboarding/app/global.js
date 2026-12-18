@@ -2,6 +2,7 @@ import { createContext, h } from 'preact';
 import { useCallback, useContext, useEffect, useReducer, useRef } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
 import { awaitReply, prepareNextStep, stepRequestFor } from './step-requests.js';
+import { mergeStepDefinition } from './v4/data/row-items.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -30,7 +31,7 @@ export function reducer(state, action) {
             nextStepDefs = { ...state.stepDefinitions };
             for (const [key, value] of Object.entries(action.stepDefinitions)) {
                 if (typeof value === 'object' && value !== null && nextStepDefs[key]) {
-                    nextStepDefs[key] = { ...nextStepDefs[key], ...value };
+                    nextStepDefs[key] = mergeStepDefinition(nextStepDefs[key], value);
                 } else {
                     nextStepDefs[key] = value;
                 }
@@ -57,6 +58,9 @@ export function reducer(state, action) {
             reasonPaths: nextReasonPaths,
             step: nextStepDefs[state.activeStep] ?? state.step,
         };
+    }
+    if (action.kind === 'preview-theme') {
+        return { ...state, themeVariant: action.themeVariant };
     }
     switch (state.status.kind) {
         case 'idle': {
@@ -259,6 +263,7 @@ export function GlobalProvider({
         reasonPaths,
         downloadReason,
         stepData: {},
+        themeVariant: null,
         values: {},
         UIValues: {
             dock: 'idle',
@@ -273,12 +278,17 @@ export function GlobalProvider({
             'address-bar-mode': 'idle',
             'dock-instructions': 'idle',
             'chrome-extension-install': 'idle',
+            theme: 'idle',
         },
     });
 
     const platform = usePlatformName();
     // Config updates can arrive before Preact renders the new order, even in the same turn as a reply.
     const pendingExclusions = useRef(/** @type {Set<string> | null} */ (null));
+
+    useEffect(() => {
+        if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
+    }, [state.themeVariant]);
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
@@ -333,6 +343,9 @@ export function GlobalProvider({
             if (msg.kind === 'update-system-value' && !msg.payload.enabled && msg.current) {
                 messaging.telemetryEvent({ attributes: { name: 'row_skipped', value: msg.id } });
             }
+            if (msg.kind === 'update-system-value' && msg.payload.enabled && msg.current && state.step?.kind === 'settings') {
+                messaging.telemetryEvent({ attributes: { name: 'row_completed', value: msg.id } });
+            }
             if (msg.kind === 'telemetry') {
                 messaging.telemetryEvent({ attributes: msg.attributes });
             }
@@ -347,6 +360,9 @@ export function GlobalProvider({
             }
             if (msg.kind === 'add-favorites') {
                 messaging.addFavorites(msg.params);
+            }
+            if (msg.kind === 'preview-theme') {
+                messaging.setThemeVariant({ themeVariant: msg.themeVariant });
             }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
@@ -476,6 +492,10 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
         }
         case 'home-shortcut': {
             messaging.setShowHomeButton(payload);
+            return payload;
+        }
+        case 'theme': {
+            // The row already sent its colours as previews
             return payload;
         }
         case 'placebo-ad-blocking':
