@@ -32,8 +32,12 @@ export function getCaptchaInfo(action, root = document) {
         getElement(captchaDiv, '[src^="https://newassets.hcaptcha.com/captcha"');
 
     // ensure we have the elements
-    if (!captcha) return new ErrorResponse({ actionID: action.id, message: 'could not find captcha' });
-    if (!('src' in captcha)) return new ErrorResponse({ actionID: action.id, message: 'missing src attribute' });
+    if (!captcha) {
+        return new ErrorResponse({ actionID: action.id, message: 'could not find captcha' });
+    }
+    if (!('src' in captcha)) {
+        return new ErrorResponse({ actionID: action.id, message: 'missing src attribute' });
+    }
 
     const captchaUrl = String(captcha.src);
     let captchaType;

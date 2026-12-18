@@ -192,9 +192,15 @@ export function fillMany(root, elements, data, userProfile = null, onFill) {
  * @return {any}
  */
 function lookupValue(type, data, address, extras) {
-    if (Object.prototype.hasOwnProperty.call(data, type)) return data[type];
-    if ((type === 'city' || type === 'state') && address?.[type]) return address[type];
-    if (Object.prototype.hasOwnProperty.call(extras, type)) return extras[type];
+    if (Object.prototype.hasOwnProperty.call(data, type)) {
+        return data[type];
+    }
+    if ((type === 'city' || type === 'state') && address?.[type]) {
+        return address[type];
+    }
+    if (Object.prototype.hasOwnProperty.call(extras, type)) {
+        return extras[type];
+    }
     return undefined;
 }
 
@@ -208,7 +214,9 @@ function lookupValue(type, data, address, extras) {
  * @return {T | null}
  */
 export function selectAddress(profileAddresses, userAddresses) {
-    if (!profileAddresses || profileAddresses.length === 0) return null;
+    if (!profileAddresses || profileAddresses.length === 0) {
+        return null;
+    }
     const matched = profileAddresses.find((address) => userAddresses?.some((user) => sameCityState(user, address)));
     return matched ?? profileAddresses[0];
 }
@@ -238,9 +246,15 @@ function setValueForInput(el, val) {
     // Access the original setters
     // originally needed to bypass React's implementation on mobile
     let target;
-    if (el.tagName === 'INPUT') target = window.HTMLInputElement;
-    if (el.tagName === 'SELECT') target = window.HTMLSelectElement;
-    if (el.tagName === 'TEXTAREA') target = window.HTMLTextAreaElement;
+    if (el.tagName === 'INPUT') {
+        target = window.HTMLInputElement;
+    }
+    if (el.tagName === 'SELECT') {
+        target = window.HTMLSelectElement;
+    }
+    if (el.tagName === 'TEXTAREA') {
+        target = window.HTMLTextAreaElement;
+    }
 
     // Bail early if we cannot fill this element
     if (!target) {
