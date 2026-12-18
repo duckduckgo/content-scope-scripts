@@ -75,10 +75,14 @@ export function cityStateCombosFromStrings(strings, separator) {
  */
 export function cityStatePartToCombo({ city, state }) {
     const trimmedCity = city.trim();
-    if (!trimmedCity) return [];
+    if (!trimmedCity) {
+        return [];
+    }
 
     const trimmedState = state.trim();
-    if (!trimmedState) return [{ city: trimmedCity, state: null }];
+    if (!trimmedState) {
+        return [{ city: trimmedCity, state: null }];
+    }
 
     const normalized = normalizeState(trimmedState);
     return normalized ? [{ city: trimmedCity, state: normalized }] : [];
@@ -127,7 +131,9 @@ export function extractAddressFull(select, root, spec) {
                 /** @type {Address} */
                 const address = { city: capitalize(addr.city), state: addr.state ? normalizeState(addr.state) : null };
                 const extras = addressExtras(addr);
-                if (Object.keys(extras).length > 0) address.extras = extras;
+                if (Object.keys(extras).length > 0) {
+                    address.extras = extras;
+                }
                 return address;
             })
     );
@@ -145,8 +151,12 @@ function addressExtras(addr) {
             .filter(Boolean)
             .join(' '),
     );
-    if (street) extras.street = street;
-    if (addr.zip) extras.zip = addr.zip;
+    if (street) {
+        extras.street = street;
+    }
+    if (addr.zip) {
+        extras.zip = addr.zip;
+    }
     return extras;
 }
 
