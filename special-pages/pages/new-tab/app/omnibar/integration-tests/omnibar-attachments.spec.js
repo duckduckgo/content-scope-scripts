@@ -505,6 +505,35 @@ test.describe('omnibar tab attachment', () => {
         expect(pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', url: contentUrl, mimeType: 'application/pdf' })]);
     });
 
+    test('shows a PDF tab with the picked PDF chip and sends it as page context', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const data = PDF_BYTES.toString('base64');
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': data,
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(omnibar.tabChip()).toHaveCount(0);
+        await expect(omnibar.fileChip()).toContainText('PDF');
+        await expect(omnibar.fileChip()).toContainText('Starbucks Coffee Company');
+
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files).toBeUndefined();
+        expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', mimeType: 'application/pdf', data })]);
+    });
+
     test('attaches a PDF tab without inspection when native PDF inspection is disabled', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         const data = PDF_BYTES.toString('base64');
