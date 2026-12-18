@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -20,12 +20,10 @@ import { ContextualPromptOrigins, useQueryWithLocalPersistence } from './Persist
 import { Popover } from '../../components/Popover';
 import { useDrawerControls, useDrawerEventListeners } from '../../components/Drawer';
 import { Trans } from '../../../../../shared/components/TranslationsProvider.js';
-import { ImageAttachmentContent } from './chat-tools/image-attachment/ImageAttachmentTool';
 import { usePastedAttachments } from './chat-tools/image-attachment/usePastedAttachments';
-import { useScreenshotCapture } from './chat-tools/image-attachment/useScreenshotCapture';
 import { AttachmentChips } from './chat-tools/attachments/AttachmentChips';
 import { AttachmentsProvider, useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
-import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from './chat-tools/text-pasted/textPasted.js';
+import { resolvePastedTextLimits } from './chat-tools/text-pasted/textPasted.js';
 import { useDroppedAttachments } from './chat-tools/attachments/useDroppedAttachments';
 import { ModelSelectorTool } from './chat-tools/model-selector/ModelSelectorTool';
 import { ReasoningPickerTool } from './chat-tools/reasoning-picker/ReasoningPickerTool';
@@ -41,7 +39,6 @@ import { AttachMenu } from './chat-tools/tab-attachment/AttachMenu';
 import { MentionPicker } from './chat-tools/tab-attachment/MentionPicker';
 import { OpenTabsProvider } from './chat-tools/tab-attachment/OpenTabsProvider';
 import { useMentionPicker } from './chat-tools/tab-attachment/useMentionPicker';
-import { useTabAttachments } from './chat-tools/tab-attachment/useTabAttachments';
 import { NoticeDrawer } from './NoticeDrawer';
 import { TERMS_DISCLAIMER_ID, useTermsButtonLabel } from './useTermsDisclaimerNotice';
 import { useKeyboardFocusWithin } from './useKeyboardFocusWithin.js';
@@ -146,16 +143,13 @@ function OmnibarContent({
      * 1. .popup wraps whichever form is mounted, so both the search input and the Duck.ai
      *    textarea get the keyboard-only focus ring for free via the existing generic
      *    `input:focus, textarea:focus` selectors in Omnibar.module.css — no per-form wiring.
-     * 2. This div remounts on every resetKey bump (search submit, suggestion open, chat
-     *    submit) and on every mode switch; instantiating the hook up here, in Omnibar's own
-     *    render (which doesn't remount), keeps its document listeners attached once instead
-     *    of tearing them down and re-adding them on every submit.
+     * 2. The keyed root remounts on search submit, suggestion open, and chat submit. Keeping
+     *    the hook here keeps its document listeners attached across form resets.
      * `enabled: rebrand` skips listeners on legacy NTP (pill-ring CSS is rebrand-only).
      */
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
-    const { state, openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
-    const tabAttachments = useTabAttachments(tabId, state.config?.attachmentLimits?.tabs?.maxAttached);
+    const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
     const { hasOwnPick, reasoningEffort } = useModelPick();
     const { pickedModel } = useSelectedModel();
     useAnnounceImageGenerationForShownTab();
@@ -270,7 +264,7 @@ function OmnibarContent({
                 </div>
             )}
             <SearchFormProvider term={query} setTerm={setDraft} enableAi={enableAi} enableAskAiSuggestion={enableAskAiSuggestion}>
-                <AttachmentsProvider tabId={tabId}>
+                <AttachmentsProvider tabId={tabId} query={query} enableAttachTabs={enableAttachTabs}>
                     <AiChatsProvider
                         query={query}
                         autoFocus={autoFocus}
@@ -310,8 +304,6 @@ function OmnibarContent({
                                         autoFocus={autoFocus}
                                         enableRecentAiChats={enableRecentAiChats}
                                         enableVoiceChatAccess={enableVoiceChatAccess}
-                                        enableAttachTabs={enableAttachTabs}
-                                        tabAttachments={tabAttachments}
                                         onChange={setDraft}
                                         onSubmit={handleSubmitChat}
                                         omnibarRef={spacerRef}
@@ -356,8 +348,6 @@ function OmnibarContent({
  * @param {boolean} [props.autoFocus]
  * @param {boolean} props.enableRecentAiChats
  * @param {boolean} [props.enableVoiceChatAccess]
- * @param {boolean} [props.enableAttachTabs]
- * @param {ReturnType<typeof useTabAttachments>} props.tabAttachments
  * @param {(query: string) => void} props.onChange
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
@@ -370,8 +360,6 @@ function AiChatContent({
     autoFocus,
     enableRecentAiChats,
     enableVoiceChatAccess = false,
-    enableAttachTabs = false,
-    tabAttachments,
     onChange,
     onSubmit,
     omnibarRef,
@@ -383,7 +371,6 @@ function AiChatContent({
     const { showChats, hideChats, deletionInProgress } = useAiChatsContext();
     const { state } = useContext(OmnibarContext);
     const setImageGenerationActive = useSetImageGenerationActive();
-    const attachmentLimits = state.config?.attachmentLimits;
     const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
     const requiresAiTermsAcceptance = state.config?.requiresAiTermsAcceptance === true;
     const updatedCreateImageEnabled = state.config?.enableUpdatedCreateImage === true;
@@ -394,52 +381,42 @@ function AiChatContent({
     const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
     const hasVisibleImagesRef = useRef(false);
     const submittingRef = useRef(false);
-    useLayoutEffect(
-        () => () => {
-            submittingRef.current = false;
-        },
-        [],
-    );
-    const [imageWarning, setImageWarning] = useState(false);
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
-    const { imageState, fileState, textPastedState } = useAttachmentsContext();
+    const {
+        imageState,
+        fileState,
+        textPastedState,
+        tabAttachments,
+        screenshotCapture,
+        hasBlockingError,
+        maxPromptCharacters,
+        currentPromptLength,
+        canAttachImages,
+        canAttachFiles,
+        canAttachTabs,
+        canAttachText,
+    } = useAttachmentsContext();
 
     const hasAttachedImages = imageState.attachedImages.length > 0;
     const imageGenerationPlaceholder = hasAttachedImages
         ? t('omnibar_imageGenerationWithAttachmentPlaceholder')
         : t('omnibar_imageGenerationPlaceholder');
-    const selectedModelSupportsImages = selectedModel?.supportsImageUpload ?? false;
-    const canAttachImages = selectedModelSupportsImages || imageGenerationActive;
-
-    const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
-
-    const canAttachTabs = enableAttachTabs && !imageGenerationActive;
-    const visibleTabReadError = canAttachTabs ? tabAttachments.tabReadError : null;
-    const { clearTabReadError } = tabAttachments;
-    useEffect(() => {
-        if (!visibleTabReadError) return;
-        const timer = setTimeout(() => clearTabReadError(visibleTabReadError), 6000);
-        return () => clearTimeout(timer);
-    }, [visibleTabReadError, clearTabReadError]);
-    const pastedTextEnabled = state.config?.enablePastedText === true;
-    const canAttachText = pastedTextEnabled && !imageGenerationActive;
     const pastedTextLimits = resolvePastedTextLimits(state.config?.pastedTextLimits);
     const attachedTextPasted = canAttachText ? textPastedState.attachedTextPasted : [];
     const pastedAttachments = usePastedAttachments({
         imageState,
         canAttachImages,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: state.config?.enablePastedAttachments === true && !blocksPrompt,
     });
     const droppedAttachments = useDroppedAttachments({
         processImages: canAttachImages ? imageState.processFiles : null,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: !blocksPrompt,
     });
     // Screenshots land in the image list; without an image-capable model the row shows greyed out.
     const screenshotModes = state.config?.screenshotModes ?? [];
     const canCaptureScreenshot = screenshotModes.length > 0;
-    const screenshotCapture = useScreenshotCapture({ imageState });
     const textareaRef = useRef(/** @type {HTMLTextAreaElement|null} */ (null));
     const mention = useMentionPicker({
         enabled: canAttachTabs && !blocksPrompt,
@@ -451,6 +428,61 @@ function AiChatContent({
         textareaRef,
         anchorRef: containerRef,
     });
+
+    const hasVisibleImages = canAttachImages && hasAttachedImages;
+    useLayoutEffect(() => {
+        if (hasVisibleImagesRef.current === hasVisibleImages) return;
+        hasVisibleImagesRef.current = hasVisibleImages;
+        if (hasVisibleImages) {
+            hideChats();
+        } else if (document.activeElement?.tagName === 'TEXTAREA' && !mention.pickerActive) {
+            showChats();
+        }
+    }, [hasVisibleImages, hideChats, mention.pickerActive, showChats]);
+
+    // A tab read can finish after the composer changed. Send only the draft that
+    // was visible when the user pressed Send.
+    const selectedModelId = selectedModel?.id;
+    const draft = useMemo(
+        () => ({
+            query,
+            selectedModelId,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
+            canAttachTabs,
+            canAttachText,
+            images: imageState.attachedImages,
+            files: fileState.attachedFiles,
+            pendingFiles: fileState.pendingCount,
+            pastes: textPastedState.attachedTextPasted,
+        }),
+        [
+            query,
+            selectedModelId,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
+            canAttachTabs,
+            canAttachText,
+            imageState.attachedImages,
+            fileState.attachedFiles,
+            fileState.pendingCount,
+            textPastedState.attachedTextPasted,
+        ],
+    );
+    const currentDraft = useRef(/** @type {typeof draft | null} */ (draft));
+    currentDraft.current = draft;
+    useLayoutEffect(
+        () => () => {
+            currentDraft.current = null;
+        },
+        [],
+    );
 
     const clearTool = () => {
         if (updatedCreateImageEnabled && activeTool === 'image-generation') {
@@ -499,8 +531,8 @@ function AiChatContent({
         try {
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
-            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
-            if (!tabs || !submittingRef.current) return;
+            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission(files?.length ?? 0) : { pageContext: [] };
+            if (!tabs || currentDraft.current !== draft) return;
             const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
             if (!chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
@@ -508,7 +540,7 @@ function AiChatContent({
             // because native treats mode "image-generation" as the legacy path and drops the model.
             const updatedImageGeneration = imageGenerationActive && updatedCreateImageEnabled;
             const legacyImageGeneration = imageGenerationActive && !updatedCreateImageEnabled;
-            const modelId = legacyImageGeneration ? null : (selectedModel?.id ?? null);
+            const modelId = legacyImageGeneration ? null : (selectedModelId ?? null);
             const reasoningEffort = imageGenerationActive ? null : selectedEffort;
             /** @type {import('../../../types/new-tab.js').SubmitChatAction['toolChoice'] | null} */
             const toolChoice = updatedImageGeneration ? ['GenerateImage'] : webSearchActive ? ['WebSearch'] : null;
@@ -555,33 +587,12 @@ function AiChatContent({
         });
     };
 
-    const fileWarning = canAttachFiles && fileState.fileLimitExceeded;
-    const fileError = canAttachFiles ? fileState.fileError : null;
-    const tabWarning = canAttachTabs && tabAttachments.tabLimitExceeded;
-
-    const imageMessageShowing = !!(canAttachImages && (imageState.imageLimitExceeded || imageState.imageError));
-    const showCaptureError = screenshotCapture.captureError && !imageMessageShowing;
-    const showFileError = !!fileError && !imageMessageShowing && !showCaptureError;
-    const showFileWarning = fileWarning && !imageMessageShowing && !showCaptureError && !showFileError;
-    // Only one attachment message shows at a time; the tab warning falls last in precedence.
-    const showTabWarning = tabWarning && !imageMessageShowing && !showCaptureError && !showFileError && !showFileWarning;
-    // The typed text plus pastes over the limit; the cap only applies with the pasted-text feature on.
-    const currentPromptLength = promptLength(query, attachedTextPasted);
-    const hasAttachment = (canAttachImages && hasAttachedImages) || (canAttachFiles && fileState.attachedFiles.length > 0);
-    const maxPromptCharacters = promptCharacterLimit({
-        maxCharacters: pastedTextLimits.maxCharacters,
-        maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
-    });
-    const promptTooLong = pastedTextEnabled && currentPromptLength > maxPromptCharacters;
-    const showPromptTooLong =
-        promptTooLong && !imageMessageShowing && !showCaptureError && !showFileError && !showFileWarning && !showTabWarning;
     const hasSendableAttachments =
         (canAttachImages && hasAttachedImages) ||
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
         (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
-    const disabled =
-        blocksPrompt || (!query.trim() && !hasSendableAttachments) || imageWarning || fileWarning || tabWarning || promptTooLong;
+    const disabled = blocksPrompt || (!query.trim() && !hasSendableAttachments) || hasBlockingError || fileState.pendingCount > 0;
 
     const isVoiceChatMode =
         enableVoiceChatAccess &&
@@ -633,7 +644,7 @@ function AiChatContent({
         <div
             ref={containerRef}
             class={styles.aiChatContent}
-            data-attachment-warning={imageWarning || fileWarning || tabWarning || promptTooLong || undefined}
+            data-attachment-warning={hasBlockingError || undefined}
             onFocusCapture={(event) => {
                 setPromptCollapsed(false);
                 if (!isComposerTextarea(event.target)) return;
@@ -770,49 +781,6 @@ function AiChatContent({
                         onRemoveTextPasted={textPastedState.removeTextPasted}
                         onEditTextPasted={textPastedState.updateTextPasted}
                         textPastedLimit={{ promptLength: currentPromptLength, maxCharacters: maxPromptCharacters }}
-                    />
-                    {visibleTabReadError && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_tabReadError')}
-                        </p>
-                    )}
-                    {showCaptureError && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_screenshotCaptureError')}
-                        </p>
-                    )}
-                    {showFileError && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_fileTooLargeError', { limit: String(fileState.maxFileSizeMB ?? '') })}
-                        </p>
-                    )}
-                    {showFileWarning && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_fileAttachmentLimitWarning', { limit: String(fileState.maxFiles) })}
-                        </p>
-                    )}
-                    {showTabWarning && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_tabAttachmentLimitWarning', { limit: String(tabAttachments.maxTabs) })}
-                        </p>
-                    )}
-                    {showPromptTooLong && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_promptTooLongWarning', { limit: String(maxPromptCharacters) })}
-                        </p>
-                    )}
-                    <ImageAttachmentContent
-                        state={imageState}
-                        supportsImageUpload={canAttachImages}
-                        onVisibleImagesChange={(hasImages) => {
-                            hasVisibleImagesRef.current = hasImages;
-                            if (hasImages) {
-                                hideChats();
-                            } else if (document.activeElement?.tagName === 'TEXTAREA' && !mention.pickerActive) {
-                                showChats();
-                            }
-                        }}
-                        onImageWarningChange={setImageWarning}
                     />
                 </AiChatForm>
             </ResizingContainer>
