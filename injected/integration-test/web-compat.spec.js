@@ -1553,6 +1553,37 @@ test.describe('Apple Pay payment reporting', () => {
         ]);
     });
 
+    test('reports payments from a class the page keeps in the SDK script onload', async ({ page }) => {
+        await page.route(SDK_URL, (route) => route.fulfill({ contentType: 'text/javascript', body: STUB_SDK }));
+        await gotoAndWait(page, '/blank.html', enabledConfig, removePaymentRequestScript);
+
+        const isSubclass = await page.evaluate(
+            (src) =>
+                new Promise((resolve) => {
+                    globalThis.notifyCalls = [];
+                    globalThis.cssMessaging.impl.notify = (msg) => {
+                        globalThis.notifyCalls.push({ method: msg.method, params: msg.params });
+                    };
+                    const tag = document.createElement('script');
+                    tag.src = src;
+                    // A loader that sets onload before it inserts the script, and keeps the class in it.
+                    tag.onload = () => {
+                        const KeptApplePaySession = /** @type {any} */ (window).ApplePaySession;
+                        new KeptApplePaySession(3, {}).begin();
+                        resolve(KeptApplePaySession === /** @type {any} */ (window).ApplePaySession);
+                    };
+                    document.head.appendChild(tag);
+                }),
+            SDK_URL,
+        );
+
+        expect(isSubclass).toBe(true);
+        expect(await notifyCalls(page)).toEqual([
+            { method: 'applePaySdkLoaded', params: {} },
+            { method: 'applePayPaymentStarted', params: { api: 'applePaySession' } },
+        ]);
+    });
+
     test('reports nothing when the setting is disabled', async ({ page }) => {
         await gotoAndLoadSDK(page, {
             site: { enabledFeatures: ['webCompat'] },

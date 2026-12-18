@@ -1196,7 +1196,14 @@ export class WebCompat extends ContentFeature {
                         observer.disconnect();
                         installPaymentRequest();
                         // The SDK sets its ApplePaySession when its script runs, which is before `load` fires.
-                        node.addEventListener('load', () => this.observeApplePayPayments(), { once: true });
+                        // A capture listener on `document` runs before the page's own `load` listeners on the script.
+                        // `load` events of elements don't reach `window`.
+                        const onLoad = (/** @type {Event} */ event) => {
+                            if (event.target !== node) return;
+                            document.removeEventListener('load', onLoad, true);
+                            this.observeApplePayPayments();
+                        };
+                        document.addEventListener('load', onLoad, true);
                         return;
                     }
                 }
