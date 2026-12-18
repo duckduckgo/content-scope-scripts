@@ -26,13 +26,13 @@ export type StepID =
   | "keepDuckAI"
   | "newTabMode";
 /**
- * Shared OnboardingDownloadReason value selected on downloadReason.
- */
-export type DownloadReason = "browserPrivately" | "privateAIChat" | "noAI" | "blockAds";
-/**
  * A browser colour theme. The same values as the New Tab Page's theme variants.
  */
 export type ThemeVariant = "default" | "coolGray" | "slateBlue" | "green" | "violet" | "rose" | "orange" | "desert";
+/**
+ * Shared OnboardingDownloadReason value selected on downloadReason.
+ */
+export type DownloadReason = "browserPrivately" | "privateAIChat" | "noAI" | "blockAds";
 
 /**
  * Requests, Notifications and Subscriptions from the Onboarding feature
@@ -47,14 +47,10 @@ export interface OnboardingMessages {
     | RequestChromeExtensionInstallNotification
     | SetAcceptSomeCookiesNotification
     | SetAdBlockingNotification
-    | SetAiModelNotification
     | SetBookmarksBarNotification
     | SetCookiePopUpProtectionNotification
-    | SetDownloadReasonNotification
-    | SetDuckAiEnabledNotification
     | SetDuckAiInAddressBarNotification
     | SetHideAIImagesNotification
-    | SetNewTabOpensDuckAiNotification
     | SetOnboardingInstallOptionsNotification
     | SetSearchAssistNotification
     | SetSessionRestoreNotification
@@ -72,6 +68,10 @@ export interface OnboardingMessages {
     | RequestImportRequest
     | RequestSearchOrChatModeRequest
     | RequestSetAsDefaultRequest
+    | SetAiModelRequest
+    | SetDownloadReasonRequest
+    | SetDuckAiEnabledRequest
+    | SetNewTabOpensDuckAiRequest
     | ShouldShowTopSitesPickerRequest;
   subscriptions: OnConfigUpdateSubscription;
 }
@@ -182,22 +182,6 @@ export interface SetAdBlockingNotification {
   params: SystemValue;
 }
 /**
- * Generated from @see "../messages/setAiModel.notify.json"
- */
-export interface SetAiModelNotification {
-  method: "setAiModel";
-  params: SetAIModel;
-}
-/**
- * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat.
- */
-export interface SetAIModel {
-  /**
-   * The id of the picked model, from requestAIModels
-   */
-  model: string;
-}
-/**
  * Generated from @see "../messages/setBookmarksBar.notify.json"
  */
 export interface SetBookmarksBarNotification {
@@ -215,29 +199,6 @@ export interface SetCookiePopUpProtectionNotification {
   params: SystemValue;
 }
 /**
- * Generated from @see "../messages/setDownloadReason.notify.json"
- */
-export interface SetDownloadReasonNotification {
-  method: "setDownloadReason";
-  params: SetDownloadReason;
-}
-/**
- * Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults.
- */
-export interface SetDownloadReason {
-  reason: DownloadReason;
-}
-/**
- * Generated from @see "../messages/setDuckAiEnabled.notify.json"
- */
-export interface SetDuckAiEnabledNotification {
-  method: "setDuckAiEnabled";
-  /**
-   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.
-   */
-  params: SystemValue;
-}
-/**
  * Generated from @see "../messages/setDuckAiInAddressBar.notify.json"
  */
 export interface SetDuckAiInAddressBarNotification {
@@ -251,16 +212,6 @@ export interface SetHideAIImagesNotification {
   method: "setHideAIImages";
   /**
    * Sent on toggle in aiSearchSettings.
-   */
-  params: SystemValue;
-}
-/**
- * Generated from @see "../messages/setNewTabOpensDuckAi.notify.json"
- */
-export interface SetNewTabOpensDuckAiNotification {
-  method: "setNewTabOpensDuckAi";
-  /**
-   * Sent when the user presses a button on the newTabMode step.
    */
   params: SystemValue;
 }
@@ -617,6 +568,67 @@ export interface SearchOrChatMode {
  */
 export interface RequestSetAsDefaultRequest {
   method: "requestSetAsDefault";
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Generated from @see "../messages/setAiModel.request.json"
+ */
+export interface SetAiModelRequest {
+  method: "setAiModel";
+  params: SetAIModel;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat, then replies {}. The page waits for the reply, up to 2 seconds, before its next message.
+ */
+export interface SetAIModel {
+  /**
+   * The id of the picked model, from requestAIModels
+   */
+  model: string;
+}
+/**
+ * Generated from @see "../messages/setDownloadReason.request.json"
+ */
+export interface SetDownloadReasonRequest {
+  method: "setDownloadReason";
+  params: SetDownloadReason;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults, then replies {}. The page waits for the reply, up to 2 seconds, before sending stepCompleted.
+ */
+export interface SetDownloadReason {
+  reason: DownloadReason;
+}
+/**
+ * Generated from @see "../messages/setDuckAiEnabled.request.json"
+ */
+export interface SetDuckAiEnabledRequest {
+  method: "setDuckAiEnabled";
+  /**
+   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle. Native replies {} once both are applied; the page waits for the reply, up to 2 seconds, before its next message.
+   */
+  params: SystemValue;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Generated from @see "../messages/setNewTabOpensDuckAi.request.json"
+ */
+export interface SetNewTabOpensDuckAiRequest {
+  method: "setNewTabOpensDuckAi";
+  /**
+   * Sent when the user presses a button on the newTabMode step. Native replies {} once it's applied; the page waits for the reply, up to 2 seconds, before its next message.
+   */
+  params: SystemValue;
   result: {
     [k: string]: unknown;
   };
