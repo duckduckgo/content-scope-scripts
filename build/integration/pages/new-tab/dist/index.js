@@ -9596,6 +9596,10 @@
         contextualPromptClicked(params) {
           this.ntp.messaging.notify("omnibar_promptSuggestionClicked", params);
         }
+        /** @param {import('../../types/new-tab.js').AttachmentErrorShown} params */
+        attachmentErrorShown(params) {
+          this.ntp.messaging.notify("omnibar_attachmentErrorShown", params);
+        }
         /** @param {'image' | 'file'} kind */
         attachmentPrivacyDisclaimerShown(kind) {
           this.ntp.messaging.notify("omnibar_attachmentPrivacyDisclaimerShown", { kind });
@@ -9662,14 +9666,19 @@
         getOpenTabs() {
           return this.ntp.messaging.request("omnibar_getOpenTabs");
         }
+        /** @param {string} data */
+        inspectPdf(data2) {
+          if (this.configService.data?.enablePdfInspection !== true) return Promise.resolve(null);
+          return this.ntp.messaging.request("omnibar_inspectPdf", { data: data2 });
+        }
         /**
-         * Requests extracted page content for a tab; resolves `null` if the tab can't be read.
+         * Requests extracted page content and any failure reason native supplied.
          * @param {string} tabId
-         * @returns {Promise<PageContext | null>}
+         * @returns {Promise<import('../../types/new-tab.js').GetTabContentResponse>}
          */
         async getTabContent(tabId) {
           const response = await this.ntp.messaging.request("omnibar_getTabContent", { tabId });
-          return response?.pageContext ?? null;
+          return { pageContext: response?.pageContext ?? null, ...response?.error && { error: response.error } };
         }
         /**
          * Tells native to remove a history entry from the user's browsing history.
@@ -10148,7 +10157,7 @@
         getOpenTabs: () => {
           throw new Error("must implement");
         },
-        /** @type {(tabId: string) => Promise<PageContext | null>} */
+        /** @type {(tabId: string) => Promise<import('../../../types/new-tab.js').GetTabContentResponse>} */
         getTabContent: () => {
           throw new Error("must implement");
         },
@@ -10621,7 +10630,6 @@
         popup: "Omnibar_popup",
         field: "Omnibar_field",
         aiChatsList: "Omnibar_aiChatsList",
-        attachmentWarning: "Omnibar_attachmentWarning",
         aiChatContent: "Omnibar_aiChatContent",
         tabPickerWrapper: "Omnibar_tabPickerWrapper"
       };
@@ -11934,9 +11942,9 @@
     }, [all2, value2]);
     return /* @__PURE__ */ k(ModeContext.Provider, { value: value2 }, children);
   }
-  function createPersistentList() {
+  function createPersistentList(sharedWrites = false) {
     const Context = X(
-      /** @type {PersistentValue<T[]>|null} */
+      /** @type {{ store: PersistentValue<T[]>, revision: import('@preact/signals').Signal<number> }|null} */
       null
     );
     function Provider2({ children }) {
@@ -11944,18 +11952,41 @@
         /** @type {PersistentValue<T[]>} */
         new PersistentValue()
       ));
+      const revision = useSignal(0);
+      const context = T2(() => ({ store, revision }), [store, revision]);
       const { all: all2 } = useTabState();
       h2(() => {
         return all2.subscribe((tabIds) => store.prune({ preserve: tabIds }));
       }, [all2, store]);
-      return /* @__PURE__ */ k(Context.Provider, { value: store }, children);
+      return /* @__PURE__ */ k(Context.Provider, { value: context }, children);
     }
     function useStateWithLocalPersistence6(tabId) {
-      const store = x2(Context);
+      const context = x2(Context);
+      const store = context?.store;
+      const revision = context?.revision;
+      const { all: all2 } = useTabState();
       const [items, setItems] = d2(() => store?.byId(tabId) ?? []);
+      const shared = sharedWrites && store && revision && tabId;
+      h2(() => {
+        if (!shared) return;
+        return revision.subscribe(() => {
+          const persisted = store.byId(tabId);
+          if (persisted) setItems(persisted);
+        });
+      }, [revision, shared, store, tabId]);
       const setter = q2(
         /** @param {T[] | ((prev: T[]) => T[])} next */
         (next) => {
+          if (shared) {
+            if (!all2.peek().includes(tabId)) return;
+            const previous = store.byId(tabId) ?? [];
+            const value2 = typeof next === "function" ? next(previous) : next;
+            if (value2 !== previous) {
+              store.update({ id: tabId, value: value2 });
+              revision.value = revision.peek() + 1;
+            }
+            return;
+          }
           setItems((prev) => {
             const value2 = typeof next === "function" ? (
               /** @type {(prev: T[]) => T[]} */
@@ -11965,7 +11996,7 @@
             return value2;
           });
         },
-        [store, tabId]
+        [all2, revision, shared, store, tabId]
       );
       return (
         /** @type {const} */
@@ -12083,6 +12114,7 @@
       "use strict";
       init_preact_module();
       init_hooks_module();
+      init_signals_module();
       init_OmnibarProvider();
       init_TabsProvider();
       init_PersistentValue();
@@ -12096,8 +12128,8 @@
       );
       TabAttachments = /** @type {() => PersistentList<AttachedTabEntry>} */
       createPersistentList();
-      FileAttachments = /** @type {() => PersistentList<AttachedFile>} */
-      createPersistentList();
+      FileAttachments = /** @type {(sharedWrites: boolean) => PersistentList<AttachedFile>} */
+      createPersistentList(true);
       ImageAttachments = /** @type {() => PersistentList<AttachedImage>} */
       createPersistentList();
       TextPastedAttachments = /** @type {() => PersistentList<AttachedTextPasted>} */
@@ -12337,64 +12369,6 @@
     }
   });
 
-  // pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachment.module.css
-  var ImageAttachment_default;
-  var init_ImageAttachment = __esm({
-    "pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachment.module.css"() {
-      ImageAttachment_default = {
-        imagePreviewArea: "ImageAttachment_imagePreviewArea",
-        chipPreview: "ImageAttachment_chipPreview",
-        imageWarning: "ImageAttachment_imageWarning",
-        dismissError: "ImageAttachment_dismissError",
-        toolButton: "ImageAttachment_toolButton",
-        toolButtonDisabled: "ImageAttachment_toolButtonDisabled",
-        hiddenFileInput: "ImageAttachment_hiddenFileInput"
-      };
-    }
-  });
-
-  // pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachmentTool.js
-  function ImageAttachmentContent({ state, supportsImageUpload, onVisibleImagesChange, onImageWarningChange }) {
-    const { t: t4 } = useTypedTranslationWith(
-      /** @type {Strings} */
-      {}
-    );
-    const { attachedImages, imageLimitExceeded, imageError, clearImageError, maxImages } = state;
-    const hasVisibleImages = !!(supportsImageUpload && attachedImages.length > 0);
-    const showImageWarning = !!(supportsImageUpload && imageLimitExceeded);
-    const prevVisibleRef = A2(hasVisibleImages);
-    const prevWarningRef = A2(showImageWarning);
-    _2(() => {
-      if (prevVisibleRef.current !== hasVisibleImages) {
-        prevVisibleRef.current = hasVisibleImages;
-        onVisibleImagesChange(hasVisibleImages);
-      }
-    }, [hasVisibleImages]);
-    _2(() => {
-      if (prevWarningRef.current !== showImageWarning) {
-        prevWarningRef.current = showImageWarning;
-        onImageWarningChange(showImageWarning);
-      }
-    }, [showImageWarning]);
-    if (!supportsImageUpload) return null;
-    const imageLimitWarning = t4("omnibar_imageAttachmentLimitWarning", { limit: String(maxImages) });
-    const imageErrorMessage = getImageErrorMessage(imageError, {
-      imageTooLarge: t4("omnibar_imageTooLargeError"),
-      processingFailed: t4("omnibar_imageProcessingError")
-    });
-    return /* @__PURE__ */ k(S, null, imageLimitExceeded && /* @__PURE__ */ k("p", { class: ImageAttachment_default.imageWarning, role: "alert" }, imageLimitWarning), !imageLimitExceeded && imageErrorMessage && /* @__PURE__ */ k("p", { class: ImageAttachment_default.imageWarning, role: "alert" }, imageErrorMessage, /* @__PURE__ */ k("button", { class: ImageAttachment_default.dismissError, type: "button", tabIndex: 0, onClick: clearImageError, "aria-label": "Dismiss" }, "\xD7")));
-  }
-  var init_ImageAttachmentTool = __esm({
-    "pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachmentTool.js"() {
-      "use strict";
-      init_preact_module();
-      init_hooks_module();
-      init_types();
-      init_useImageAttachments();
-      init_ImageAttachment();
-    }
-  });
-
   // pages/new-tab/app/omnibar/components/chat-tools/image-attachment/uniqueFileName.js
   function uniqueFileName(base, ext, taken) {
     if (!taken.has(`${base}${ext}`)) return `${base}${ext}`;
@@ -12435,7 +12409,7 @@
         files = Array.from(data2.items ?? []).filter((item) => item.kind === "file").map((item) => item.getAsFile()).filter((file) => file !== null);
       }
       const images = canAttachImages ? files.filter((file) => file.type.startsWith("image/")) : [];
-      const others = processOtherFiles ? files.filter((file) => !file.type.startsWith("image/")) : [];
+      const others = processOtherFiles ? files.filter((file) => !canAttachImages || !file.type.startsWith("image/")) : [];
       if (images.length === 0 && others.length === 0) return;
       event.preventDefault();
       const taken = new Set(imageState.attachedImages.map((img) => img.fileName));
@@ -12457,86 +12431,6 @@
       init_useImageAttachments();
       init_uniqueFileName();
       CLIPBOARD_BITMAP_NAME = "image.png";
-    }
-  });
-
-  // pages/new-tab/app/omnibar/components/chat-tools/image-attachment/useScreenshotCapture.js
-  function screenshotToFile(image, fileName) {
-    const binary = atob(image.data);
-    const bytes = new Uint8Array(binary.length);
-    for (let i5 = 0; i5 < binary.length; i5++) bytes[i5] = binary.charCodeAt(i5);
-    return new File([bytes], fileName, { type: `image/${image.format}` });
-  }
-  function useScreenshotCapture({ imageState }) {
-    const { t: t4 } = useTypedTranslationWith(
-      /** @type {Strings} */
-      {}
-    );
-    const ntp = useMessaging();
-    const { captureScreenshot } = x2(OmnibarContext);
-    const [captureError, setCaptureError] = d2(false);
-    const [capturing, setCapturing] = d2(false);
-    const imageStateRef = A2(imageState);
-    imageStateRef.current = imageState;
-    const takenNames = () => new Set(imageStateRef.current.attachedImages.map((img) => img.fileName));
-    const capture = async (mode) => {
-      if (capturing) return;
-      setCaptureError(false);
-      setCapturing(true);
-      try {
-        let response;
-        try {
-          response = await captureScreenshot(mode);
-        } catch (err) {
-          console.warn("omnibar_captureScreenshot failed", err);
-          setCaptureError(true);
-          return;
-        }
-        if (response.error) {
-          setCaptureError(true);
-          return;
-        }
-        if (!response.image) return;
-        const { image } = response;
-        let file;
-        try {
-          file = screenshotToFile(image, uniqueFileName(t4("omnibar_screenshotFileName"), extensionFor(image.format), takenNames()));
-        } catch (err) {
-          console.warn("Screenshot rejected: invalid image data");
-          ntp.telemetryEvent({ attributes: { name: "omnibar_screenshot_failed", value: { reason: "failed" } } });
-          setCaptureError(true);
-          return;
-        }
-        const result = await imageStateRef.current.processFiles([file], {
-          maxDimension: SCREENSHOT_MAX_DIMENSION,
-          source: "screenshot"
-        });
-        if (result.added > 0) {
-          ntp.telemetryEvent({ attributes: { name: "omnibar_screenshot_taken", value: { kind: image.kind } } });
-        } else if (result.rejected > 0) {
-          ntp.telemetryEvent({ attributes: { name: "omnibar_screenshot_failed", value: { reason: "failed" } } });
-        }
-      } finally {
-        setCapturing(false);
-      }
-    };
-    return {
-      capture,
-      capturing,
-      captureError,
-      clearCaptureError: () => setCaptureError(false)
-    };
-  }
-  var extensionFor;
-  var init_useScreenshotCapture = __esm({
-    "pages/new-tab/app/omnibar/components/chat-tools/image-attachment/useScreenshotCapture.js"() {
-      "use strict";
-      init_hooks_module();
-      init_types();
-      init_OmnibarProvider();
-      init_useImageAttachments();
-      init_uniqueFileName();
-      extensionFor = (format) => format === "jpeg" ? ".jpg" : ".png";
     }
   });
 
@@ -12903,6 +12797,20 @@
       "use strict";
       init_preact_module();
       init_PdfFileChip();
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachment.module.css
+  var ImageAttachment_default;
+  var init_ImageAttachment = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachment.module.css"() {
+      ImageAttachment_default = {
+        imagePreviewArea: "ImageAttachment_imagePreviewArea",
+        chipPreview: "ImageAttachment_chipPreview",
+        toolButton: "ImageAttachment_toolButton",
+        toolButtonDisabled: "ImageAttachment_toolButtonDisabled",
+        hiddenFileInput: "ImageAttachment_hiddenFileInput"
+      };
     }
   });
 
@@ -13422,14 +13330,20 @@
   });
 
   // pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/fileChannels.js
+  function getSupportedAttachmentTypeLabels(acceptsImages, fileMimeTypes) {
+    return [
+      ...acceptsImages ? Object.values(IMAGE_TYPES) : [],
+      ...new Set(fileMimeTypes.flatMap((mime) => FILE_TYPES[mime] ? [FILE_TYPES[mime].label] : []))
+    ];
+  }
   function buildFileAccept(mimeTypes) {
-    return mimeTypes.flatMap((mime) => [mime, ...FILE_EXTENSIONS[mime] ?? []]).join(",");
+    return mimeTypes.flatMap((mime) => [mime, ...FILE_TYPES[mime]?.extensions ?? []]).join(",");
   }
   function resolveFileMimeType(file, allowList) {
     if (allowList.includes(file.type)) return file.type;
     const lowerName = file.name.toLowerCase();
     for (const mime of allowList) {
-      if ((FILE_EXTENSIONS[mime] ?? []).some((ext) => lowerName.endsWith(ext))) return mime;
+      if ((FILE_TYPES[mime]?.extensions ?? []).some((ext) => lowerName.endsWith(ext))) return mime;
     }
     return null;
   }
@@ -13455,74 +13369,163 @@
   }
   async function routeFiles(files, processImages, processOtherFiles) {
     const images = files.filter((file) => file.type.startsWith("image/"));
-    const others = files.filter((file) => !file.type.startsWith("image/"));
+    const others = processImages ? files.filter((file) => !file.type.startsWith("image/")) : files;
     const tasks = [];
     if (processImages && images.length > 0) tasks.push(processImages(images));
     if (processOtherFiles && others.length > 0) tasks.push(processOtherFiles(others));
     await Promise.all(tasks);
   }
-  var IMAGE_ACCEPT, FILE_EXTENSIONS;
+  var IMAGE_TYPES, IMAGE_ACCEPT, FILE_TYPES;
   var init_fileChannels = __esm({
     "pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/fileChannels.js"() {
       "use strict";
-      IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
-      FILE_EXTENSIONS = {
-        "application/pdf": [".pdf"]
+      IMAGE_TYPES = {
+        "image/png": "PNG",
+        "image/jpeg": "JPG",
+        "image/webp": "WebP"
+      };
+      IMAGE_ACCEPT = Object.keys(IMAGE_TYPES).join(",");
+      FILE_TYPES = {
+        "application/pdf": { label: "PDF", extensions: [".pdf"] }
       };
     }
   });
 
-  // pages/new-tab/app/omnibar/components/chat-tools/file-attachment/useFileAttachments.js
-  function useFileAttachments({ supportedFileTypes, tabId, maxFiles = MAX_FILES, maxFileSizeMB } = {}) {
-    const [attachedFiles, setAttachedFiles] = useStateWithLocalPersistence2(tabId);
-    const [fileError, setFileError] = d2(
-      /** @type {FileError|null} */
-      null
-    );
-    const allowList = supportedFileTypes ?? [];
-    const allowListKey = allowList.join("|");
-    const [prevAllowListKey, setPrevAllowListKey] = d2(allowListKey);
-    if (prevAllowListKey !== allowListKey) {
-      setPrevAllowListKey(allowListKey);
-      setAttachedFiles((prev) => prev.filter((f4) => allowList.includes(f4.mimeType)));
+  // pages/new-tab/app/omnibar/components/chat-tools/attachments/attachmentErrors.js
+  function rankAttachmentErrors(previous, conditions, now) {
+    const next = previous.filter((error) => conditions.some(({ id, active: active2 }) => id === error.id && active2 === error.active));
+    for (const condition of conditions) {
+      if (!condition.active || next.some(({ id, active: active2 }) => id === condition.id && active2 === condition.active)) continue;
+      const expiresAt = condition.active === true || condition.deferExpiration ? Infinity : condition.transientExpiresAt ?? now + ATTACHMENT_ERROR_DURATION;
+      next.push({ ...condition, expiresAt });
     }
-    const fileUploadDisabled = allowList.length === 0;
-    const fileLimitExceeded = attachedFiles.length > maxFiles;
-    const clearAttachedFiles = () => setAttachedFiles([]);
-    const clearFileError = () => setFileError(null);
+    return next.length === previous.length && next.every((error, index2) => error === previous[index2]) ? previous : next;
+  }
+  function visibleAttachmentError(ranked, now) {
+    for (let index2 = ranked.length - 1; index2 >= 0; index2--) {
+      const error = ranked[index2];
+      if (error.expiresAt > now) return error;
+    }
+    return void 0;
+  }
+  var ATTACHMENT_ERROR_DURATION;
+  var init_attachmentErrors = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/attachments/attachmentErrors.js"() {
+      "use strict";
+      ATTACHMENT_ERROR_DURATION = 6e3;
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/file-attachment/inspectPdfAttachment.js
+  async function inspectPdfAttachment(data2, pageLimit, service) {
+    if (!service) return null;
+    let timer2;
+    const timeout = new Promise((resolve) => {
+      timer2 = setTimeout(() => resolve(null), PDF_INSPECTION_TIMEOUT_MS);
+    });
+    try {
+      const result = await Promise.race([service.inspectPdf(data2), timeout]);
+      switch (result?.status) {
+        case "readable":
+          return result.pageCount > pageLimit ? "fileTooManyPages" : null;
+        case "encrypted":
+          return "fileEncrypted";
+        case "unreadable":
+          return "fileUnreadable";
+        default:
+          return null;
+      }
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer2);
+    }
+  }
+  var PDF_INSPECTION_TIMEOUT_MS;
+  var init_inspectPdfAttachment = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/file-attachment/inspectPdfAttachment.js"() {
+      "use strict";
+      PDF_INSPECTION_TIMEOUT_MS = 1e4;
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/file-attachment/useFileAttachments.js
+  function useFileAttachments({
+    supportedFileTypes,
+    tabId,
+    maxFiles = MAX_FILES,
+    maxFileSizeMB = MAX_FILE_SIZE_MB,
+    maxPagesPerFile = MAX_PDF_PAGES,
+    attachmentsUnavailable = false
+  } = {}) {
+    const service = useOmnibarService();
+    const [attachedFiles, setAttachedFiles] = useStateWithLocalPersistence2(tabId);
+    const [fileErrors, setFileErrors] = d2(
+      /** @type {FileErrors} */
+      {}
+    );
+    const [pendingCount, setPendingCount] = d2(0);
+    const allowList = supportedFileTypes ?? [];
+    const hasUnsupportedFiles = attachedFiles.some((file) => !allowList.includes(file.mimeType));
     const processFiles = async (files) => {
-      if (files.length === 0) return;
-      setFileError(null);
-      const existingNames = new Set(attachedFiles.map((file) => file.fileName));
-      const candidates = files.map((file) => ({ file, mimeType: resolveFileMimeType(file, allowList) })).filter(({ file, mimeType }) => mimeType !== null && !existingNames.has(file.name));
-      if (candidates.length === 0) return;
-      const maxBytes = maxFileSizeMB != null ? maxFileSizeMB * BYTES_PER_MB : null;
-      const tooLargeNames = [];
-      const validFiles = candidates.filter(({ file }) => {
-        if (maxBytes != null && file.size > maxBytes) {
-          tooLargeNames.push(file.name);
-          return false;
-        }
+      const names2 = new Set(attachedFiles.map((file) => file.fileName));
+      const newFiles = files.filter((file) => {
+        if (names2.has(file.name)) return false;
+        names2.add(file.name);
         return true;
       });
-      if (tooLargeNames.length > 0) {
-        setFileError({ type: "fileTooLarge", fileNames: tooLargeNames });
+      if (newFiles.length === 0) return;
+      if (attachmentsUnavailable) {
+        setFileErrors({ attachmentsUnavailable: { expiresAt: performance.now() + ATTACHMENT_ERROR_DURATION } });
+        return;
       }
-      if (validFiles.length === 0) return;
-      const results = await Promise.allSettled(
-        validFiles.map(({ file, mimeType }) => readFileAsBase64(
-          file,
-          /** @type {string} */
-          mimeType
-        ))
-      );
-      const ok = (
-        /** @type {PromiseFulfilledResult<Omit<AttachedFile, 'addedAtRelative'>>[]} */
-        results.filter((r4) => r4.status === "fulfilled").map((r4) => r4.value)
-      );
-      if (ok.length > 0) {
-        const addedAtRelative = performance.now();
-        setAttachedFiles((prev) => [...prev, ...ok.map((file) => ({ ...file, addedAtRelative }))]);
+      const addedAtRelative = performance.now();
+      setFileErrors({});
+      setPendingCount((count) => count + 1);
+      try {
+        const results = await Promise.all(
+          newFiles.map(async (file) => {
+            const mimeType = resolveFileMimeType(file, allowList);
+            if (!mimeType) return (
+              /** @type {const} */
+              "fileUnsupported"
+            );
+            if (file.size > maxFileSizeMB * BYTES_PER_MB) return (
+              /** @type {const} */
+              "fileTooLarge"
+            );
+            try {
+              const attachment = await readFileAsBase64(file, mimeType);
+              if (mimeType === "application/pdf") {
+                const error = await inspectPdfAttachment(attachment.data, maxPagesPerFile, service);
+                if (error) return error;
+              }
+              return { ...attachment, addedAtRelative };
+            } catch {
+              return (
+                /** @type {const} */
+                "fileUnreadable"
+              );
+            }
+          })
+        );
+        const accepted = [];
+        const errors = {};
+        const expiresAt = performance.now() + ATTACHMENT_ERROR_DURATION;
+        for (const result of results) {
+          if (typeof result === "string") errors[result] = { expiresAt };
+          else accepted.push(result);
+        }
+        if (accepted.length > 0) {
+          setAttachedFiles((prev) => {
+            const attachedNames = new Set(prev.map((file) => file.fileName));
+            const distinct = accepted.filter((file) => !attachedNames.has(file.fileName));
+            return distinct.length ? [...prev, ...distinct] : prev;
+          });
+        }
+        setFileErrors((prev) => ({ ...prev, ...errors }));
+      } finally {
+        setPendingCount((count) => count - 1);
       }
     };
     const handleRemoveFile = (index2) => {
@@ -13536,35 +13539,185 @@
       attachedFiles,
       processFiles,
       handleRemoveFile,
-      clearAttachedFiles,
-      fileUploadDisabled,
-      fileLimitExceeded,
+      clearAttachedFiles: () => setAttachedFiles([]),
+      fileUploadDisabled: allowList.length === 0,
+      hasUnsupportedFiles,
+      pendingCount,
       getFilesForSubmission,
-      fileError,
-      clearFileError,
+      fileErrors,
       maxFiles,
-      maxFileSizeMB
+      maxFileSizeMB,
+      maxPagesPerFile
     };
   }
   async function readFileAsBase64(file, mimeType) {
     const result = await readFileAsDataUrl(file, FILE_READ_TIMEOUT);
     const commaIndex = result.indexOf(",");
-    if (commaIndex < 0) {
-      throw new Error("FileReader returned unexpected output");
+    if (commaIndex < 0 || commaIndex === result.length - 1) {
+      throw new Error("FileReader returned no attachment data");
     }
     return { data: result.slice(commaIndex + 1), fileName: file.name, mimeType };
   }
-  var useStateWithLocalPersistence2, MAX_FILES, BYTES_PER_MB;
+  var useStateWithLocalPersistence2, MAX_FILES, MAX_FILE_SIZE_MB, MAX_PDF_PAGES, BYTES_PER_MB;
   var init_useFileAttachments = __esm({
     "pages/new-tab/app/omnibar/components/chat-tools/file-attachment/useFileAttachments.js"() {
       "use strict";
       init_hooks_module();
+      init_OmnibarProvider();
       init_PersistentOmnibarValuesProvider();
       init_fileChannels();
       init_readFileAsDataUrl();
+      init_attachmentErrors();
+      init_inspectPdfAttachment();
       ({ useStateWithLocalPersistence: useStateWithLocalPersistence2 } = FileAttachments);
       MAX_FILES = 3;
+      MAX_FILE_SIZE_MB = 25;
+      MAX_PDF_PAGES = 50;
       BYTES_PER_MB = 1024 * 1024;
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/useActiveTools.js
+  function useActiveTools() {
+    const { state, activeTool, setActiveTool } = x2(OmnibarContext);
+    const { selectedModel } = useSelectedModel();
+    const modelSupportedTools = selectedModel?.supportedTools ?? [];
+    const availableTools = [
+      ...state.config?.enableImageGeneration === true ? [
+        /** @type {const} */
+        "image-generation"
+      ] : [],
+      ...state.config?.enableWebSearch === true && modelSupportedTools.includes("WebSearch") ? [
+        /** @type {const} */
+        "web-search"
+      ] : []
+    ];
+    const validActiveTool = activeTool !== null && availableTools.includes(activeTool) ? activeTool : null;
+    const imageGenerationActive = validActiveTool === "image-generation";
+    const webSearchActive = validActiveTool === "web-search";
+    return {
+      activeTool: validActiveTool,
+      availableTools,
+      imageGenerationActive,
+      webSearchActive,
+      setActiveTool
+    };
+  }
+  var init_useActiveTools = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/useActiveTools.js"() {
+      "use strict";
+      init_hooks_module();
+      init_OmnibarProvider();
+      init_useSelectedModel();
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/image-attachment/useScreenshotCapture.js
+  function screenshotToFile(image, fileName) {
+    const binary = atob(image.data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i5 = 0; i5 < binary.length; i5++) bytes[i5] = binary.charCodeAt(i5);
+    return new File([bytes], fileName, { type: `image/${image.format}` });
+  }
+  function useScreenshotCapture({ imageState }) {
+    const { t: t4 } = useTypedTranslationWith(
+      /** @type {Strings} */
+      {}
+    );
+    const ntp = useMessaging();
+    const { captureScreenshot } = x2(OmnibarContext);
+    const [captureError, setCaptureError] = d2(
+      /** @type {object | null} */
+      null
+    );
+    const [capturing, setCapturing] = d2(false);
+    const imageStateRef = A2(imageState);
+    imageStateRef.current = imageState;
+    const takenNames = () => new Set(imageStateRef.current.attachedImages.map((img) => img.fileName));
+    const capture = async (mode) => {
+      if (capturing) return;
+      setCaptureError(null);
+      setCapturing(true);
+      try {
+        let response;
+        try {
+          response = await captureScreenshot(mode);
+        } catch (err) {
+          console.warn("omnibar_captureScreenshot failed", err);
+          setCaptureError({});
+          return;
+        }
+        if (response.error) {
+          setCaptureError({});
+          return;
+        }
+        if (!response.image) return;
+        const { image } = response;
+        let file;
+        try {
+          file = screenshotToFile(image, uniqueFileName(t4("omnibar_screenshotFileName"), extensionFor(image.format), takenNames()));
+        } catch (err) {
+          console.warn("Screenshot rejected: invalid image data");
+          ntp.telemetryEvent({ attributes: { name: "omnibar_screenshot_failed", value: { reason: "failed" } } });
+          setCaptureError({});
+          return;
+        }
+        const result = await imageStateRef.current.processFiles([file], {
+          maxDimension: SCREENSHOT_MAX_DIMENSION,
+          source: "screenshot"
+        });
+        if (result.added > 0) {
+          ntp.telemetryEvent({ attributes: { name: "omnibar_screenshot_taken", value: { kind: image.kind } } });
+        } else if (result.rejected > 0) {
+          ntp.telemetryEvent({ attributes: { name: "omnibar_screenshot_failed", value: { reason: "failed" } } });
+        }
+      } finally {
+        setCapturing(false);
+      }
+    };
+    return {
+      capture,
+      capturing,
+      captureError,
+      clearCaptureError: () => setCaptureError(null)
+    };
+  }
+  var extensionFor;
+  var init_useScreenshotCapture = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/image-attachment/useScreenshotCapture.js"() {
+      "use strict";
+      init_hooks_module();
+      init_types();
+      init_OmnibarProvider();
+      init_useImageAttachments();
+      init_uniqueFileName();
+      extensionFor = (format) => format === "jpeg" ? ".jpg" : ".png";
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/attachments/useAttachmentErrors.js
+  function useAttachmentErrors(conditions) {
+    const [previous, setPrevious] = d2(
+      /** @type {import('./attachmentErrors.js').RankedAttachmentError[]} */
+      []
+    );
+    const [, update] = d2(0);
+    const now = performance.now();
+    const ranked = rankAttachmentErrors(previous, conditions, now);
+    if (ranked !== previous) setPrevious(ranked);
+    const nextExpiry = Math.min(...ranked.map(({ expiresAt }) => expiresAt).filter((expiresAt) => expiresAt > now));
+    h2(() => {
+      if (!Number.isFinite(nextExpiry)) return;
+      const timer2 = setTimeout(() => update((value2) => value2 + 1), Math.max(1, Math.ceil(nextExpiry - performance.now())));
+      return () => clearTimeout(timer2);
+    }, [nextExpiry]);
+    return ranked;
+  }
+  var init_useAttachmentErrors = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/attachments/useAttachmentErrors.js"() {
+      "use strict";
+      init_hooks_module();
+      init_attachmentErrors();
     }
   });
 
@@ -13627,20 +13780,350 @@
     }
   });
 
+  // pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/OpenTabsProvider.js
+  function OpenTabsProvider({ tabId, enabled, children }) {
+    const { getOpenTabs } = x2(OmnibarContext);
+    const [rawTabs, setRawTabs] = useStateWithLocalPersistence4(tabId);
+    const [isFetching, setIsFetching] = d2(false);
+    const [hasFetched, setHasFetched] = d2(false);
+    const openTabs = T2(() => [...rawTabs].reverse(), [rawTabs]);
+    const isLoadingTabs = isFetching && !hasFetched && rawTabs.length === 0;
+    const refetchTabs = q2(async () => {
+      setIsFetching(true);
+      try {
+        const response = await getOpenTabs();
+        setRawTabs(response.tabs ?? []);
+        setHasFetched(true);
+      } catch (err) {
+        console.error("omnibar_getOpenTabs failed", err);
+      } finally {
+        setIsFetching(false);
+      }
+    }, [getOpenTabs, setRawTabs]);
+    h2(() => {
+      if (!enabled) return;
+      refetchTabs();
+      const handler = () => {
+        if (document.visibilityState === "visible") {
+          refetchTabs();
+        }
+      };
+      document.addEventListener("visibilitychange", handler);
+      return () => document.removeEventListener("visibilitychange", handler);
+    }, [enabled, refetchTabs]);
+    const value2 = T2(() => ({ openTabs, hasFetched, isLoadingTabs, refetchTabs }), [openTabs, hasFetched, isLoadingTabs, refetchTabs]);
+    return /* @__PURE__ */ k(OpenTabsContext.Provider, { value: value2 }, children);
+  }
+  var useStateWithLocalPersistence4, OpenTabsContext;
+  var init_OpenTabsProvider = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/OpenTabsProvider.js"() {
+      "use strict";
+      init_preact_module();
+      init_hooks_module();
+      init_OmnibarProvider();
+      init_PersistentOmnibarValuesProvider();
+      ({ useStateWithLocalPersistence: useStateWithLocalPersistence4 } = OpenTabsList);
+      OpenTabsContext = X(
+        /** @type {OpenTabsValue} */
+        { openTabs: [], hasFetched: false, isLoadingTabs: false, refetchTabs: async () => {
+        } }
+      );
+    }
+  });
+
+  // pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/useTabAttachments.js
+  function isPdfPageContext(pageContext) {
+    return pageContext.mimeType === "application/pdf";
+  }
+  function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
+    const service = useOmnibarService();
+    const { getTabContent, state } = x2(OmnibarContext);
+    const fileLimits = state.config?.attachmentLimits?.files;
+    const maxFileSizeMB = fileLimits?.maxFileSizeMB ?? MAX_FILE_SIZE_MB;
+    const maxPagesPerFile = fileLimits?.maxPagesPerFile ?? MAX_PDF_PAGES;
+    const maxFiles = fileLimits?.maxPerConversation ?? MAX_FILES;
+    const { openTabs, hasFetched } = x2(OpenTabsContext);
+    const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence5(tabId);
+    const reads = A2(
+      /** @type {Map<string, TabRead>} */
+      /* @__PURE__ */ new Map()
+    ).current;
+    const latestAttachedEntries = A2(
+      /** @type {AttachedTabEntry[] | null} */
+      attachedEntries
+    );
+    latestAttachedEntries.current = attachedEntries;
+    const openUrls = A2(
+      /** @type {Map<string, string>} */
+      /* @__PURE__ */ new Map()
+    );
+    openUrls.current = new Map(openTabs.map((tab) => [tab.tabId, tab.url]));
+    const pdfReads = A2(/* @__PURE__ */ new WeakSet()).current;
+    const [, updatePdfCount] = d2(0);
+    const [tabReadError, setTabReadError] = d2(
+      /** @type {{ id: TabReadError } | null} */
+      null
+    );
+    const [shownTabReadError, markTabReadErrorVisible] = d2(
+      /** @type {object | null} */
+      null
+    );
+    const attachedTabs = T2(() => {
+      return attachedEntries.flatMap((entry) => {
+        const tab = openTabs.find((tab2) => tab2.tabId === entry.tabId);
+        return tab ? [{ ...tab, addedAtRelative: entry.addedAtRelative }] : [];
+      });
+    }, [attachedEntries, openTabs]);
+    _2(() => {
+      if (!tabReadError || tabReadError !== shownTabReadError) return;
+      const timer2 = setTimeout(() => {
+        setTabReadError((current) => current === tabReadError ? null : current);
+      }, ATTACHMENT_ERROR_DURATION);
+      return () => clearTimeout(timer2);
+    }, [tabReadError, shownTabReadError]);
+    _2(
+      () => () => {
+        latestAttachedEntries.current = null;
+        reads.clear();
+      },
+      [reads]
+    );
+    const readTab = async (id) => {
+      try {
+        const { pageContext, error } = await getTabContent(id);
+        if (error === "fileTooLarge") return { pageContext: null, errorId: "pageFileTooLarge" };
+        if (!pageContext) return { pageContext: null, errorId: "pageRead" };
+        if (isPdfPageContext(pageContext)) {
+          if (!pageContext.data) return { pageContext: null, errorId: "fileUnreadable" };
+          if (base64ByteLength(pageContext.data) > maxFileSizeMB * 1024 * 1024) {
+            return { pageContext: null, errorId: "pageFileTooLarge" };
+          }
+          const rejection = await inspectPdfAttachment(pageContext.data, maxPagesPerFile, service);
+          if (rejection) return { pageContext: null, errorId: rejection };
+        }
+        if (!pageContext.content?.trim() && !(pageContext.data && pageContext.mimeType)) {
+          return { pageContext: null, errorId: "pageRead" };
+        }
+        return { pageContext };
+      } catch (err) {
+        console.error("omnibar_getTabContent failed", err);
+        return { pageContext: null, errorId: "pageRead" };
+      }
+    };
+    const ensureRead = (id, url8) => {
+      const existing = reads.get(id);
+      if (existing?.url === url8) return existing;
+      const finishRead = async () => {
+        const result = await readTab(id);
+        if (reads.get(id) !== read || openUrls.current.get(id) !== url8 || !latestAttachedEntries.current?.some((entry) => entry.tabId === id)) {
+          return void 0;
+        }
+        if (result.pageContext === null) {
+          setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== id));
+          setTabReadError({ id: result.errorId });
+          return null;
+        }
+        if (isPdfPageContext(result.pageContext)) {
+          pdfReads.add(read);
+          updatePdfCount((revision) => revision + 1);
+        }
+        return { ...result.pageContext, tabId: id };
+      };
+      const read = { url: url8, promise: finishRead() };
+      reads.set(id, read);
+      return read;
+    };
+    _2(() => {
+      const visibleIds = new Set(attachedTabs.map((tab) => tab.tabId));
+      for (const [id, { url: url8 }] of reads) {
+        if (!visibleIds.has(id) || openUrls.current.get(id) !== url8) reads.delete(id);
+      }
+      if (!hasFetched) return;
+      for (const { tabId: id, url: url8 } of attachedTabs) {
+        ensureRead(id, url8);
+      }
+    });
+    const isAttached = q2(
+      /** @param {string} tabId */
+      (tabId2) => attachedEntries.some((entry) => entry.tabId === tabId2),
+      [attachedEntries]
+    );
+    const removeTab = q2(
+      /** @param {string} tabId */
+      (tabId2) => {
+        setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== tabId2));
+      },
+      [setAttachedEntries]
+    );
+    const toggleTab = q2(
+      /** @param {TabMetadata} tab */
+      (tab) => {
+        setAttachedEntries(
+          (prev) => prev.some((entry) => entry.tabId === tab.tabId) ? prev.filter((entry) => entry.tabId !== tab.tabId) : [...prev, { tabId: tab.tabId, addedAtRelative: performance.now() }]
+        );
+      },
+      [setAttachedEntries]
+    );
+    const clearAttachedTabs = q2(() => {
+      setAttachedEntries([]);
+    }, [setAttachedEntries]);
+    const getTabsForSubmission = async (fileCount) => {
+      const orderedTabs = [...attachedTabs].sort((a4, b4) => a4.addedAtRelative - b4.addedAtRelative);
+      while (latestAttachedEntries.current === attachedEntries) {
+        const pending = orderedTabs.flatMap(({ tabId: id }) => {
+          const url8 = openUrls.current.get(id);
+          if (url8 === void 0) return [];
+          const read = ensureRead(id, url8);
+          return [{ id, read }];
+        });
+        const results = await Promise.all(pending.map(async ({ id, read }) => ({ id, read, context: await read.promise })));
+        if (results.some(({ context }) => context === null)) return null;
+        if (latestAttachedEntries.current !== attachedEntries) return void 0;
+        const current = results.filter(({ id }) => openUrls.current.has(id));
+        if (current.length > maxTabs) return null;
+        const pageContext = [];
+        for (const { id, read, context } of current) {
+          if (!context || reads.get(id) !== read || openUrls.current.get(id) !== read.url) break;
+          pageContext.push(context);
+        }
+        if (pageContext.length !== current.length) continue;
+        if (fileCount + pageContext.filter(isPdfPageContext).length > maxFiles) return null;
+        return { pageContext };
+      }
+      return void 0;
+    };
+    const pdfTabCount = attachedTabs.filter(({ tabId: tabId2, url: url8 }) => {
+      const read = reads.get(tabId2);
+      return read?.url === url8 && pdfReads.has(read);
+    }).length;
+    return {
+      attachedTabs,
+      pdfTabCount,
+      isAttached,
+      removeTab,
+      toggleTab,
+      clearAttachedTabs,
+      getTabsForSubmission,
+      tabReadError,
+      markTabReadErrorVisible,
+      tabLimitExceeded: attachedTabs.length > maxTabs,
+      maxTabs
+    };
+  }
+  var useStateWithLocalPersistence5;
+  var init_useTabAttachments = __esm({
+    "pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/useTabAttachments.js"() {
+      "use strict";
+      init_hooks_module();
+      init_OmnibarProvider();
+      init_PersistentOmnibarValuesProvider();
+      init_OpenTabsProvider();
+      init_attachmentText();
+      init_inspectPdfAttachment();
+      init_useFileAttachments();
+      init_attachmentErrors();
+      ({ useStateWithLocalPersistence: useStateWithLocalPersistence5 } = TabAttachments);
+    }
+  });
+
   // pages/new-tab/app/omnibar/components/chat-tools/attachments/AttachmentsProvider.js
-  function AttachmentsProvider({ tabId, children }) {
+  function AttachmentsProvider({ tabId, query, enableAttachTabs, children }) {
     const { state } = x2(OmnibarContext);
     const { selectedModel } = useSelectedModel();
     const attachmentLimits = state.config?.attachmentLimits;
     const imageState = useImageAttachments({ tabId, maxImages: attachmentLimits?.images?.maxPerTurn });
+    const { imageGenerationActive } = useActiveTools();
+    const attachmentsUnavailable = state.config?.fileAttachmentsUnavailable === true;
+    const supportedFileTypes = imageGenerationActive ? [] : selectedModel?.supportedFileTypes ?? [];
     const fileState = useFileAttachments({
-      supportedFileTypes: selectedModel?.supportedFileTypes,
+      supportedFileTypes,
       tabId,
       maxFiles: attachmentLimits?.files?.maxPerConversation,
-      maxFileSizeMB: attachmentLimits?.files?.maxFileSizeMB
+      maxFileSizeMB: attachmentLimits?.files?.maxFileSizeMB,
+      maxPagesPerFile: attachmentLimits?.files?.maxPagesPerFile,
+      attachmentsUnavailable
     });
     const textPastedState = useTextPasted({ tabId });
-    return /* @__PURE__ */ k(AttachmentsContext.Provider, { value: { imageState, fileState, textPastedState, tabId } }, children);
+    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
+    const screenshotCapture = useScreenshotCapture({ imageState });
+    const canAttachImages = (selectedModel?.supportsImageUpload ?? false) || imageGenerationActive;
+    const canAddFiles = supportedFileTypes.length > 0;
+    const canAttachFiles = !imageGenerationActive && (canAddFiles || fileState.attachedFiles.length > 0);
+    const canAttachTabs = enableAttachTabs && !imageGenerationActive;
+    const pastedTextEnabled = state.config?.enablePastedText === true;
+    const canAttachText = pastedTextEnabled && !imageGenerationActive;
+    const pastes = canAttachText ? textPastedState.attachedTextPasted : [];
+    const hasAttachment = canAttachImages && imageState.attachedImages.length > 0 || canAddFiles && fileState.attachedFiles.length > 0;
+    const currentPromptLength = promptLength(query, pastes);
+    const generalPromptLimit = resolvePastedTextLimits(state.config?.pastedTextLimits).maxCharacters;
+    const maxPromptCharacters = promptCharacterLimit({
+      maxCharacters: generalPromptLimit,
+      maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null
+    });
+    const pickedFileCount = canAddFiles ? fileState.attachedFiles.length : 0;
+    const pdfTabCount = canAttachTabs ? tabAttachments.pdfTabCount : 0;
+    const errors = useAttachmentErrors([
+      { id: "imageLimit", active: canAttachImages && imageState.imageLimitExceeded },
+      { id: "fileLimit", active: pickedFileCount + pdfTabCount > fileState.maxFiles },
+      { id: "tabLimit", active: canAttachTabs && tabAttachments.tabLimitExceeded },
+      {
+        id: "promptLength",
+        active: pastedTextEnabled && currentPromptLength > generalPromptLimit && pastes.length === 0 && !hasAttachment
+      },
+      {
+        id: "characterLimit",
+        active: pastedTextEnabled && currentPromptLength > generalPromptLimit && (pastes.length > 0 || hasAttachment)
+      },
+      {
+        id: "messageTooLong",
+        active: maxPromptCharacters < generalPromptLimit && currentPromptLength > maxPromptCharacters && (!pastedTextEnabled || currentPromptLength <= generalPromptLimit)
+      },
+      {
+        id: tabAttachments.tabReadError?.id ?? "pageRead",
+        active: canAttachTabs && tabAttachments.tabReadError,
+        deferExpiration: true
+      },
+      { id: "fileTooLarge", active: fileState.fileErrors.fileTooLarge ?? null },
+      { id: "fileTooManyPages", active: fileState.fileErrors.fileTooManyPages ?? null },
+      { id: "fileUnreadable", active: fileState.fileErrors.fileUnreadable ?? null },
+      { id: "fileEncrypted", active: fileState.fileErrors.fileEncrypted ?? null },
+      {
+        id: "fileUnsupported",
+        active: !imageGenerationActive && fileState.hasUnsupportedFiles || fileState.fileErrors.fileUnsupported || null,
+        transientExpiresAt: fileState.fileErrors.fileUnsupported?.expiresAt
+      },
+      {
+        id: "attachmentsUnavailable",
+        active: !imageGenerationActive && attachmentsUnavailable && fileState.attachedFiles.length > 0 || fileState.fileErrors.attachmentsUnavailable || null,
+        transientExpiresAt: fileState.fileErrors.attachmentsUnavailable?.expiresAt
+      },
+      { id: "imageRead", active: canAttachImages && imageState.imageError },
+      { id: "screenshot", active: screenshotCapture.captureError }
+    ]);
+    const hasBlockingError = errors.some((error) => error.active === true);
+    return /* @__PURE__ */ k(
+      AttachmentsContext.Provider,
+      {
+        value: {
+          imageState,
+          fileState,
+          supportedAttachmentTypeLabels: getSupportedAttachmentTypeLabels(canAttachImages, supportedFileTypes),
+          textPastedState,
+          tabAttachments,
+          screenshotCapture,
+          errors,
+          hasBlockingError,
+          canAttachImages,
+          canAttachFiles,
+          canAttachTabs,
+          canAttachText,
+          maxPromptCharacters,
+          currentPromptLength,
+          tabId
+        }
+      },
+      children
+    );
   }
   function useAttachmentsContext() {
     const context = x2(AttachmentsContext);
@@ -13659,7 +14142,13 @@
       init_useSelectedModel();
       init_useFileAttachments();
       init_useImageAttachments();
+      init_useActiveTools();
+      init_useScreenshotCapture();
+      init_textPasted();
+      init_useAttachmentErrors();
       init_useTextPasted();
+      init_fileChannels();
+      init_useTabAttachments();
       AttachmentsContext = X(null);
     }
   });
@@ -15194,41 +15683,6 @@
     }
   });
 
-  // pages/new-tab/app/omnibar/components/chat-tools/useActiveTools.js
-  function useActiveTools() {
-    const { state, activeTool, setActiveTool } = x2(OmnibarContext);
-    const { selectedModel } = useSelectedModel();
-    const modelSupportedTools = selectedModel?.supportedTools ?? [];
-    const availableTools = [
-      ...state.config?.enableImageGeneration === true ? [
-        /** @type {const} */
-        "image-generation"
-      ] : [],
-      ...state.config?.enableWebSearch === true && modelSupportedTools.includes("WebSearch") ? [
-        /** @type {const} */
-        "web-search"
-      ] : []
-    ];
-    const validActiveTool = activeTool !== null && availableTools.includes(activeTool) ? activeTool : null;
-    const imageGenerationActive = validActiveTool === "image-generation";
-    const webSearchActive = validActiveTool === "web-search";
-    return {
-      activeTool: validActiveTool,
-      availableTools,
-      imageGenerationActive,
-      webSearchActive,
-      setActiveTool
-    };
-  }
-  var init_useActiveTools = __esm({
-    "pages/new-tab/app/omnibar/components/chat-tools/useActiveTools.js"() {
-      "use strict";
-      init_hooks_module();
-      init_OmnibarProvider();
-      init_useSelectedModel();
-    }
-  });
-
   // pages/new-tab/app/omnibar/components/useImageGenerationAnnouncement.js
   function useTabModelId() {
     const { keptPerTab } = useModelPick();
@@ -15274,57 +15728,6 @@
       init_TabModelPick();
       init_useSelectedModel();
       init_useActiveTools();
-    }
-  });
-
-  // pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/OpenTabsProvider.js
-  function OpenTabsProvider({ tabId, enabled, children }) {
-    const { getOpenTabs } = x2(OmnibarContext);
-    const [rawTabs, setRawTabs] = useStateWithLocalPersistence4(tabId);
-    const [isFetching, setIsFetching] = d2(false);
-    const [hasFetched, setHasFetched] = d2(false);
-    const openTabs = T2(() => [...rawTabs].reverse(), [rawTabs]);
-    const isLoadingTabs = isFetching && !hasFetched && rawTabs.length === 0;
-    const refetchTabs = q2(async () => {
-      setIsFetching(true);
-      try {
-        const response = await getOpenTabs();
-        setRawTabs(response.tabs ?? []);
-        setHasFetched(true);
-      } catch (err) {
-        console.error("omnibar_getOpenTabs failed", err);
-      } finally {
-        setIsFetching(false);
-      }
-    }, [getOpenTabs, setRawTabs]);
-    h2(() => {
-      if (!enabled) return;
-      refetchTabs();
-      const handler = () => {
-        if (document.visibilityState === "visible") {
-          refetchTabs();
-        }
-      };
-      document.addEventListener("visibilitychange", handler);
-      return () => document.removeEventListener("visibilitychange", handler);
-    }, [enabled, refetchTabs]);
-    const value2 = T2(() => ({ openTabs, isLoadingTabs, refetchTabs }), [openTabs, isLoadingTabs, refetchTabs]);
-    return /* @__PURE__ */ k(OpenTabsContext.Provider, { value: value2 }, children);
-  }
-  var useStateWithLocalPersistence4, OpenTabsContext;
-  var init_OpenTabsProvider = __esm({
-    "pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/OpenTabsProvider.js"() {
-      "use strict";
-      init_preact_module();
-      init_hooks_module();
-      init_OmnibarProvider();
-      init_PersistentOmnibarValuesProvider();
-      ({ useStateWithLocalPersistence: useStateWithLocalPersistence4 } = OpenTabsList);
-      OpenTabsContext = X(
-        /** @type {OpenTabsValue} */
-        { openTabs: [], isLoadingTabs: false, refetchTabs: async () => {
-        } }
-      );
     }
   });
 
@@ -16137,91 +16540,41 @@
     }
   });
 
-  // pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/useTabAttachments.js
-  function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
-    const { getTabContent } = x2(OmnibarContext);
-    const { openTabs } = x2(OpenTabsContext);
-    const [attachedEntries, setAttachedEntries] = useStateWithLocalPersistence5(tabId);
-    const attachedTabs = T2(() => {
-      return attachedEntries.flatMap((entry) => {
-        const tab = openTabs.find((t4) => t4.tabId === entry.tabId);
-        return tab ? [
-          /** @type {AttachedTab} */
-          { ...tab, addedAtRelative: entry.addedAtRelative }
-        ] : [];
-      });
-    }, [attachedEntries, openTabs]);
-    const isAttached = q2(
-      /** @param {string} tabId */
-      (tabId2) => attachedEntries.some((entry) => entry.tabId === tabId2),
-      [attachedEntries]
-    );
-    const removeTab = q2(
-      /** @param {string} tabId */
-      (tabId2) => {
-        setAttachedEntries((prev) => prev.filter((entry) => entry.tabId !== tabId2));
-      },
-      [setAttachedEntries]
-    );
-    const toggleTab = q2(
-      /** @param {TabMetadata} tab */
-      (tab) => {
-        setAttachedEntries(
-          (prev) => prev.some((entry) => entry.tabId === tab.tabId) ? prev.filter((entry) => entry.tabId !== tab.tabId) : [...prev, { tabId: tab.tabId, addedAtRelative: performance.now() }]
-        );
-      },
-      [setAttachedEntries]
-    );
-    const tabLimitExceeded = attachedTabs.length > maxTabs;
-    const clearAttachedTabs = q2(() => {
-      setAttachedEntries([]);
-    }, [setAttachedEntries]);
-    const getTabsForSubmission = q2(async () => {
-      if (attachedTabs.length === 0) return null;
-      const results = await Promise.all(
-        attachedTabs.map(async ({ tabId: id }) => {
-          try {
-            const pageContext = await getTabContent(id);
-            return pageContext === null ? null : (
-              /** @type {PageContext} */
-              { ...pageContext, tabId: id }
-            );
-          } catch (err) {
-            console.error("omnibar_getTabContent failed", err);
-            return null;
-          }
-        })
-      );
-      const ready = (
-        /** @type {PageContext[]} */
-        results.filter((ctx) => ctx !== null)
-      );
-      return ready.length > 0 ? ready : null;
-    }, [attachedTabs, getTabContent]);
-    const state = T2(
-      () => ({
-        attachedTabs,
-        isAttached,
-        removeTab,
-        toggleTab,
-        clearAttachedTabs,
-        getTabsForSubmission,
-        tabLimitExceeded,
-        maxTabs
-      }),
-      [attachedTabs, isAttached, removeTab, toggleTab, clearAttachedTabs, getTabsForSubmission, tabLimitExceeded, maxTabs]
-    );
-    return state;
+  // pages/new-tab/app/omnibar/components/useAttachmentErrorNotification.js
+  function useAttachmentErrorNotification(error, imageTooLarge) {
+    const service = useOmnibarService();
+    const reason = error?.id === "imageRead" && imageTooLarge ? "size_exceeded" : error && ATTACHMENT_ERROR_REASONS[error.id];
+    h2(() => {
+      if (!error || !reason) return;
+      const id = error.id === "pageFileTooLarge" ? "fileTooLarge" : error.id === "fileEncrypted" ? "fileUnreadable" : error.id;
+      service?.attachmentErrorShown({ error: id, reason });
+    }, [error, reason, service]);
   }
-  var useStateWithLocalPersistence5;
-  var init_useTabAttachments = __esm({
-    "pages/new-tab/app/omnibar/components/chat-tools/tab-attachment/useTabAttachments.js"() {
+  var ATTACHMENT_ERROR_REASONS;
+  var init_useAttachmentErrorNotification = __esm({
+    "pages/new-tab/app/omnibar/components/useAttachmentErrorNotification.js"() {
       "use strict";
       init_hooks_module();
       init_OmnibarProvider();
-      init_PersistentOmnibarValuesProvider();
-      init_OpenTabsProvider();
-      ({ useStateWithLocalPersistence: useStateWithLocalPersistence5 } = TabAttachments);
+      ATTACHMENT_ERROR_REASONS = /** @type {const} */
+      {
+        attachmentsUnavailable: "unavailable",
+        characterLimit: "length_exceeded",
+        fileEncrypted: "unreadable",
+        fileLimit: "count_exceeded",
+        fileTooLarge: "size_exceeded",
+        fileTooManyPages: "count_exceeded",
+        fileUnreadable: "unreadable",
+        fileUnsupported: "unsupported_type",
+        imageLimit: "count_exceeded",
+        imageRead: "unreadable",
+        messageTooLong: "length_exceeded",
+        pageFileTooLarge: "size_exceeded",
+        pageRead: "unreadable",
+        promptLength: "length_exceeded",
+        screenshot: "capture_failed",
+        tabLimit: "count_exceeded"
+      };
     }
   });
 
@@ -16311,6 +16664,10 @@
         slideOpen: "NoticeDrawer_slideOpen",
         noSlideIn: "NoticeDrawer_noSlideIn",
         hidden: "NoticeDrawer_hidden",
+        exitingError: "NoticeDrawer_exitingError",
+        collapseError: "NoticeDrawer_collapseError",
+        exitingErrorClip: "NoticeDrawer_exitingErrorClip",
+        slideErrorOut: "NoticeDrawer_slideErrorOut",
         card: "NoticeDrawer_card",
         content: "NoticeDrawer_content",
         leading: "NoticeDrawer_leading",
@@ -16326,6 +16683,7 @@
         alertTriangle: "NoticeDrawer_alertTriangle",
         alertMark: "NoticeDrawer_alertMark",
         message: "NoticeDrawer_message",
+        error: "NoticeDrawer_error",
         primary: "NoticeDrawer_primary",
         messageEmphasized: "NoticeDrawer_messageEmphasized",
         messageStacked: "NoticeDrawer_messageStacked",
@@ -16461,7 +16819,7 @@
   });
 
   // pages/new-tab/app/omnibar/components/useAttachmentPrivacyNotice.js
-  function useAttachmentPrivacyNotice() {
+  function useAttachmentPrivacyNotice(suppressed = false) {
     const { t: t4 } = useTypedTranslationWith(
       /** @type {Strings} */
       {}
@@ -16482,10 +16840,10 @@
         if (granted) setGranted(false);
         return;
       }
-      if (granted || !allowed || blocked) return;
+      if (granted || !allowed || blocked || suppressed) return;
       setGranted(true);
       attachmentPrivacyDisclaimerShown(attachmentKind);
-    }, [attachmentKind, granted, allowed, blocked, setGranted, attachmentPrivacyDisclaimerShown]);
+    }, [attachmentKind, granted, allowed, blocked, suppressed, setGranted, attachmentPrivacyDisclaimerShown]);
     const messageValues = {
       button: {
         click: () => {
@@ -16493,7 +16851,7 @@
         }
       }
     };
-    const presentation = attachmentKind && granted && !blocked ? {
+    const presentation = attachmentKind && (granted || allowed) && !blocked && !suppressed ? {
       type: (
         /** @type {const} */
         "required"
@@ -16760,8 +17118,8 @@
       onSelectCta,
       onDismiss
     } = presentation;
-    const emphasize = icon === "ring" || icon === "alert" || icon === "convert" || icon === "announce";
-    return /* @__PURE__ */ k("div", { class: NoticeDrawer_default.content }, /* @__PURE__ */ k("span", { class: NoticeDrawer_default.leading }, /* @__PURE__ */ k(NoticeGlyph, { icon, percent, severity })), /* @__PURE__ */ k(
+    const emphasize = !presentation.isError && (icon === "ring" || icon === "alert" || icon === "convert" || icon === "announce");
+    return /* @__PURE__ */ k("div", { class: (0, import_classnames24.default)(NoticeDrawer_default.content, presentation.isError && NoticeDrawer_default.error), role: presentation.isError ? "alert" : void 0 }, /* @__PURE__ */ k("span", { class: NoticeDrawer_default.leading }, /* @__PURE__ */ k(NoticeGlyph, { icon, percent, severity })), /* @__PURE__ */ k(
       "p",
       {
         id: messageId,
@@ -16779,17 +17137,75 @@
   }
   function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = false, launcherPromoVisibleRef }) {
     const termsDisclaimer = useTermsDisclaimerNotice();
-    const attachmentPrivacy = useAttachmentPrivacyNotice();
+    const {
+      errors,
+      hasBlockingError,
+      fileState,
+      supportedAttachmentTypeLabels,
+      tabAttachments,
+      imageState,
+      maxPromptCharacters,
+      currentPromptLength
+    } = useAttachmentsContext();
+    const { t: t4 } = useTypedTranslationWith(
+      /** @type {Strings} */
+      {}
+    );
+    const lastSupportedType = supportedAttachmentTypeLabels[supportedAttachmentTypeLabels.length - 1];
+    const supportedTypes = supportedAttachmentTypeLabels.length > 1 && lastSupportedType ? t4("omnibar_attachmentFileSupportedTypes", {
+      types: supportedAttachmentTypeLabels.slice(0, -1).join(", "),
+      last: lastSupportedType
+    }) : lastSupportedType;
+    const { state } = x2(OmnibarContext);
+    const attachmentPrivacy = useAttachmentPrivacyNotice(hasBlockingError);
     const usageLimits = useUsageLimitsDrawer();
     const createImageModelSwitch = useCreateImageModelSwitchNotice();
     const launcherPromo = useLauncherPromoNotice();
     const { launcherPromoShown } = x2(OmnibarContext);
-    const notices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
-    const topType = notices[0]?.type;
+    const error = state.config?.usageLimits?.blocksPrompt ? void 0 : visibleAttachmentError(errors, performance.now());
+    useAttachmentErrorNotification(error, imageState.imageError?.type === "imageTooLarge");
+    const messages = {
+      pageRead: t4("omnibar_tabReadError"),
+      pageFileTooLarge: t4("omnibar_attachmentFileTooLarge", { limit: String(fileState.maxFileSizeMB) }),
+      imageRead: getImageErrorMessage(imageState.imageError, {
+        imageTooLarge: t4("omnibar_imageTooLargeError"),
+        processingFailed: t4("omnibar_imageProcessingError")
+      }),
+      screenshot: t4("omnibar_screenshotCaptureError"),
+      fileTooLarge: t4("omnibar_attachmentFileTooLarge", { limit: String(fileState.maxFileSizeMB) }),
+      fileLimit: t4("omnibar_attachmentFileLimit", { limit: String(fileState.maxFiles) }),
+      tabLimit: t4("omnibar_tabAttachmentLimitWarning", { limit: String(tabAttachments.maxTabs) }),
+      imageLimit: t4("omnibar_imageAttachmentLimitWarning", { limit: String(imageState.maxImages) }),
+      promptLength: t4("omnibar_attachmentShorterMessage", { used: String(currentPromptLength), limit: String(maxPromptCharacters) }),
+      characterLimit: t4("omnibar_attachmentCharacterLimit", { over: String(currentPromptLength - maxPromptCharacters) }),
+      messageTooLong: t4("omnibar_attachmentMessageTooLong"),
+      fileTooManyPages: t4("omnibar_attachmentFileTooManyPages", { limit: String(fileState.maxPagesPerFile) }),
+      fileUnreadable: t4("omnibar_attachmentFileUnreadable"),
+      fileEncrypted: t4("omnibar_attachmentFileEncrypted"),
+      fileUnsupported: supportedTypes ? t4("omnibar_attachmentFileUnsupported", { types: supportedTypes }) : t4("omnibar_attachmentFileUnsupportedGeneric"),
+      attachmentsUnavailable: t4("omnibar_featureUnavailable")
+    };
+    const errorMessage = error ? messages[error.id] : void 0;
+    const [lastErrorMessage, setLastErrorMessage] = d2(errorMessage);
+    const reducedMotion2 = useMediaQuery("(prefers-reduced-motion: reduce)");
+    _2(() => {
+      if (errorMessage !== void 0 || reducedMotion2) setLastErrorMessage(errorMessage);
+    }, [errorMessage, reducedMotion2]);
+    const exiting = !error && !reducedMotion2 && lastErrorMessage !== void 0;
+    const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+    const requiredNotices = regularNotices[0]?.type === "required" && !hasBlockingError ? regularNotices : [];
+    const notices = error ? [...requiredNotices, { type: "action", icon: "alert", isError: true, message: errorMessage, secondaryText: null }] : regularNotices;
+    const topType = notices[0]?.type ?? (exiting ? "action" : void 0);
     const drawerRef = useReservedHeight(topType === "required" || reserveSpace && topType !== void 0, onReservedHeightChange);
-    const isRevealed = topType !== void 0 && (revealed || topType !== "informational");
+    const showNotices = topType !== void 0 && (revealed || topType !== "informational");
+    const isRevealed = showNotices || exiting;
+    const { tabReadError, markTabReadErrorVisible } = tabAttachments;
+    const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
+    h2(() => {
+      if (visibleTabReadError) markTabReadErrorVisible(visibleTabReadError);
+    }, [visibleTabReadError, markTabReadErrorVisible]);
     const [shownAtMount] = d2(isRevealed);
-    const launcherPromoVisible = isRevealed && launcherPromo !== null && notices.includes(launcherPromo);
+    const launcherPromoVisible = showNotices && launcherPromo !== null && notices.includes(launcherPromo);
     h2(() => {
       if (launcherPromoVisible) launcherPromoShown();
       launcherPromoVisibleRef.current = launcherPromoVisible;
@@ -16807,10 +17223,32 @@
         ref: drawerRef,
         class: (0, import_classnames24.default)(NoticeDrawer_default.drawer, shownAtMount && NoticeDrawer_default.noSlideIn, !isRevealed && NoticeDrawer_default.hidden),
         "data-testid": "notice-drawer",
-        role: "status",
+        role: error ? void 0 : "status",
         onMouseDown: keepComposerFocus
       },
-      /* @__PURE__ */ k("div", { class: NoticeDrawer_default.card }, notices.map((presentation, index2) => /* @__PURE__ */ k(NoticeRow, { key: index2, presentation })))
+      /* @__PURE__ */ k("div", { class: NoticeDrawer_default.card }, showNotices && notices.map((presentation, index2) => /* @__PURE__ */ k(NoticeRow, { key: index2, presentation })), exiting && /* @__PURE__ */ k(
+        "div",
+        {
+          class: NoticeDrawer_default.exitingError,
+          "aria-hidden": "true",
+          "data-notice-exiting": "",
+          onAnimationEnd: (event) => {
+            if (event.target === event.currentTarget) setLastErrorMessage(void 0);
+          }
+        },
+        /* @__PURE__ */ k("div", { class: NoticeDrawer_default.exitingErrorClip }, /* @__PURE__ */ k(
+          NoticeRow,
+          {
+            presentation: {
+              type: "action",
+              icon: "alert",
+              isError: true,
+              message: lastErrorMessage,
+              secondaryText: null
+            }
+          }
+        ))
+      ))
     );
   }
   var import_classnames24, NOTICE_TYPES;
@@ -16819,6 +17257,7 @@
       "use strict";
       init_preact_module();
       init_hooks_module();
+      init_useMediaQuery();
       import_classnames24 = __toESM(require_classnames(), 1);
       init_DismissButton2();
       init_Icons2();
@@ -16827,6 +17266,7 @@
       init_DropdownItem();
       init_useDropdown();
       init_Icons3();
+      init_useAttachmentErrorNotification();
       init_useCreateImageModelSwitchNotice();
       init_useReservedHeight();
       init_useTermsDisclaimerNotice();
@@ -16834,6 +17274,9 @@
       init_useAttachmentPrivacyNotice();
       init_useLauncherPromoNotice();
       init_OmnibarProvider();
+      init_AttachmentsProvider();
+      init_attachmentErrors();
+      init_useImageAttachments();
       init_NoticeDrawer();
       NOTICE_TYPES = /** @type {const} */
       ["required", "action", "informational"];
@@ -17763,7 +18206,10 @@
   function isComposerTextarea(target) {
     return target instanceof HTMLTextAreaElement && !target.closest("[data-text-pasted-modal]");
   }
-  function Omnibar({
+  function Omnibar(props) {
+    return /* @__PURE__ */ k(OpenTabsProvider, { tabId: props.tabId, enabled: props.mode === "ai" && (props.enableAttachTabs ?? false) }, /* @__PURE__ */ k(OmnibarContent, { ...props }));
+  }
+  function OmnibarContent({
     mode,
     setMode,
     enableAi,
@@ -17888,7 +18334,7 @@
           }
         }
       )
-    )), /* @__PURE__ */ k(SearchFormProvider, { term: query, setTerm: setDraft, enableAi, enableAskAiSuggestion }, /* @__PURE__ */ k(AttachmentsProvider, { tabId }, /* @__PURE__ */ k(
+    )), /* @__PURE__ */ k(SearchFormProvider, { term: query, setTerm: setDraft, enableAi, enableAskAiSuggestion }, /* @__PURE__ */ k(AttachmentsProvider, { tabId, query, enableAttachTabs }, /* @__PURE__ */ k(
       AiChatsProvider,
       {
         query,
@@ -17916,7 +18362,7 @@
             onSubmit: handleSubmitSearch,
             onSubmitChat: handleSubmitChat
           }
-        )), /* @__PURE__ */ k(SuggestionsList, { onOpenSuggestion: handleOpenSuggestion, onSubmitChat: handleSubmitChat })) : /* @__PURE__ */ k(OpenTabsProvider, { tabId, enabled: enableAttachTabs }, /* @__PURE__ */ k(
+        )), /* @__PURE__ */ k(SuggestionsList, { onOpenSuggestion: handleOpenSuggestion, onSubmitChat: handleSubmitChat })) : /* @__PURE__ */ k(
           AiChatContent,
           {
             query,
@@ -17924,15 +18370,13 @@
             autoFocus,
             enableRecentAiChats,
             enableVoiceChatAccess,
-            enableAttachTabs,
-            tabId,
             onChange: setDraft,
             onSubmit: handleSubmitChat,
             omnibarRef: spacerRef,
             onContextualPromptSelect: setContextualPromptOrigin,
             onContextualPromptsReservedHeightChange: setContextualPromptsReservedHeight
           }
-        ))),
+        )),
         mode === "ai" && /* @__PURE__ */ k(
           NoticeDrawer,
           {
@@ -17963,8 +18407,6 @@
     autoFocus,
     enableRecentAiChats,
     enableVoiceChatAccess = false,
-    enableAttachTabs = false,
-    tabId,
     onChange,
     onSubmit,
     omnibarRef,
@@ -17979,7 +18421,6 @@
     const { showChats, hideChats, deletionInProgress } = useAiChatsContext();
     const { state } = x2(OmnibarContext);
     const setImageGenerationActive = useSetImageGenerationActive();
-    const attachmentLimits = state.config?.attachmentLimits;
     const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
     const requiresAiTermsAcceptance = state.config?.requiresAiTermsAcceptance === true;
     const updatedCreateImageEnabled = state.config?.enableUpdatedCreateImage === true;
@@ -17992,34 +18433,38 @@
     );
     const hasVisibleImagesRef = A2(false);
     const submittingRef = A2(false);
-    const [imageWarning, setImageWarning] = d2(false);
     const [promptCollapsed, setPromptCollapsed] = d2(!autoFocus);
-    const { imageState, fileState, textPastedState } = useAttachmentsContext();
+    const {
+      imageState,
+      fileState,
+      textPastedState,
+      tabAttachments,
+      screenshotCapture,
+      hasBlockingError,
+      maxPromptCharacters,
+      currentPromptLength,
+      canAttachImages,
+      canAttachFiles,
+      canAttachTabs,
+      canAttachText
+    } = useAttachmentsContext();
     const hasAttachedImages = imageState.attachedImages.length > 0;
     const imageGenerationPlaceholder = hasAttachedImages ? t4("omnibar_imageGenerationWithAttachmentPlaceholder") : t4("omnibar_imageGenerationPlaceholder");
-    const selectedModelSupportsImages = selectedModel?.supportsImageUpload ?? false;
-    const canAttachImages = selectedModelSupportsImages || imageGenerationActive;
-    const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
-    const canAttachTabs = enableAttachTabs && !imageGenerationActive;
-    const pastedTextEnabled = state.config?.enablePastedText === true;
-    const canAttachText = pastedTextEnabled && !imageGenerationActive;
     const pastedTextLimits = resolvePastedTextLimits(state.config?.pastedTextLimits);
     const attachedTextPasted = canAttachText ? textPastedState.attachedTextPasted : [];
     const pastedAttachments = usePastedAttachments({
       imageState,
       canAttachImages,
-      processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+      processOtherFiles: fileState.processFiles,
       enabled: state.config?.enablePastedAttachments === true && !blocksPrompt
     });
     const droppedAttachments = useDroppedAttachments({
       processImages: canAttachImages ? imageState.processFiles : null,
-      processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+      processOtherFiles: fileState.processFiles,
       enabled: !blocksPrompt
     });
     const screenshotModes = state.config?.screenshotModes ?? [];
     const canCaptureScreenshot = screenshotModes.length > 0;
-    const screenshotCapture = useScreenshotCapture({ imageState });
-    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
     const textareaRef = A2(
       /** @type {HTMLTextAreaElement|null} */
       null
@@ -18034,6 +18479,60 @@
       textareaRef,
       anchorRef: containerRef
     });
+    const hasVisibleImages = canAttachImages && hasAttachedImages;
+    _2(() => {
+      if (hasVisibleImagesRef.current === hasVisibleImages) return;
+      hasVisibleImagesRef.current = hasVisibleImages;
+      if (hasVisibleImages) {
+        hideChats();
+      } else if (document.activeElement?.tagName === "TEXTAREA" && !mention.pickerActive) {
+        showChats();
+      }
+    }, [hasVisibleImages, hideChats, mention.pickerActive, showChats]);
+    const selectedModelId = selectedModel?.id;
+    const draft = T2(
+      () => ({
+        query,
+        selectedModelId,
+        selectedEffort,
+        activeTool,
+        blocksPrompt,
+        canAttachImages,
+        canAttachFiles,
+        canAttachTabs,
+        canAttachText,
+        images: imageState.attachedImages,
+        files: fileState.attachedFiles,
+        pendingFiles: fileState.pendingCount,
+        pastes: textPastedState.attachedTextPasted
+      }),
+      [
+        query,
+        selectedModelId,
+        selectedEffort,
+        activeTool,
+        blocksPrompt,
+        canAttachImages,
+        canAttachFiles,
+        canAttachTabs,
+        canAttachText,
+        imageState.attachedImages,
+        fileState.attachedFiles,
+        fileState.pendingCount,
+        textPastedState.attachedTextPasted
+      ]
+    );
+    const currentDraft = A2(
+      /** @type {typeof draft | null} */
+      draft
+    );
+    currentDraft.current = draft;
+    _2(
+      () => () => {
+        currentDraft.current = null;
+      },
+      []
+    );
     const clearTool = () => {
       if (updatedCreateImageEnabled && activeTool === "image-generation") {
         setImageGenerationActive(false);
@@ -18064,11 +18563,14 @@
       try {
         const images = canAttachImages ? imageState.getImagesForSubmission() : null;
         const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
-        const pageContext = canAttachTabs ? await tabAttachments.getTabsForSubmission() : null;
+        const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission(files?.length ?? 0) : { pageContext: [] };
+        if (!tabs || currentDraft.current !== draft) return;
+        const { pageContext } = tabs;
         const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : void 0;
+        if (!chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
         const updatedImageGeneration = imageGenerationActive && updatedCreateImageEnabled;
         const legacyImageGeneration = imageGenerationActive && !updatedCreateImageEnabled;
-        const modelId = legacyImageGeneration ? null : selectedModel?.id ?? null;
+        const modelId = legacyImageGeneration ? null : selectedModelId ?? null;
         const reasoningEffort = imageGenerationActive ? null : selectedEffort;
         const toolChoice = updatedImageGeneration ? ["GenerateImage"] : webSearchActive ? ["WebSearch"] : null;
         const action = {
@@ -18083,7 +18585,7 @@
           ...toolChoice && { toolChoice },
           ...images && { images },
           ...files && { files },
-          ...pageContext && { pageContext },
+          ...pageContext.length > 0 && { pageContext },
           ...textPasted && { textPasted },
           ...aiTermsAccepted && { aiTermsAccepted: true }
         };
@@ -18109,24 +18611,8 @@
         )
       });
     };
-    const fileWarning = canAttachFiles && fileState.fileLimitExceeded;
-    const fileError = canAttachFiles ? fileState.fileError : null;
-    const tabWarning = canAttachTabs && tabAttachments.tabLimitExceeded;
-    const imageMessageShowing = !!(canAttachImages && (imageState.imageLimitExceeded || imageState.imageError));
-    const showCaptureError = screenshotCapture.captureError && !imageMessageShowing;
-    const showFileError = !!fileError && !imageMessageShowing && !showCaptureError;
-    const showFileWarning = fileWarning && !imageMessageShowing && !showCaptureError && !showFileError;
-    const showTabWarning = tabWarning && !imageMessageShowing && !showCaptureError && !showFileError && !showFileWarning;
-    const currentPromptLength = promptLength(query, attachedTextPasted);
-    const hasAttachment = canAttachImages && hasAttachedImages || canAttachFiles && fileState.attachedFiles.length > 0;
-    const maxPromptCharacters = promptCharacterLimit({
-      maxCharacters: pastedTextLimits.maxCharacters,
-      maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null
-    });
-    const promptTooLong = pastedTextEnabled && currentPromptLength > maxPromptCharacters;
-    const showPromptTooLong = promptTooLong && !imageMessageShowing && !showCaptureError && !showFileError && !showFileWarning && !showTabWarning;
     const hasSendableAttachments = canAttachImages && hasAttachedImages || canAttachFiles && fileState.attachedFiles.length > 0 || canAttachTabs && tabAttachments.attachedTabs.length > 0 || attachedTextPasted.length > 0;
-    const disabled = blocksPrompt || !query && !hasSendableAttachments || imageWarning || fileWarning || tabWarning || promptTooLong;
+    const disabled = blocksPrompt || !query.trim() && !hasSendableAttachments || hasBlockingError || fileState.pendingCount > 0;
     const isVoiceChatMode = enableVoiceChatAccess && !requiresAiTermsAcceptance && !imageGenerationActive && !hasAttachedImages && fileState.attachedFiles.length === 0 && tabAttachments.attachedTabs.length === 0 && attachedTextPasted.length === 0 && !query;
     const handleClickSubmit = (event) => {
       event.preventDefault();
@@ -18162,7 +18648,7 @@
       {
         ref: containerRef,
         class: Omnibar_default.aiChatContent,
-        "data-attachment-warning": imageWarning || fileWarning || tabWarning || promptTooLong || void 0,
+        "data-attachment-warning": hasBlockingError || void 0,
         onFocusCapture: (event) => {
           setPromptCollapsed(false);
           if (!isComposerTextarea(event.target)) return;
@@ -18274,27 +18760,6 @@
             onEditTextPasted: textPastedState.updateTextPasted,
             textPastedLimit: { promptLength: currentPromptLength, maxCharacters: maxPromptCharacters }
           }
-        ),
-        showCaptureError && /* @__PURE__ */ k("p", { class: Omnibar_default.attachmentWarning, role: "alert" }, t4("omnibar_screenshotCaptureError")),
-        showFileError && /* @__PURE__ */ k("p", { class: Omnibar_default.attachmentWarning, role: "alert" }, t4("omnibar_fileTooLargeError", { limit: String(fileState.maxFileSizeMB ?? "") })),
-        showFileWarning && /* @__PURE__ */ k("p", { class: Omnibar_default.attachmentWarning, role: "alert" }, t4("omnibar_fileAttachmentLimitWarning", { limit: String(fileState.maxFiles) })),
-        showTabWarning && /* @__PURE__ */ k("p", { class: Omnibar_default.attachmentWarning, role: "alert" }, t4("omnibar_tabAttachmentLimitWarning", { limit: String(tabAttachments.maxTabs) })),
-        showPromptTooLong && /* @__PURE__ */ k("p", { class: Omnibar_default.attachmentWarning, role: "alert" }, t4("omnibar_promptTooLongWarning", { limit: String(maxPromptCharacters) })),
-        /* @__PURE__ */ k(
-          ImageAttachmentContent,
-          {
-            state: imageState,
-            supportsImageUpload: canAttachImages,
-            onVisibleImagesChange: (hasImages) => {
-              hasVisibleImagesRef.current = hasImages;
-              if (hasImages) {
-                hideChats();
-              } else if (document.activeElement?.tagName === "TEXTAREA" && !mention.pickerActive) {
-                showChats();
-              }
-            },
-            onImageWarningChange: setImageWarning
-          }
         )
       )),
       contextualPrompts.shown && /* @__PURE__ */ k(
@@ -18335,9 +18800,7 @@
       init_Popover2();
       init_Drawer();
       init_TranslationsProvider();
-      init_ImageAttachmentTool();
       init_usePastedAttachments();
-      init_useScreenshotCapture();
       init_AttachmentChips2();
       init_AttachmentsProvider();
       init_textPasted();
@@ -18356,7 +18819,6 @@
       init_MentionPicker2();
       init_OpenTabsProvider();
       init_useMentionPicker();
-      init_useTabAttachments();
       init_NoticeDrawer2();
       init_useTermsDisclaimerNotice();
       init_useKeyboardFocusWithin();
@@ -39965,24 +40427,68 @@
       description: "Accessible label for the AI model selector dropdown."
     },
     omnibar_imageAttachmentLimitWarning: {
-      title: "You can only attach {limit} images at a time.",
-      description: "Warning shown when user attaches more images than the allowed maximum."
+      title: "You can only add {limit} images at a time.",
+      note: "Warning shown when the user adds too many images. {limit} is the maximum number of images allowed at a time."
     },
-    omnibar_fileAttachmentLimitWarning: {
-      title: "You can only attach {limit} files at a time.",
-      description: "Warning shown when user attaches more files than the allowed maximum."
+    omnibar_attachmentFileLimit: {
+      title: "You can only add {limit} files per conversation.",
+      note: "Warning shown when the user adds too many files. {limit} is the maximum number of files allowed per conversation."
+    },
+    omnibar_attachmentFileTooLarge: {
+      title: "This file is too large. The maximum file size is {limit}MB.",
+      description: "Shown when a file exceeds the size limit in megabytes."
+    },
+    omnibar_attachmentFileTooManyPages: {
+      title: "One of the files added has more pages than we support. Please add files with {limit} pages or fewer.",
+      note: "Error shown when a PDF has too many pages. {limit} is the maximum number of pages allowed per file."
+    },
+    omnibar_attachmentFileEncrypted: {
+      title: "We can't read the files added because at least one of them is encrypted.",
+      note: "Error shown when Duck.ai cannot read an encrypted PDF added from the file picker or from an open tab."
+    },
+    omnibar_attachmentFileUnreadable: {
+      title: "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+      description: "Shown when an attached file cannot be read."
+    },
+    omnibar_attachmentFileUnsupported: {
+      title: "The file type is not supported. Please add a {types}.",
+      note: "Error shown when a selected file type is unsupported. {types} is one format or a list of supported formats, such as PDF or PNG, JPG, WebP or PDF."
+    },
+    omnibar_attachmentFileUnsupportedGeneric: {
+      title: "The file type is not supported.",
+      note: "Error shown when a file type is unsupported and there are no known formats to suggest."
+    },
+    omnibar_attachmentFileSupportedTypes: {
+      title: "{types} or {last}",
+      note: "List of supported file formats in an unsupported-file-type error. {types} contains every format except the final one, separated by commas. {last} is the final format. Example: PNG, JPG, WebP or PDF."
+    },
+    omnibar_featureUnavailable: {
+      title: "This feature is temporarily unavailable. Please try again later.",
+      note: "Notice shown when a Duck.ai feature is temporarily unavailable and the user can try again later."
+    },
+    omnibar_attachmentMessageTooLong: {
+      title: "That message is too long to send with attachments.",
+      description: "Shown when a message exceeds the shorter limit for prompts with attachments."
+    },
+    omnibar_attachmentCharacterLimit: {
+      title: "{over} characters over the limit, including pasted text and files.",
+      description: "Shown when the combined prompt and attachments exceed the character limit."
+    },
+    omnibar_attachmentShorterMessage: {
+      title: "Please try a shorter message. {used}/{limit}",
+      description: "Shown when the message exceeds the character limit, with characters used and total allowed."
+    },
+    omnibar_tabReadError: {
+      title: "This page can't be read. Try adding it again.",
+      note: "Error shown when the contents of an open tab cannot be read while adding the page to a Duck.ai message."
     },
     omnibar_tabAttachmentLimitWarning: {
-      title: "You can only attach {limit} tabs at a time.",
-      description: "Warning shown when user attaches more open tabs than the allowed maximum."
+      title: "You can only add {limit} tabs at a time.",
+      note: "Warning shown when the user adds too many open tabs. {limit} is the maximum number of tabs allowed at a time."
     },
     omnibar_imageTooLargeError: {
       title: "Image is too large. Please use an image smaller than 10000\xD710000 pixels.",
       description: "Error shown when a user tries to attach an image that exceeds the maximum pixel dimensions."
-    },
-    omnibar_fileTooLargeError: {
-      title: "File is too large. Please use a file smaller than {limit} MB.",
-      description: "Error shown when a user tries to attach a file that exceeds the maximum allowed size. {limit} is the size limit in megabytes."
     },
     omnibar_imageProcessingError: {
       title: "Failed to process image. Please try a different file.",
@@ -40127,10 +40633,6 @@
     omnibar_removePastedTextFallbackLabel: {
       title: "Remove pasted text",
       description: "Accessible label for the button that removes a pasted-text chip whose text is only whitespace."
-    },
-    omnibar_promptTooLongWarning: {
-      title: "Your message is too long. Shorten it to {limit} characters or fewer, including pasted text.",
-      description: "Shown under the AI chat input when the typed text plus pasted text is over the limit; sending is blocked until it fits. {limit} is the character limit."
     },
     omnibar_pastedTextModalTitle: {
       title: "Pasted Text",
@@ -45988,6 +46490,7 @@ This is placeholder content used by the NTP mock transport so the attach-tabs fe
     gatedSectionHeader: void 0
   };
   function omnibarMockTransport() {
+    const navigatedPage = { title: "New page in the same tab", url: "https://example.com/new-page" };
     const config = {
       mode: "search",
       isEligibleForFreeTrial: true,
@@ -45996,6 +46499,7 @@ This is placeholder content used by the NTP mock transport so the attach-tabs fe
       showCustomizePopover: false,
       enableRecentAiChats: false,
       enableAiChatTools: false,
+      enablePdfInspection: parseBooleanQueryParam("omnibar.enablePdfInspection") ?? true,
       showAttachmentPrivacyDisclaimer: false,
       aiModelSections: [
         {
@@ -46491,6 +46995,9 @@ This is placeholder content used by the NTP mock transport so the attach-tabs fe
               const fileMaxFileSizeMB = parseInt(url5.searchParams.get("omnibar.fileMaxFileSizeMB") ?? "", 10);
               if (fileMaxFileSizeMB > 0 && config.attachmentLimits.files)
                 config.attachmentLimits.files.maxFileSizeMB = fileMaxFileSizeMB;
+              const fileMaxPages = Number(url5.searchParams.get("omnibar.fileMaxPagesPerFile"));
+              if (fileMaxPages > 0 && config.attachmentLimits.files) config.attachmentLimits.files.maxPagesPerFile = fileMaxPages;
+              if (url5.searchParams.get("omnibar.fileAttachmentsUnavailable") === "true") config.fileAttachmentsUnavailable = true;
               const tabMaxAttached = parseInt(url5.searchParams.get("omnibar.tabMaxAttached") ?? "", 10);
               if (tabMaxAttached > 0 && config.attachmentLimits.tabs) config.attachmentLimits.tabs.maxAttached = tabMaxAttached;
             }
@@ -46591,12 +47098,16 @@ This is placeholder content used by the NTP mock transport so the attach-tabs fe
             return response;
           }
           case "omnibar_getOpenTabs": {
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            if (parseBooleanQueryParam("omnibar.noOpenTabs") === true) {
+            const params = new URLSearchParams(window.location.search);
+            await new Promise((resolve) => setTimeout(resolve, Number(params.get("omnibar.openTabsDelay") ?? 50)));
+            if (params.get("omnibar.rejectOpenTabs") === "true") throw new Error("Open tabs request failed");
+            if (params.get("omnibar.noOpenTabs") === "true") {
               return { tabs: [] };
             }
             const openTabsCount = parseInt(url5.searchParams.get("omnibar.openTabsCount") ?? "", 10);
-            return getMockOpenTabs(openTabsCount >= 0 ? openTabsCount : void 0);
+            const { tabs } = getMockOpenTabs(openTabsCount >= 0 ? openTabsCount : void 0);
+            const navigatedTab = params.get("omnibar.navigatedTab");
+            return { tabs: tabs.map((tab) => tab.tabId === navigatedTab ? { ...tab, ...navigatedPage } : tab) };
           }
           case "omnibar_captureScreenshot": {
             const delay = parseInt(url5.searchParams.get("omnibar.screenshotDelay") ?? "", 10);
@@ -46623,9 +47134,46 @@ This is placeholder content used by the NTP mock transport so the attach-tabs fe
                 };
             }
           }
+          case "omnibar_inspectPdf": {
+            const params = new URLSearchParams(window.location.search);
+            const delay = Number(params.get("omnibar.pdfInspectionDelay") ?? 0);
+            if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+            const responses = JSON.parse(params.get("omnibar.pdfInspection") ?? "{}");
+            const response = responses[msg.params.data] ?? { status: "readable", pageCount: 1 };
+            if (response === "reject") throw new Error("Native does not support PDF inspection");
+            if (response === "pending") return new Promise(() => {
+            });
+            return response;
+          }
           case "omnibar_getTabContent": {
-            await new Promise((resolve) => setTimeout(resolve, 150));
-            return { pageContext: getMockTabContent(msg.params.tabId) };
+            const params = new URLSearchParams(window.location.search);
+            const delay = Number(
+              params.get(`omnibar.tabReadDelay.${msg.params.tabId}`) ?? params.get("omnibar.tabReadDelay") ?? 150
+            );
+            const unreadable = params.get("omnibar.unreadableTab") === msg.params.tabId;
+            const override = window.__playwright_01?.mockResponses?.omnibar_getTabContent;
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            if (params.get("omnibar.oversizedTab") === msg.params.tabId) {
+              return { pageContext: null, error: "fileTooLarge" };
+            }
+            if (override) {
+              return (
+                /** @type {import('../../../types/new-tab.js').GetTabContentResponse} */
+                /** @type {unknown} */
+                override
+              );
+            }
+            const pageContext = unreadable ? null : getMockTabContent(msg.params.tabId);
+            const contentUrl = params.get("omnibar.tabContentUrl");
+            if (pageContext && contentUrl) pageContext.url = contentUrl;
+            if (pageContext && params.get("omnibar.pdfTabs")?.split(",").includes(msg.params.tabId)) {
+              const size = Number(params.get("omnibar.pdfTabBytes")) || 0;
+              const data2 = params.get("omnibar.pdfTabData") ?? btoa("x".repeat(size));
+              return { pageContext: { ...pageContext, mimeType: "application/pdf", data: data2 } };
+            }
+            return {
+              pageContext: pageContext && params.get("omnibar.navigatedTab") === msg.params.tabId ? { ...pageContext, ...navigatedPage, content: "Mock content for the new page." } : pageContext
+            };
           }
           default: {
             throw new Error("unhandled request" + msg);

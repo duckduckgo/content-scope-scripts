@@ -1,1 +1,1 @@
-- Name only the password manager in the NTP install card (#3338)
+- fix(new-tab): read pages when they are attached (#3299)

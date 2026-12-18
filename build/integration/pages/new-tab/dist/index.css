@@ -4621,17 +4621,6 @@ body[data-rebrand=true] .AiChatForm_buttons {
 .Omnibar_root:has([data-attachment-warning]) .Omnibar_popup .Omnibar_field {
   margin: 1px;
 }
-.Omnibar_attachmentWarning {
-  align-self: stretch;
-  color: var(--color-red-50);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: 13px;
-  margin: 0;
-  order: -1;
-  padding: var(--sp-2) var(--sp-3) 0;
-}
 .Omnibar_root:not([data-mode=ai]):has([data-omnibar-list]) .Omnibar_popup {
   border-radius: 15px;
   margin: 0;
@@ -5258,75 +5247,6 @@ body[data-rebrand=true]:not([data-background-kind=default]) .TabSwitcher_blob {
   box-shadow: 0 0 0 1px var(--ds-input-control-shadow-primary);
 }
 
-/* pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachment.module.css */
-.ImageAttachment_imagePreviewArea {
-  align-self: stretch;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-3) 0;
-}
-.ImageAttachment_chipPreview {
-  display: block;
-  height: 100%;
-  object-fit: cover;
-  width: 100%;
-}
-.ImageAttachment_imageWarning {
-  align-self: stretch;
-  color: var(--color-red-50);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: 13px;
-  margin: 0;
-  order: -1;
-  padding: var(--sp-2) var(--sp-3) 0;
-}
-.ImageAttachment_dismissError {
-  background: none;
-  border: none;
-  color: var(--color-red-50);
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  margin-left: auto;
-  padding: 0 var(--sp-1);
-}
-.ImageAttachment_toolButton {
-  align-items: center;
-  background: transparent;
-  border-radius: 16px;
-  border: none;
-  color: var(--ds-color-theme-icons-primary);
-  cursor: pointer;
-  display: flex;
-  height: var(--sp-7);
-  justify-content: center;
-  padding: 0 6px;
-}
-.ImageAttachment_toolButton:hover {
-  background: var(--ds-color-theme-control-fill-secondary);
-}
-.ImageAttachment_toolButton:active {
-  background: var(--ds-color-theme-control-fill-tertiary);
-}
-.ImageAttachment_toolButton:focus-visible {
-  box-shadow: var(--focus-ring);
-}
-.ImageAttachment_toolButtonDisabled {
-  color: color-mix(in srgb, var(--ds-color-theme-icons-primary) 30%, transparent);
-  cursor: default;
-  pointer-events: none;
-}
-.ImageAttachment_hiddenFileInput {
-  height: 0;
-  opacity: 0;
-  overflow: hidden;
-  position: absolute;
-  width: 0;
-}
-
 /* pages/new-tab/app/omnibar/components/Tooltip.module.css */
 .Tooltip_container {
   display: inline-flex;
@@ -5607,6 +5527,54 @@ body[data-rebrand=true]:not([data-background-kind=default]) .TabSwitcher_blob {
   height: 16px;
   justify-content: center;
   width: 16px;
+}
+
+/* pages/new-tab/app/omnibar/components/chat-tools/image-attachment/ImageAttachment.module.css */
+.ImageAttachment_imagePreviewArea {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) 0;
+}
+.ImageAttachment_chipPreview {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+.ImageAttachment_toolButton {
+  align-items: center;
+  background: transparent;
+  border-radius: 16px;
+  border: none;
+  color: var(--ds-color-theme-icons-primary);
+  cursor: pointer;
+  display: flex;
+  height: var(--sp-7);
+  justify-content: center;
+  padding: 0 6px;
+}
+.ImageAttachment_toolButton:hover {
+  background: var(--ds-color-theme-control-fill-secondary);
+}
+.ImageAttachment_toolButton:active {
+  background: var(--ds-color-theme-control-fill-tertiary);
+}
+.ImageAttachment_toolButton:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.ImageAttachment_toolButtonDisabled {
+  color: color-mix(in srgb, var(--ds-color-theme-icons-primary) 30%, transparent);
+  cursor: default;
+  pointer-events: none;
+}
+.ImageAttachment_hiddenFileInput {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 0;
 }
 
 /* pages/new-tab/app/omnibar/components/chat-tools/text-pasted/TextPastedModal.module.css */
@@ -7006,6 +6974,38 @@ body[data-rebrand=true]:not([data-background-kind=default]) .TabSwitcher_blob {
     transform: translateY(0);
   }
 }
+.NoticeDrawer_exitingError {
+  --error-exit-duration: 280ms;
+  --error-exit-easing: cubic-bezier(0.2, 0, 0, 1);
+  animation: NoticeDrawer_collapseError var(--error-exit-duration) var(--error-exit-easing) both;
+  display: grid;
+  pointer-events: none;
+}
+.NoticeDrawer_exitingErrorClip {
+  min-height: 0;
+  overflow: hidden;
+}
+.NoticeDrawer_exitingErrorClip > * {
+  animation: NoticeDrawer_slideErrorOut var(--error-exit-duration) var(--error-exit-easing) both;
+}
+@keyframes NoticeDrawer_collapseError {
+  from {
+    grid-template-rows: 1fr;
+  }
+  to {
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes NoticeDrawer_slideErrorOut {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .NoticeDrawer_exitingError {
+    display: none;
+  }
+}
 .NoticeDrawer_card {
   background: var(--ds-color-theme-surface-secondary);
   border-radius: 0 0 12px 12px;
@@ -7088,6 +7088,18 @@ body[data-rebrand=true]:not([data-background-kind=default]) .TabSwitcher_blob {
   line-height: 16px;
   margin: 0;
   min-width: 0;
+}
+.NoticeDrawer_error {
+  color: var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-light-destructive-text-primary));
+}
+[data-main-scroller][data-theme=dark] .NoticeDrawer_error {
+  color: var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-dark-destructive-text-primary));
+}
+.NoticeDrawer_error .NoticeDrawer_message {
+  color: inherit;
+}
+.NoticeDrawer_error .NoticeDrawer_alertTriangle {
+  fill: currentColor;
 }
 .NoticeDrawer_primary {
   font-weight: 400;
