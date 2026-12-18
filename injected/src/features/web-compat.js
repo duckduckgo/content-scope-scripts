@@ -26,6 +26,9 @@ const MSG_SCREEN_UNLOCK = 'screenUnlock';
 const MSG_DEVICE_ENUMERATION = 'deviceEnumeration';
 const MSG_PASSKEY_USED = 'passkeyUsed';
 const MSG_PASSKEY_FAILED = 'passkeyFailed';
+const MSG_APPLE_PAY_SDK_LOADED = 'applePaySdkLoaded';
+const MSG_APPLE_PAY_PAYMENT_STARTED = 'applePayPaymentStarted';
+const MSG_APPLE_PAY_PAYMENT_FINISHED = 'applePayPaymentFinished';
 const CREDENTIAL_TYPE_PUBLIC_KEY = 'public-key';
 const PASSKEY_ERROR_OTHER = 'Other';
 
@@ -1192,12 +1195,121 @@ export class WebCompat extends ContentFeature {
                     if (isApplePaySDK(node)) {
                         observer.disconnect();
                         installPaymentRequest();
+                        // The SDK sets its ApplePaySession when its script runs, which is before `load` fires.
+                        node.addEventListener('load', () => this.observeApplePayPayments(), { once: true });
                         return;
                     }
                 }
             }
         });
         observer.observe(document, { childList: true, subtree: true });
+    }
+
+    /**
+     * Tells native that Apple's Apple Pay SDK loaded, and when each Apple Pay payment starts and how it ends,
+     * for pixels only.
+     *
+     * The SDK builds every payment on its `ApplePaySession`, Payment Request API payments included: their `show()`
+     * calls `begin('payreqapi')` on a new session. The SDK sets `begin`, `completePayment` and `oncancel` on each
+     * instance, not on the prototype, so this replaces the SDK's `ApplePaySession` with a subclass that wraps them
+     * on each new instance.
+     *
+     * Only the API the page used and the result go to native. Merchant data, amounts and page data never do.
+     * The page sees the same behavior, return values and exceptions as without this.
+     */
+    observeApplePayPayments() {
+        const SDKApplePaySession = globalThis.ApplePaySession;
+        if (typeof SDKApplePaySession !== 'function') {
+            return;
+        }
+
+        /**
+         * @param {() => void} send
+         */
+        const notify = (send) => {
+            try {
+                send();
+            } catch {
+                // Messaging must never affect the page.
+            }
+        };
+        /** @param {import('../types/web-compat.js').ApplePayPaymentStartedParams} params */
+        const notifyStarted = (params) => notify(() => this.notify(MSG_APPLE_PAY_PAYMENT_STARTED, params));
+        /** @param {import('../types/web-compat.js').ApplePayPaymentFinishedParams} params */
+        const notifyFinished = (params) => notify(() => this.notify(MSG_APPLE_PAY_PAYMENT_FINISHED, params));
+
+        /**
+         * @param {any} session - an instance of the SDK's ApplePaySession
+         */
+        const observeSession = (session) => {
+            const begin = session.begin;
+            const completePayment = session.completePayment;
+            if (typeof begin !== 'function' || typeof completePayment !== 'function') {
+                return;
+            }
+            /** @type {import('../types/web-compat.js').ApplePayPaymentStartedParams['api']} */
+            let api = 'applePaySession';
+
+            session.begin = wrapToString(function (/** @type {any[]} */ ...args) {
+                api = args[0] === 'payreqapi' ? 'paymentRequest' : 'applePaySession';
+                let result;
+                try {
+                    result = begin.apply(this, args);
+                } catch (e) {
+                    // For example, the page already has an active payment session.
+                    notifyFinished({ api, result: 'error' });
+                    throw e;
+                }
+                notifyStarted({ api });
+                return result;
+            }, begin);
+
+            session.completePayment = wrapToString(function (/** @type {any[]} */ ...args) {
+                let succeeded = false;
+                try {
+                    // The page passes a status code, or an object with a status.
+                    const update = args[0];
+                    const status = update !== null && typeof update === 'object' ? update.status : update;
+                    succeeded = status === SDKApplePaySession.STATUS_SUCCESS;
+                } catch {
+                    // A page-controlled `status` getter can throw.
+                }
+                notifyFinished({ api, result: succeeded ? 'success' : 'failure' });
+                return completePayment.apply(this, args);
+            }, completePayment);
+
+            // The SDK calls `oncancel` when the user closes the Apple Pay code, or the page aborts the session.
+            let onCancel = session.oncancel;
+            const notifyingOnCancel = function (/** @type {any[]} */ ...args) {
+                notifyFinished({ api, result: 'cancel' });
+                return onCancel.apply(this, args);
+            };
+            Object.defineProperty(session, 'oncancel', {
+                configurable: true,
+                enumerable: true,
+                get: () => (typeof onCancel === 'function' ? notifyingOnCancel : onCancel),
+                set: (value) => {
+                    // A page that reads `oncancel` and sets it back gets its own handler, not the wrapper twice.
+                    onCancel = value === notifyingOnCancel ? onCancel : value;
+                },
+            });
+        };
+
+        const ApplePaySession = class extends SDKApplePaySession {
+            /**
+             * @param {...any} args - the version and the payment request
+             */
+            constructor(...args) {
+                super(...args);
+                try {
+                    observeSession(this);
+                } catch {
+                    // Never let a bug in reporting surface as a page-visible error.
+                }
+            }
+        };
+        globalThis.ApplePaySession = wrapToString(ApplePaySession, SDKApplePaySession);
+        notify(() => this.notify(MSG_APPLE_PAY_SDK_LOADED, {}));
     }
 
     /**

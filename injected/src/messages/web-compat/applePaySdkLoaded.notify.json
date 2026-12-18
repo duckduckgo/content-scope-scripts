@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "title": "ApplePaySdkLoadedParams",
+  "description": "Contract for the webCompat.applePaySdkLoaded notification, sent when Apple's Apple Pay JS SDK loads on a page that has no native Apple Pay, for pixelling purposes only.",
+  "additionalProperties": false,
+  "properties": {}
+}

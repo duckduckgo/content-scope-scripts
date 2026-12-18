@@ -11,10 +11,63 @@
  */
 export interface WebCompatMessages {
   notifications:
-    CloseNotificationNotification | PasskeyFailedNotification | PasskeyUsedNotification | ShowNotificationNotification;
+    | ApplePayPaymentFinishedNotification
+    | ApplePayPaymentStartedNotification
+    | ApplePaySdkLoadedNotification
+    | CloseNotificationNotification
+    | PasskeyFailedNotification
+    | PasskeyUsedNotification
+    | ShowNotificationNotification;
   requests: DeviceEnumerationRequest | RequestPermissionRequest | WebShareRequest;
   subscriptions: NotificationEventSubscription;
 }
+/**
+ * Generated from @see "../messages/web-compat/applePayPaymentFinished.notify.json"
+ */
+export interface ApplePayPaymentFinishedNotification {
+  method: "applePayPaymentFinished";
+  params: ApplePayPaymentFinishedParams;
+}
+/**
+ * Contract for the webCompat.applePayPaymentFinished notification, sent when a payment that Apple's Apple Pay JS SDK handles ends, for pixelling purposes only. Merchant data and amounts are never included.
+ */
+export interface ApplePayPaymentFinishedParams {
+  /**
+   * The API the page used for the payment: the Payment Request API, or ApplePaySession.
+   */
+  api: "paymentRequest" | "applePaySession";
+  /**
+   * 'success' or 'failure' when the page completes the payment with that status. 'cancel' when the user closes the Apple Pay code or the page aborts the payment. 'error' when the payment can't start, for example because another one is active.
+   */
+  result: "success" | "failure" | "cancel" | "error";
+}
+/**
+ * Generated from @see "../messages/web-compat/applePayPaymentStarted.notify.json"
+ */
+export interface ApplePayPaymentStartedNotification {
+  method: "applePayPaymentStarted";
+  params: ApplePayPaymentStartedParams;
+}
+/**
+ * Contract for the webCompat.applePayPaymentStarted notification, sent when Apple's Apple Pay JS SDK starts a payment, for pixelling purposes only.
+ */
+export interface ApplePayPaymentStartedParams {
+  /**
+   * The API the page used for the payment: the Payment Request API, or ApplePaySession.
+   */
+  api: "paymentRequest" | "applePaySession";
+}
+/**
+ * Generated from @see "../messages/web-compat/applePaySdkLoaded.notify.json"
+ */
+export interface ApplePaySdkLoadedNotification {
+  method: "applePaySdkLoaded";
+  params: ApplePaySdkLoadedParams;
+}
+/**
+ * Contract for the webCompat.applePaySdkLoaded notification, sent when Apple's Apple Pay JS SDK loads on a page that has no native Apple Pay, for pixelling purposes only.
+ */
+export interface ApplePaySdkLoadedParams {}
 /**
  * Generated from @see "../messages/web-compat/closeNotification.notify.json"
  */

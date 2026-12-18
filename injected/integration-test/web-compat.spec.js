@@ -1272,3 +1272,214 @@ test.describe('Apple Pay Payment Request API support', () => {
         });
     });
 });
+
+test.describe('Apple Pay payment reporting', () => {
+    const removePaymentRequestScript = `
+        delete window.PaymentRequest
+        delete window.PaymentRequestUpdateEvent
+    `;
+    const enabledConfig = {
+        site: { enabledFeatures: ['webCompat'] },
+        featureSettings: { webCompat: { applePayPaymentRequest: 'enabled' } },
+    };
+    const SDK_URL = 'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js';
+
+    // A stand-in for Apple's SDK with the same shape: ApplePaySession sets begin, completePayment, abort and oncancel
+    // on each instance, and PaymentRequest.show() runs a session with begin('payreqapi'). window.authorizePayment
+    // stands for the user's approval on the iPhone.
+    const STUB_SDK = `(() => {
+        if (window.ApplePaySession) return;
+        let active = false;
+        window.ApplePaySession = class {
+            constructor() {
+                this.oncancel = null;
+                this.begin = (mode = 'applepaysession') => {
+                    if (active) throw 'InvalidAccessError: Page already has an active payment session.';
+                    active = true;
+                };
+                this.completePayment = () => {
+                    active = false;
+                    return 'completed';
+                };
+                this.abort = () => {
+                    active = false;
+                    if (this.oncancel) this.oncancel();
+                };
+            }
+            static canMakePayments() {
+                return true;
+            }
+        };
+        /** @type {any} */ (window).ApplePaySession.STATUS_SUCCESS = 0;
+        /** @type {any} */ (window).ApplePaySession.STATUS_FAILURE = 1;
+        const OriginalPaymentRequest = window.PaymentRequest;
+        window.PaymentRequest = function (methodData, details) {
+            new OriginalPaymentRequest(methodData, details);
+            return {
+                show: () => new Promise((resolve, reject) => {
+                    const session = new ApplePaySession(3, {});
+                    window.lastSession = session;
+                    session.oncancel = () => reject(new Error('Cancelled'));
+                    session.begin('payreqapi');
+                    window.authorizePayment = () => resolve({
+                        complete: (result) => Promise.resolve(session.completePayment({
+                            status: result === 'success' ? ApplePaySession.STATUS_SUCCESS : ApplePaySession.STATUS_FAILURE,
+                        })),
+                    });
+                }),
+            };
+        };
+    })();`;
+
+    /**
+     * Loads the stub SDK the way a page loads Apple's SDK, and records what C-S-S sends to native.
+     * @param {import('@playwright/test').Page} page
+     * @param {object} config
+     */
+    async function gotoAndLoadSDK(page, config = enabledConfig) {
+        await page.route(SDK_URL, (route) => route.fulfill({ contentType: 'text/javascript', body: STUB_SDK }));
+        await gotoAndWait(page, '/blank.html', config, removePaymentRequestScript);
+        await page.evaluate(
+            (src) =>
+                new Promise((resolve, reject) => {
+                    globalThis.notifyCalls = [];
+                    globalThis.cssMessaging.impl.notify = (msg) => {
+                        globalThis.notifyCalls.push({ method: msg.method, params: msg.params });
+                    };
+                    const tag = document.createElement('script');
+                    tag.src = src;
+                    tag.onload = () => setTimeout(resolve, 0);
+                    tag.onerror = reject;
+                    document.head.appendChild(tag);
+                }),
+            SDK_URL,
+        );
+    }
+
+    /** @param {import('@playwright/test').Page} page */
+    const notifyCalls = (page) => page.evaluate(() => globalThis.notifyCalls);
+
+    test('reports the SDK load and a successful ApplePaySession payment', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        const result = await page.evaluate(() => {
+            const session = new /** @type {any} */ (window).ApplePaySession(3, {});
+            session.begin();
+            return {
+                returned: session.completePayment(/** @type {any} */ (window).ApplePaySession.STATUS_SUCCESS),
+                isInstance: session instanceof /** @type {any} */ (window).ApplePaySession,
+                canMakePayments: /** @type {any} */ (window).ApplePaySession.canMakePayments(),
+                statusSuccess: /** @type {any} */ (window).ApplePaySession.STATUS_SUCCESS,
+                toString: /** @type {any} */ (window).ApplePaySession.toString().startsWith('class {'),
+            };
+        });
+
+        expect(result).toEqual({ returned: 'completed', isInstance: true, canMakePayments: true, statusSuccess: 0, toString: true });
+        expect(await notifyCalls(page)).toEqual([
+            { method: 'applePaySdkLoaded', params: {} },
+            { method: 'applePayPaymentStarted', params: { api: 'applePaySession' } },
+            { method: 'applePayPaymentFinished', params: { api: 'applePaySession', result: 'success' } },
+        ]);
+    });
+
+    test('reports a cancelled Payment Request API payment and keeps the page rejection', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        const showResult = await page.evaluate(() => {
+            const request = new window.PaymentRequest([{ supportedMethods: 'https://apple.com/apple-pay' }], {
+                total: { label: 'Total', amount: { currency: 'USD', value: '1.00' } },
+            });
+            const shown = request.show();
+            // @ts-expect-error lastSession is set by the stub SDK
+            window.lastSession.abort();
+            return shown.then(
+                () => 'resolved',
+                (e) => `rejected: ${e.message}`,
+            );
+        });
+
+        expect(showResult).toEqual('rejected: Cancelled');
+        expect(await notifyCalls(page)).toEqual([
+            { method: 'applePaySdkLoaded', params: {} },
+            { method: 'applePayPaymentStarted', params: { api: 'paymentRequest' } },
+            { method: 'applePayPaymentFinished', params: { api: 'paymentRequest', result: 'cancel' } },
+        ]);
+    });
+
+    test('reports a failed Payment Request API payment', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        await page.evaluate(async () => {
+            const request = new window.PaymentRequest([{ supportedMethods: 'https://apple.com/apple-pay' }], {
+                total: { label: 'Total', amount: { currency: 'USD', value: '1.00' } },
+            });
+            const shown = request.show();
+            // @ts-expect-error authorizePayment is set by the stub SDK
+            window.authorizePayment();
+            const response = await shown;
+            await response.complete('fail');
+        });
+
+        expect((await notifyCalls(page)).at(-1)).toEqual({
+            method: 'applePayPaymentFinished',
+            params: { api: 'paymentRequest', result: 'failure' },
+        });
+    });
+
+    test('reports an error and rethrows when a payment cannot start', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        const thrown = await page.evaluate(() => {
+            new /** @type {any} */ (window).ApplePaySession(3, {}).begin();
+            try {
+                new /** @type {any} */ (window).ApplePaySession(3, {}).begin();
+                return null;
+            } catch (e) {
+                return e;
+            }
+        });
+
+        expect(thrown).toEqual('InvalidAccessError: Page already has an active payment session.');
+        expect(await notifyCalls(page)).toEqual([
+            { method: 'applePaySdkLoaded', params: {} },
+            { method: 'applePayPaymentStarted', params: { api: 'applePaySession' } },
+            { method: 'applePayPaymentFinished', params: { api: 'applePaySession', result: 'error' } },
+        ]);
+    });
+
+    test('keeps oncancel as the page sets it', async ({ page }) => {
+        await gotoAndLoadSDK(page);
+
+        const result = await page.evaluate(() => {
+            const session = new /** @type {any} */ (window).ApplePaySession(3, {});
+            const initial = session.oncancel;
+            let pageHandlerCalls = 0;
+            session.oncancel = () => {
+                pageHandlerCalls++;
+            };
+            const afterSet = typeof session.oncancel;
+            // eslint-disable-next-line no-self-assign
+            session.oncancel = session.oncancel;
+            session.begin();
+            session.abort();
+            session.oncancel = null;
+            return { initial, afterSet, pageHandlerCalls, afterReset: session.oncancel };
+        });
+
+        expect(result).toEqual({ initial: null, afterSet: 'function', pageHandlerCalls: 1, afterReset: null });
+    });
+
+    test('reports nothing when the setting is disabled', async ({ page }) => {
+        await gotoAndLoadSDK(page, {
+            site: { enabledFeatures: ['webCompat'] },
+            featureSettings: { webCompat: { applePayPaymentRequest: 'disabled' } },
+        });
+
+        // The stub SDK's own session, with oncancel as a plain data property.
+        const oncancel = await page.evaluate(() =>
+            Object.getOwnPropertyDescriptor(new /** @type {any} */ (window).ApplePaySession(3, {}), 'oncancel'),
+        );
+        expect(oncancel).toEqual({ value: null, writable: true, enumerable: true, configurable: true });
+        expect(await notifyCalls(page)).toEqual([]);
+    });
+});

@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "title": "ApplePayPaymentStartedParams",
+  "description": "Contract for the webCompat.applePayPaymentStarted notification, sent when Apple's Apple Pay JS SDK starts a payment, for pixelling purposes only.",
+  "additionalProperties": false,
+  "required": ["api"],
+  "properties": {
+    "api": {
+      "description": "The API the page used for the payment: the Payment Request API, or ApplePaySession.",
+      "type": "string",
+      "enum": ["paymentRequest", "applePaySession"]
+    }
+  }
+}

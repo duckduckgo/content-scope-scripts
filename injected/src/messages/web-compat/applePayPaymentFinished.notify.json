@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "title": "ApplePayPaymentFinishedParams",
+  "description": "Contract for the webCompat.applePayPaymentFinished notification, sent when a payment that Apple's Apple Pay JS SDK handles ends, for pixelling purposes only. Merchant data and amounts are never included.",
+  "additionalProperties": false,
+  "required": ["api", "result"],
+  "properties": {
+    "api": {
+      "description": "The API the page used for the payment: the Payment Request API, or ApplePaySession.",
+      "type": "string",
+      "enum": ["paymentRequest", "applePaySession"]
+    },
+    "result": {
+      "description": "'success' or 'failure' when the page completes the payment with that status. 'cancel' when the user closes the Apple Pay code or the page aborts the payment. 'error' when the payment can't start, for example because another one is active.",
+      "type": "string",
+      "enum": ["success", "failure", "cancel", "error"]
+    }
+  }
+}
