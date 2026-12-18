@@ -9,9 +9,9 @@ test('accepts a PDF at the native page count limit and rejects one over it', asy
 });
 
 for (const status of /** @type {const} */ (['unreadable', 'encrypted'])) {
-    test(`reports an ${status} PDF as unreadable`, async () => {
+    test(`reports an ${status} PDF with its own error`, async () => {
         const service = { inspectPdf: () => Promise.resolve({ status }) };
-        equal(await inspectPdfAttachment('JVBERg==', 50, service), 'fileUnreadable');
+        equal(await inspectPdfAttachment('JVBERg==', 50, service), status === 'encrypted' ? 'fileEncrypted' : 'fileUnreadable');
     });
 }
 

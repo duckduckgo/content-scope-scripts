@@ -11,7 +11,7 @@ const { useStateWithLocalPersistence } = FileAttachments;
 /**
  * `addedAtRelative` is a `performance.now()` value used to sort attachments by attach order.
  * @typedef {{ data: string, fileName: string, mimeType: string, addedAtRelative: number }} AttachedFile
- * @typedef {'fileTooLarge' | 'fileTooManyPages' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable'} FileError
+ * @typedef {'fileTooLarge' | 'fileTooManyPages' | 'fileEncrypted' | 'fileUnreadable' | 'fileUnsupported' | 'attachmentsUnavailable'} FileError
  * @typedef {Partial<Record<FileError, { expiresAt: number }>>} FileErrors
  */
 
@@ -47,7 +47,6 @@ export function useFileAttachments({
     // Keep the chips when the selected model or the server's availability changes.
     // The composer blocks Send until the files can be sent or are removed.
     const hasUnsupportedFiles = attachedFiles.some((file) => !allowList.includes(file.mimeType));
-    const fileLimitExceeded = attachedFiles.length > maxFiles;
 
     /** @type {(files: File[]) => Promise<void>} */
     const processFiles = async (files) => {
@@ -125,7 +124,6 @@ export function useFileAttachments({
         handleRemoveFile,
         clearAttachedFiles: () => setAttachedFiles([]),
         fileUploadDisabled: allowList.length === 0,
-        fileLimitExceeded,
         hasUnsupportedFiles,
         pendingCount,
         getFilesForSubmission,

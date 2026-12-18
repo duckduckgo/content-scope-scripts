@@ -6,6 +6,7 @@ import { useOmnibarService } from './OmnibarProvider.js';
 const ATTACHMENT_ERROR_REASONS = /** @type {const} */ ({
     attachmentsUnavailable: 'unavailable',
     characterLimit: 'length_exceeded',
+    fileEncrypted: 'unreadable',
     fileLimit: 'count_exceeded',
     fileTooLarge: 'size_exceeded',
     fileTooManyPages: 'count_exceeded',
@@ -30,7 +31,7 @@ export function useAttachmentErrorNotification(error, imageTooLarge) {
     const reason = error?.id === 'imageRead' && imageTooLarge ? 'size_exceeded' : error && ATTACHMENT_ERROR_REASONS[error.id];
     useEffect(() => {
         if (!error || !reason) return;
-        const id = error.id === 'pageFileTooLarge' ? 'fileTooLarge' : error.id;
+        const id = error.id === 'pageFileTooLarge' ? 'fileTooLarge' : error.id === 'fileEncrypted' ? 'fileUnreadable' : error.id;
         service?.attachmentErrorShown({ error: id, reason });
     }, [error, reason, service]);
 }

@@ -1501,6 +1501,14 @@ export interface PageContext {
   url: string;
   favicon: Favicon;
   /**
+   * MIME type of the document when native returns binary page context
+   */
+  mimeType?: string;
+  /**
+   * Base64-encoded document bytes when native returns binary page context
+   */
+  data?: string;
+  /**
    * Markdown-formatted extracted page content. Empty string is allowed for pages with no extractable content.
    */
   content?: string;
