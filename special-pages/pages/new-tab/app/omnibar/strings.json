@@ -115,6 +115,10 @@
     "title": "One of the files added has more pages than we support. Please add files with {limit} pages or fewer.",
     "note": "Error shown when a PDF has too many pages. {limit} is the maximum number of pages allowed per file."
   },
+  "omnibar_attachmentFileEncrypted": {
+    "title": "We can't read the files added because at least one of them is encrypted.",
+    "note": "Error shown when Duck.ai cannot read an encrypted PDF added from the file picker or from an open tab."
+  },
   "omnibar_attachmentFileUnreadable": {
     "title": "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
     "description": "Shown when an attached file cannot be read."

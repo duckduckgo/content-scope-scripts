@@ -531,7 +531,7 @@ function AiChatContent({
         try {
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
-            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
+            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission(files?.length ?? 0) : { pageContext: [] };
             if (!tabs || currentDraft.current !== draft) return;
             const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
