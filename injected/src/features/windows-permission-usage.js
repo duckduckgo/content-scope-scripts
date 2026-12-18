@@ -3,6 +3,8 @@ import { DDGProxy, DDGReflect } from '../utils';
 import ContentFeature from '../content-feature';
 
 export default class WindowsPermissionUsage extends ContentFeature {
+    initImmediately = true;
+
     init() {
         const Permission = {
             Geolocation: 'geolocation',
