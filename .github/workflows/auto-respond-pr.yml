@@ -10,46 +10,34 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - name: Checkout base branch
+            - name: Checkout base commit
               uses: actions/checkout@v7
               with:
-                  ref: ${{ github.event.pull_request.base.ref }}
-                  repository: ${{ github.event.pull_request.head.repo.full_name }}
+                  ref: ${{ github.event.pull_request.base.sha }}
                   path: base
 
-            - name: Checkout PR branch
+            - name: Checkout PR merge commit
               uses: actions/checkout@v7
               with:
-                  ref: ${{ github.event.pull_request.head.ref }}
-                  repository: ${{ github.event.pull_request.head.repo.full_name }}
+                  ref: ${{ github.sha }}
                   path: pr
-                  fetch-depth: 0
 
             - name: Use Node.js
               uses: actions/setup-node@v6
               with:
                   node-version-file: 'pr/.nvmrc'
 
-            - name: Run build script on base branch
+            - name: Build the base commit
+              working-directory: base
               run: |
-                  cd base
                   npm install
                   npm run build
-                  cd ..
 
-            - name: Run build script on PR branch
-              env:
-                  BASE_REF: ${{ github.event.pull_request.base.ref }}
+            - name: Build the PR merge commit
+              working-directory: pr
               run: |
-                  cd pr
-                  git config --global user.email "dax@duck.com"
-                  git config --global user.name "dax"
-                  echo "$BASE_REF"
-                  git fetch origin "$BASE_REF"
-                  git rebase -X theirs "origin/$BASE_REF"
                   npm install
                   npm run build
-                  cd ..
 
             - name: Create diff of file outputs
               run: |

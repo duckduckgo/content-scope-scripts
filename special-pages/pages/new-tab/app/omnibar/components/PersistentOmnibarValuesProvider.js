@@ -1,5 +1,6 @@
 import { h, createContext } from 'preact';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'preact/hooks';
+import { useSignal } from '@preact/signals';
 import { OmnibarContext, useOmnibarService } from './OmnibarProvider.js';
 import { useTabState } from '../../tabs/TabsProvider.js';
 import { PersistentValue } from '../../tabs/PersistentValue.js';
@@ -57,36 +58,64 @@ export function PersistentModeProvider({ children }) {
 
 /**
  * @template T
+ * @param {boolean} [sharedWrites] - Keep writes from an earlier mount visible after a tab switch.
  * @returns {PersistentList<T>}
  */
-function createPersistentList() {
-    const Context = createContext(/** @type {PersistentValue<T[]>|null} */ (null));
+function createPersistentList(sharedWrites = false) {
+    const Context = createContext(
+        /** @type {{ store: PersistentValue<T[]>, revision: import('@preact/signals').Signal<number> }|null} */ (null),
+    );
 
     /** @param {{ children: import('preact').ComponentChildren }} props */
     function Provider({ children }) {
         const [store] = useState(() => /** @type {PersistentValue<T[]>} */ (new PersistentValue()));
+        const revision = useSignal(0);
+        const context = useMemo(() => ({ store, revision }), [store, revision]);
         const { all } = useTabState();
         useEffect(() => {
             return all.subscribe((tabIds) => store.prune({ preserve: tabIds }));
         }, [all, store]);
 
-        return <Context.Provider value={store}>{children}</Context.Provider>;
+        return <Context.Provider value={context}>{children}</Context.Provider>;
     }
 
     /** @param {string|null|undefined} tabId */
     function useStateWithLocalPersistence(tabId) {
-        const store = useContext(Context);
+        const context = useContext(Context);
+        const store = context?.store;
+        const revision = context?.revision;
+        const { all } = useTabState();
         const [items, setItems] = useState(() => store?.byId(tabId) ?? []);
+        const shared = sharedWrites && store && revision && tabId;
+        // Subscribe the current composer to writes from an earlier mount.
+        useEffect(() => {
+            if (!shared) return;
+            return revision.subscribe(() => {
+                const persisted = store.byId(tabId);
+                if (persisted) setItems(persisted);
+            });
+        }, [revision, shared, store, tabId]);
         const setter = useCallback(
             /** @param {T[] | ((prev: T[]) => T[])} next */
             (next) => {
+                if (shared) {
+                    // An asynchronous inspection may finish after this composer has unmounted.
+                    if (!all.peek().includes(tabId)) return;
+                    const previous = store.byId(tabId) ?? [];
+                    const value = typeof next === 'function' ? next(previous) : next;
+                    if (value !== previous) {
+                        store.update({ id: tabId, value });
+                        revision.value = revision.peek() + 1;
+                    }
+                    return;
+                }
                 setItems((prev) => {
                     const value = typeof next === 'function' ? /** @type {(prev: T[]) => T[]} */ (next)(prev) : next;
                     if (tabId) store?.update({ id: tabId, value });
                     return value;
                 });
             },
-            [store, tabId],
+            [all, revision, shared, store, tabId],
         );
         return /** @type {const} */ ([items, setter]);
     }
@@ -150,7 +179,7 @@ function createPersistentState(fallback) {
 
 // Per-NTP-tab persisted lists, each with its own Provider + `useStateWithLocalPersistence` hook.
 export const TabAttachments = /** @type {() => PersistentList<AttachedTabEntry>} */ (createPersistentList)();
-export const FileAttachments = /** @type {() => PersistentList<AttachedFile>} */ (createPersistentList)();
+export const FileAttachments = /** @type {(sharedWrites: boolean) => PersistentList<AttachedFile>} */ (createPersistentList)(true);
 export const ImageAttachments = /** @type {() => PersistentList<AttachedImage>} */ (createPersistentList)();
 export const TextPastedAttachments = /** @type {() => PersistentList<AttachedTextPasted>} */ (createPersistentList)();
 // Single source of truth for open-tab metadata; tab chips and the pickers derive from this.
