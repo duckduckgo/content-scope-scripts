@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareNextStep } from '../app/step-requests.js';
+import { awaitReply, prepareNextStep } from '../app/step-requests.js';
 
 /**
  * A messaging stand-in whose requests answer from `answers`: a value resolves, an Error rejects,
@@ -95,4 +95,38 @@ test('skipping the last step leaves nothing next', async () => {
     const { messaging } = fakeMessaging({ shouldShowTopSitesPicker: { show: false } });
     const prepared = await prepareNextStep({ order: ['customize', 'topSitesPicker'], from: 'customize', segmented: false, messaging });
     assert.deepEqual(prepared, { skipped: ['topSitesPicker'], next: null, data: {} });
+});
+
+for (const [label, send] of /** @type {const} */ ([
+    ['replies', () => Promise.resolve({})],
+    ['fails', () => Promise.reject(new Error('nope'))],
+    ['never replies', () => new Promise(() => {})],
+])) {
+    test(`awaitReply resolves when native ${label}, so the page moves on`, async () => {
+        let resolved = false;
+        const done = (async () => {
+            await awaitReply('setDownloadReason', send, 20);
+            resolved = true;
+        })();
+        await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 500))]);
+        assert.equal(resolved, true);
+    });
+}
+
+test('awaitReply waits for the reply before resolving', async () => {
+    /** @type {(value: unknown) => void} */
+    let replyNow = () => {};
+    const reply = new Promise((resolve) => {
+        replyNow = resolve;
+    });
+    let resolved = false;
+    const done = (async () => {
+        await awaitReply('setDownloadReason', () => reply, 1000);
+        resolved = true;
+    })();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(resolved, false);
+    replyNow({});
+    await done;
+    assert.equal(resolved, true);
 });

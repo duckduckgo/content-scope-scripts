@@ -1,7 +1,8 @@
 import { createContext, h } from 'preact';
-import { useCallback, useContext, useEffect, useReducer } from 'preact/hooks';
+import { useCallback, useContext, useEffect, useReducer, useRef } from 'preact/hooks';
 import { usePlatformName } from './shared/components/SettingsProvider.js';
-import { prepareNextStep, stepRequestFor } from './step-requests.js';
+import { awaitReply, prepareNextStep, stepRequestFor } from './step-requests.js';
+import { mergeStepDefinition } from './v4/data/row-items.js';
 
 /**
  * @typedef {import("./types.js").GlobalState} GlobalState
@@ -30,7 +31,7 @@ export function reducer(state, action) {
             nextStepDefs = { ...state.stepDefinitions };
             for (const [key, value] of Object.entries(action.stepDefinitions)) {
                 if (typeof value === 'object' && value !== null && nextStepDefs[key]) {
-                    nextStepDefs[key] = { ...nextStepDefs[key], ...value };
+                    nextStepDefs[key] = mergeStepDefinition(nextStepDefs[key], value);
                 } else {
                     nextStepDefs[key] = value;
                 }
@@ -57,6 +58,9 @@ export function reducer(state, action) {
             reasonPaths: nextReasonPaths,
             step: nextStepDefs[state.activeStep] ?? state.step,
         };
+    }
+    if (action.kind === 'preview-theme') {
+        return { ...state, themeVariant: action.themeVariant };
     }
     switch (state.status.kind) {
         case 'idle': {
@@ -259,6 +263,7 @@ export function GlobalProvider({
         reasonPaths,
         downloadReason,
         stepData: {},
+        themeVariant: null,
         values: {},
         UIValues: {
             dock: 'idle',
@@ -273,23 +278,39 @@ export function GlobalProvider({
             'address-bar-mode': 'idle',
             'dock-instructions': 'idle',
             'chrome-extension-install': 'idle',
+            theme: 'idle',
         },
     });
 
     const platform = usePlatformName();
+    // Config updates can arrive before Preact renders the new order, even in the same turn as a reply.
+    const pendingExclusions = useRef(/** @type {Set<string> | null} */ (null));
+
+    useEffect(() => {
+        if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
+    }, [state.themeVariant]);
 
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
-            if (msg.kind === 'advance' && state.downloadReason && entersPath(state)) {
-                messaging.setDownloadReason({ reason: state.downloadReason });
-            }
-
-            // A step with a request is asked before it's shown, and before the step leaving for it reports `next`
+            // Before the step leaving for the next one reports `next`, the page waits for native to apply the reason,
+            // then asks the next step's request, if it has one.
+            const reason = msg.kind === 'advance' && state.downloadReason && entersPath(state) ? state.downloadReason : null;
             const segmented = state.downloadReason !== null;
             const upcoming = nextStepId(state.order, state.activeStep);
-            if (msg.kind === 'advance' && upcoming && stepRequestFor(upcoming, segmented)) {
+            if (msg.kind === 'advance' && pendingExclusions.current) return;
+            if (msg.kind === 'advance' && (reason || (upcoming && stepRequestFor(upcoming, segmented)))) {
+                const excluded = new Set();
+                pendingExclusions.current = excluded;
                 dispatch({ kind: 'prepare-next' });
-                prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging })
+                const prepare = async () => {
+                    try {
+                        if (reason) await awaitReply('setDownloadReason', () => messaging.setDownloadReason({ reason }));
+                        return await prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging, excluded });
+                    } finally {
+                        pendingExclusions.current = null;
+                    }
+                };
+                prepare()
                     // eslint-disable-next-line promise/prefer-await-to-then
                     .then((prepared) => {
                         dispatch({ kind: 'next-prepared', ...prepared });
@@ -322,6 +343,9 @@ export function GlobalProvider({
             if (msg.kind === 'update-system-value' && !msg.payload.enabled && msg.current) {
                 messaging.telemetryEvent({ attributes: { name: 'row_skipped', value: msg.id } });
             }
+            if (msg.kind === 'update-system-value' && msg.payload.enabled && msg.current && state.step?.kind === 'settings') {
+                messaging.telemetryEvent({ attributes: { name: 'row_completed', value: msg.id } });
+            }
             if (msg.kind === 'telemetry') {
                 messaging.telemetryEvent({ attributes: msg.attributes });
             }
@@ -337,6 +361,9 @@ export function GlobalProvider({
             if (msg.kind === 'add-favorites') {
                 messaging.addFavorites(msg.params);
             }
+            if (msg.kind === 'preview-theme') {
+                messaging.setThemeVariant({ themeVariant: msg.themeVariant });
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }
@@ -349,6 +376,7 @@ export function GlobalProvider({
 
     useEffect(() => {
         const unsubscribe = messaging.onConfigUpdate((data) => {
+            for (const id of data.exclude ?? []) pendingExclusions.current?.add(id);
             dispatch({
                 kind: 'config-update',
                 stepDefinitions: data.stepDefinitions,
@@ -464,6 +492,10 @@ async function handleSystemSettingUpdate(action, messaging, platform) {
         }
         case 'home-shortcut': {
             messaging.setShowHomeButton(payload);
+            return payload;
+        }
+        case 'theme': {
+            // The row already sent its colours as previews
             return payload;
         }
         case 'placebo-ad-blocking':
