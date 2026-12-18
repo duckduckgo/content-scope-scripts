@@ -57,10 +57,14 @@ export class AgentOverlay extends Overlay {
      * @param {{ dx: number, dy: number, label?: string, durationMs?: number, scroll?: boolean, lastBox?: PageBox | null }} options
      */
     placeCursor(element, { dx, dy, label, durationMs = CURSOR_MOVE_MS, scroll = true, lastBox = null }) {
-        if (label) this.setCursorLabel(label);
+        if (label) {
+            this.setCursorLabel(label);
+        }
         this.cursor.style.setProperty('--move-ms', `${durationMs}ms`);
         this.cursorTarget = { element, dx, dy, lastBox };
-        if (scroll && !isInViewport(element)) element.scrollIntoView({ block: 'center', inline: 'nearest' });
+        if (scroll && !isInViewport(element)) {
+            element.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
         if (this.cursor.classList.contains('hidden')) {
             // A hidden cursor doesn't transition left and top, so moving it before showing it makes it
             // appear at the destination rather than slide in from wherever it was last.
@@ -81,7 +85,9 @@ export class AgentOverlay extends Overlay {
      */
     setCursorLabel(label) {
         this.cursorTag.hidden = label === null;
-        if (label !== null) this.cursorLabel.textContent = label;
+        if (label !== null) {
+            this.cursorLabel.textContent = label;
+        }
     }
 
     /**
@@ -334,7 +340,9 @@ function isInViewport(element) {
 function opaqueBackground(field) {
     for (let el = /** @type {Element | null} */ (field); el; el = el.parentElement) {
         const color = getComputedStyle(el).backgroundColor;
-        if (color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color)) return color;
+        if (color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color)) {
+            return color;
+        }
     }
     return '#fff';
 }

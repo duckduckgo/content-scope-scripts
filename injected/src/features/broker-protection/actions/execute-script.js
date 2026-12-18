@@ -41,7 +41,9 @@ function formatScriptError(error) {
         // Also handles errors from another realm, such as an iframe on the page.
         if (error !== null && typeof error === 'object' && 'message' in error) {
             const errorName = 'name' in error ? error.name : undefined;
-            if (typeof errorName === 'string' && errorName) name = errorName;
+            if (typeof errorName === 'string' && errorName) {
+                name = errorName;
+            }
             message = String(error.message);
         } else {
             message = String(error);
