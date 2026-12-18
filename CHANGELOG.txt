@@ -1,1 +1,1 @@
-- Onboarding: add the download reason design and searchOrChat versions (#3332)
+- Name only the password manager in the NTP install card (#3338)

@@ -141,7 +141,7 @@ test.describe('newtab NextStepsList widget', () => {
         await expect(page.locator('[data-entry-point="nextStepsList"] img')).toHaveAttribute('src', /Extension-Feature-112/);
     });
 
-    test('passwordManagerInstall shows the extension, browser and icon sent by native', async ({ page }, workerInfo) => {
+    test('passwordManagerInstall shows the extension and icon sent by native', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
         // The icon is hosted on the CDN; serve it locally so the test doesn't depend on the network
@@ -150,9 +150,9 @@ test.describe('newtab NextStepsList widget', () => {
         );
         await ntp.openPage({ nextStepsList: 'passwordManagerInstall' });
 
-        await page.getByText('You used 1Password in Chrome').waitFor();
-        await page.getByText('Want to install it here too?').waitFor();
-        await page.getByRole('button', { name: 'Add Extension' }).waitFor();
+        await page.getByText('Add a password manager').waitFor();
+        await page.getByText('Extensions like 1Password now work in DuckDuckGo.').waitFor();
+        await page.getByRole('button', { name: 'View Extensions' }).waitFor();
 
         const img = page.locator('[data-entry-point="nextStepsList"] img');
         // Loaded, so the src below is the icon itself and not one about to be swapped for the fallback
@@ -165,7 +165,7 @@ test.describe('newtab NextStepsList widget', () => {
         await ntp.reducedMotion();
         await ntp.openPage({ nextStepsList: 'passwordManagerInstall', additional: { 'pm-install': 'broken_icon' } });
 
-        await page.getByText('You used Bitwarden in Firefox').waitFor();
+        await page.getByText('Extensions like Bitwarden now work in DuckDuckGo.').waitFor();
         const img = page.locator('[data-entry-point="nextStepsList"] img');
         await expect(img).toBeVisible();
         await expect(img).toHaveAttribute('src', /Extension-Feature-112/);

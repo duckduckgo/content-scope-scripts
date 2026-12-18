@@ -9167,7 +9167,7 @@
     const useRebrandAssets = useNewTabPageRebranding();
     if (state.status === "ready" && state.data.content && state.data.content.length > 0) {
       const items = state.data.content.filter(
-        (x5) => x5.id in variants2 && (x5.id !== "passwordManagerInstall" || x5.replacements?.extensionName && x5.replacements?.browserName)
+        (x5) => x5.id in variants2 && (x5.id !== "passwordManagerInstall" || x5.replacements?.extensionName)
       );
       if (items.length === 0) return null;
       const translatorFor = (item) => (id) => t4(id, item.replacements);
@@ -40517,16 +40517,16 @@
       note: "Button text of the Next Steps List card that opens the browser's Extensions settings"
     },
     nextStepsList_passwordManagerInstall_title: {
-      title: "You used {extensionName} in {browserName}",
-      note: "Title of the Next Steps List card shown when a password manager extension was found in another browser. {extensionName} is the extension name, e.g. 1Password. {browserName} is the browser name, e.g. Chrome."
+      title: "Add a password manager",
+      note: "Title of the Next Steps List card shown when a password manager extension was found in another browser"
     },
     nextStepsList_passwordManagerInstall_summary: {
-      title: "Want to install it here too?",
-      note: "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser"
+      title: "Extensions like {extensionName} now work in DuckDuckGo.",
+      note: "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser. {extensionName} is the extension name, e.g. 1Password."
     },
     nextStepsList_passwordManagerInstall_actionText: {
-      title: "Add Extension",
-      note: "Button text of the Next Steps List card that opens the password manager extension's store page"
+      title: "View Extensions",
+      note: "Button text of the Next Steps List card that opens the browser's Extensions settings"
     },
     nextSteps_sectionTitle: {
       title: "Next Steps",
@@ -45483,19 +45483,19 @@
   // pages/new-tab/app/next-steps-list/mocks/passwordManagerInstall.data.js
   var passwordManagerInstallExamples = {
     onePassword: {
-      replacements: { extensionName: "1Password", browserName: "Chrome" },
+      replacements: { extensionName: "1Password" },
       iconUri: "https://staticcdn.duckduckgo.com/d5c04536-5379-4709-8d19-d13fdd456ff6/extensions/onepassword-80.png"
     },
     bitwarden: {
-      replacements: { extensionName: "Bitwarden", browserName: "Firefox" },
+      replacements: { extensionName: "Bitwarden" },
       iconUri: "https://staticcdn.duckduckgo.com/d5c04536-5379-4709-8d19-d13fdd456ff6/extensions/bitwarden-80.png"
     },
     broken_icon: {
-      replacements: { extensionName: "Bitwarden", browserName: "Firefox" },
+      replacements: { extensionName: "Bitwarden" },
       iconUri: "./icons/does-not-exist.png"
     },
     no_icon: {
-      replacements: { extensionName: "Bitwarden", browserName: "Firefox" }
+      replacements: { extensionName: "Bitwarden" }
     }
   };
 

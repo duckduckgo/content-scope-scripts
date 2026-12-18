@@ -5,18 +5,18 @@
  */
 export const passwordManagerInstallExamples = {
     onePassword: {
-        replacements: { extensionName: '1Password', browserName: 'Chrome' },
+        replacements: { extensionName: '1Password' },
         iconUri: 'https://staticcdn.duckduckgo.com/d5c04536-5379-4709-8d19-d13fdd456ff6/extensions/onepassword-80.png',
     },
     bitwarden: {
-        replacements: { extensionName: 'Bitwarden', browserName: 'Firefox' },
+        replacements: { extensionName: 'Bitwarden' },
         iconUri: 'https://staticcdn.duckduckgo.com/d5c04536-5379-4709-8d19-d13fdd456ff6/extensions/bitwarden-80.png',
     },
     broken_icon: {
-        replacements: { extensionName: 'Bitwarden', browserName: 'Firefox' },
+        replacements: { extensionName: 'Bitwarden' },
         iconUri: './icons/does-not-exist.png',
     },
     no_icon: {
-        replacements: { extensionName: 'Bitwarden', browserName: 'Firefox' },
+        replacements: { extensionName: 'Bitwarden' },
     },
 };

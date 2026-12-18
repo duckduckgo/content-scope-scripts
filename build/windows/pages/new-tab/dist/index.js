@@ -9162,7 +9162,7 @@
     const useRebrandAssets = useNewTabPageRebranding();
     if (state.status === "ready" && state.data.content && state.data.content.length > 0) {
       const items = state.data.content.filter(
-        (x5) => x5.id in variants2 && (x5.id !== "passwordManagerInstall" || x5.replacements?.extensionName && x5.replacements?.browserName)
+        (x5) => x5.id in variants2 && (x5.id !== "passwordManagerInstall" || x5.replacements?.extensionName)
       );
       if (items.length === 0) return null;
       const translatorFor = (item) => (id) => t4(id, item.replacements);
@@ -40504,16 +40504,16 @@
       note: "Button text of the Next Steps List card that opens the browser's Extensions settings"
     },
     nextStepsList_passwordManagerInstall_title: {
-      title: "You used {extensionName} in {browserName}",
-      note: "Title of the Next Steps List card shown when a password manager extension was found in another browser. {extensionName} is the extension name, e.g. 1Password. {browserName} is the browser name, e.g. Chrome."
+      title: "Add a password manager",
+      note: "Title of the Next Steps List card shown when a password manager extension was found in another browser"
     },
     nextStepsList_passwordManagerInstall_summary: {
-      title: "Want to install it here too?",
-      note: "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser"
+      title: "Extensions like {extensionName} now work in DuckDuckGo.",
+      note: "Summary of the Next Steps List card that offers to add the password manager extension the user had in another browser. {extensionName} is the extension name, e.g. 1Password."
     },
     nextStepsList_passwordManagerInstall_actionText: {
-      title: "Add Extension",
-      note: "Button text of the Next Steps List card that opens the password manager extension's store page"
+      title: "View Extensions",
+      note: "Button text of the Next Steps List card that opens the browser's Extensions settings"
     },
     nextSteps_sectionTitle: {
       title: "Next Steps",
