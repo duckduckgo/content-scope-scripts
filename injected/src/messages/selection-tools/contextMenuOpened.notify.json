@@ -32,6 +32,9 @@
     "devicePixelRatio": {
       "type": "number",
       "description": "The page's window.devicePixelRatio, which includes page zoom. Present with rect."
+    },
+    "selectionId": {
+      "$ref": "selectionToolsConfig.shared.json#/definitions/selectionId"
     }
   }
 }

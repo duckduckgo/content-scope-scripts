@@ -55,6 +55,10 @@ export interface ContextMenuOpenedParams {
    * The page's window.devicePixelRatio, which includes page zoom. Present with rect.
    */
   devicePixelRatio?: number;
+  /**
+   * Which selection a report is for. The same id as the last report means the same selection, reported again, as when a key press reports it after a click that kept it cleared the report. A different id means the user selected something else, or selected the same text again. A counter that starts afresh with each page. In contextMenuOpened, present with rect.
+   */
+  selectionId?: number;
 }
 /**
  * The selected text's bounds in CSS pixels, relative to the viewport. Multiply by devicePixelRatio for physical pixels.
@@ -73,7 +77,7 @@ export interface SelectionChangedNotification {
   params: SelectionChangedParams;
 }
 /**
- * A selection gesture ended on text the tools can act on, while enabled and showToolbar is on, so native can show its toolbar for it and pick the actions that fit. Sent again when the same text is reselected: native drops repeats. Not sent for selections in a modal dialog, popover or fullscreen element.
+ * A selection gesture ended on text the tools can act on, while enabled and showToolbar is on, so native can show its toolbar for it and pick the actions that fit. Sent again for the same selection, with the same selectionId. Not sent for selections in a modal dialog, popover or fullscreen element.
  */
 export interface SelectionChangedParams {
   /**
@@ -94,6 +98,10 @@ export interface SelectionChangedParams {
    * The page's window.devicePixelRatio, which includes page zoom.
    */
   devicePixelRatio: number;
+  /**
+   * Which selection a report is for. The same id as the last report means the same selection, reported again, as when a key press reports it after a click that kept it cleared the report. A different id means the user selected something else, or selected the same text again. A counter that starts afresh with each page. In contextMenuOpened, present with rect.
+   */
+  selectionId: number;
 }
 /**
  * Generated from @see "../messages/selection-tools/selectionCleared.notify.json"
