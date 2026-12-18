@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { NewtabPage } from '../../../integration-tests/new-tab.page.js';
 import { OmnibarPage } from './omnibar.page.js';
+import { ATTACHMENT_ERROR_DURATION } from '../components/chat-tools/attachments/attachmentErrors.js';
 
 /**
  * Functional coverage for the omnibar attachment features (open-tab content +
@@ -25,6 +26,28 @@ function setup(page, workerInfo) {
     return { ntp, omnibar };
 }
 
+const FILE_CONFIG = {
+    mode: /** @type {const} */ ('ai'),
+    enableAi: true,
+    enableAiChatTools: true,
+    enableAttachTabs: true,
+    selectedModelId: 'claude-haiku-4-5',
+    aiModelSections: [
+        {
+            items: [
+                {
+                    id: 'claude-haiku-4-5',
+                    name: 'Claude Haiku 4.5',
+                    shortName: 'Haiku 4.5',
+                    isAvailable: true,
+                    supportsImageUpload: true,
+                    supportedFileTypes: ['application/pdf'],
+                },
+            ],
+        },
+    ],
+};
+
 /**
  * @param {import('@playwright/test').Page} page
  * @param {{ content?: string, data?: string, mimeType?: string }} body
@@ -40,34 +63,6 @@ async function mockStarbucksTabContent(page, body) {
         };
     }, body);
 }
-
-test('shows only one drawer alert when an unreadable tab and file limit error overlap', async ({ page }, workerInfo) => {
-    const { ntp, omnibar } = setup(page, workerInfo);
-    await page.clock.install();
-    await ntp.openPage({
-        additional: {
-            'omnibar.mode': 'ai',
-            'omnibar.enableAttachTabs': 'true',
-            'omnibar.selectedModelId': 'claude-haiku-4-5',
-            'omnibar.enableAiChatTools': 'true',
-            'omnibar.fileMaxPerConversation': '1',
-            'omnibar.unreadableTab': 'tab-2',
-        },
-    });
-    await omnibar.ready();
-    await omnibar
-        .fileInput()
-        .setInputFiles(['first.pdf', 'second.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
-    const alert = page.getByTestId('notice-drawer').getByRole('alert');
-    await expect(alert).toHaveText(/You can only add 1 files/);
-
-    await omnibar.attachTab('Starbucks Coffee Company');
-    await expect(alert).toHaveText("This page can't be read. Try adding it again.");
-    await expect(alert).toHaveCount(1);
-
-    await page.clock.fastForward(6100);
-    await expect(alert).toHaveText(/You can only add 1 files/);
-});
 
 test.describe('attachment error color', () => {
     const backgrounds = [
@@ -128,6 +123,30 @@ test.describe('attachment error color', () => {
 });
 
 test.describe('omnibar tab attachment', () => {
+    test('sends a pending tab when native refreshes the same selected model', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.openPage({
+            additional: { 'omnibar.mode': 'ai', 'omnibar.enableAttachTabs': 'true', 'omnibar.tabReadDelay': '10000' },
+        });
+        await omnibar.ready();
+        await omnibar.didReceiveConfig(FILE_CONFIG);
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_getTabContent', count: 1 });
+        await omnibar.types({ mode: 'ai', value: 'summarize this tab' });
+        await omnibar.submitChat();
+        await omnibar.expectMethodNotCalled('omnibar_submitChat');
+
+        const model = { ...FILE_CONFIG.aiModelSections[0].items[0], shortName: 'Updated Haiku' };
+        await omnibar.didReceiveConfig({ ...FILE_CONFIG, aiModelSections: [{ items: [model] }] });
+        await expect(omnibar.modelSelectorButton()).toContainText('Updated Haiku');
+        await page.clock.fastForward(10000);
+
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.modelId).toBe(model.id);
+        expect(params.pageContext?.map(({ tabId }) => tabId)).toEqual(['tab-2']);
+    });
+
     for (const platformName of ['windows', 'macos']) {
         for (const [description, body] of /** @type {const} */ ([
             ['empty', { content: '' }],
@@ -297,6 +316,252 @@ test.describe('omnibar tab attachment', () => {
         expect(params.pageContext).toEqual([
             expect.objectContaining({ tabId: 'tab-2', title: 'Starbucks Coffee Company', url: contentUrl }),
         ]);
+    });
+
+    for (const nativeRejects of [true, false]) {
+        test(`shows the plan file size error for an oversized Windows PDF tab (native rejects: ${nativeRejects})`, async ({
+            page,
+        }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'openai_gpt-oss-120b',
+                    ...(nativeRejects
+                        ? { 'omnibar.oversizedTab': 'tab-2' }
+                        : { 'omnibar.pdfTabs': 'tab-2', 'omnibar.pdfTabBytes': '2097152' }),
+                    'omnibar.fileMaxFileSizeMB': '1',
+                    'omnibar.requiresAiTermsAcceptance': 'true',
+                },
+            });
+            await omnibar.ready();
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+                'This file is too large. The maximum file size is 1MB.',
+            );
+            await expect(page.locator('#omnibar-terms-disclaimer')).toBeVisible();
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            const [event] = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 1 });
+            expect(event.payload.params).toEqual({ error: 'fileTooLarge', reason: 'size_exceeded' });
+        });
+    }
+
+    test('expires the Windows PDF tab size notice after six seconds and shows it again on retry', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.oversizedTab': 'tab-2',
+                'omnibar.fileMaxFileSizeMB': '25',
+            },
+        });
+        await omnibar.ready();
+        const alert = page.getByTestId('notice-drawer').getByRole('alert');
+        const message = 'This file is too large. The maximum file size is 25MB.';
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(alert).toHaveText(message);
+        await page.clock.fastForward(5000);
+        await expect(alert).toHaveText(message);
+        await page.clock.fastForward(1100);
+        await expect(alert).toHaveCount(0);
+        await expect(omnibar.tabChip()).toHaveCount(0);
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(alert).toHaveText(message);
+    });
+
+    for (const reducedMotion of /** @type {const} */ (['no-preference', 'reduce'])) {
+        test(`dismisses the Windows drawer error with ${reducedMotion} motion preference`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.emulateMedia({ reducedMotion });
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.fileMaxPerConversation': '1',
+                },
+            });
+            await omnibar.ready();
+            await omnibar
+                .fileInput()
+                .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
+            const drawer = page.getByTestId('notice-drawer');
+            await expect(drawer.getByRole('alert')).toHaveText('You can only add 1 files per conversation.');
+            await page.evaluate(() => {
+                document.addEventListener('animationstart', (event) => {
+                    if (event.target instanceof Element && event.target.matches('[data-notice-exiting]')) {
+                        document.documentElement.dataset.errorExitAnimated = 'true';
+                    }
+                });
+            });
+            await omnibar.removeFileButton('b.pdf').click();
+            await expect(drawer.getByRole('alert')).toHaveCount(0);
+            await expect(drawer.locator('[data-notice-exiting]')).toHaveCount(0);
+            const animated = await page.locator('html').getAttribute('data-error-exit-animated');
+            expect(animated).toBe(reducedMotion === 'reduce' ? null : 'true');
+        });
+    }
+
+    for (const encrypted of [false, true]) {
+        test(`shows matching Windows PDF tab and picker errors (encrypted: ${encrypted})`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            const bytes = Buffer.from('PDF fixture for native inspection');
+            const data = bytes.toString('base64');
+            const inspection = encrypted ? { status: 'encrypted' } : { status: 'readable', pageCount: 2 };
+            await ntp.openPage({
+                platformName: 'windows',
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.enableAttachTabs': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.fileMaxPagesPerFile': '1',
+                    'omnibar.pdfTabs': 'tab-2',
+                    'omnibar.pdfTabData': data,
+                    'omnibar.pdfInspection': JSON.stringify({ [data]: inspection }),
+                },
+            });
+            await omnibar.ready();
+            const alert = page.getByTestId('notice-drawer').getByRole('alert');
+            const message = encrypted
+                ? "We can't read the files added because at least one of them is encrypted."
+                : 'One of the files added has more pages than we support. Please add files with 1 pages or fewer.';
+            await omnibar.attachTab('Starbucks Coffee Company');
+            await expect(alert).toHaveText(message);
+            await expect(omnibar.tabChip()).toHaveCount(0);
+            await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 1 });
+            await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: bytes });
+            const events = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 2 });
+            expect(events[1].payload.params).toEqual(events[0].payload.params);
+            await expect(alert).toHaveText(message);
+            await expect(omnibar.fileChip()).toHaveCount(0);
+        });
+    }
+
+    for (const platformName of /** @type {const} */ (['windows', 'macos'])) {
+        for (const data of ['', 'JVBERg==']) {
+            test(`shows the unreadable PDF tab notice alongside required terms on ${platformName} (${data ? 'native rejection' : 'empty content'})`, async ({
+                page,
+            }, workerInfo) => {
+                const { ntp, omnibar } = setup(page, workerInfo);
+                await ntp.reducedMotion();
+                await ntp.openPage({
+                    platformName,
+                    additional: {
+                        'omnibar.mode': 'ai',
+                        'omnibar.enableAttachTabs': 'true',
+                        'omnibar.requiresAiTermsAcceptance': 'true',
+                        'omnibar.pdfTabs': 'tab-2',
+                        'omnibar.pdfTabData': data,
+                        'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'unreadable' } }),
+                    },
+                });
+                await omnibar.ready();
+                const drawer = omnibar.noticeDrawer();
+                const terms = drawer.getByText('DuckDuckGo anonymizes your chats.', { exact: true });
+                await expect(terms).toBeVisible();
+
+                await omnibar.attachTab('Starbucks Coffee Company');
+
+                await expect(drawer.getByRole('alert')).toHaveText(
+                    "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+                );
+                await expect(terms).toBeVisible();
+                await expect(omnibar.tabChip()).toHaveCount(0);
+                await omnibar.expectMethodCalledWith('omnibar_attachmentErrorShown', { error: 'fileUnreadable', reason: 'unreadable' });
+            });
+        }
+    }
+
+    test('attaches and submits a PDF tab when native returns a different URL', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const contentUrl = 'https://example.com/document.pdf#page=2';
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': PDF_BYTES.toString('base64'),
+                'omnibar.tabContentUrl': contentUrl,
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await omnibar.submitChat();
+
+        const { pageContext } = await omnibar.lastSubmitChatParams();
+        expect(pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', url: contentUrl, mimeType: 'application/pdf' })]);
+    });
+
+    test('attaches a PDF tab without inspection when native PDF inspection is disabled', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const data = PDF_BYTES.toString('base64');
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.enablePdfInspection': 'false',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': data,
+                'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'encrypted' } }),
+            },
+        });
+        await omnibar.ready();
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+
+        expect(params.pageContext).toEqual([expect.objectContaining({ tabId: 'tab-2', mimeType: 'application/pdf', data })]);
+        await omnibar.expectMethodNotCalled('omnibar_inspectPdf');
+        await expect(omnibar.noticeDrawer().getByRole('alert')).toHaveCount(0);
+    });
+    test('counts Windows PDF tabs and picked files against the same plan cap', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxPerConversation': '1',
+                'omnibar.pdfTabs': 'tab-2',
+                'omnibar.pdfTabData': PDF_BYTES.toString('base64'),
+                'omnibar.tabReadDelay': '800',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.fileInput().setInputFiles({ name: 'small.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await omnibar.attachTab('MacBook Neo - Apple');
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize these' });
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+
+        await omnibar.attachTab('Starbucks Coffee Company');
+        await omnibar.chatInput().press('Enter');
+        await expect(omnibar.tabChip()).toHaveCount(2);
+        await expect(omnibar.fileLimitWarning()).toBeVisible();
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.removeTabButton('Starbucks Coffee Company').click();
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        await omnibar.submitChat();
+        const submitted = await omnibar.lastSubmitChatParams();
+        expect(submitted.files).toHaveLength(1);
+        expect(submitted.pageContext?.map(({ title }) => title)).toEqual(['MacBook Neo - Apple']);
     });
 
     test('skips an empty submission when its only tab closes during the read', async ({ page }, workerInfo) => {
@@ -937,6 +1202,69 @@ test.describe('omnibar tab attachment', () => {
 });
 
 test.describe('omnibar file attachment', () => {
+    test('deduplicates previously attached files and repeated names in a single pick', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxPerConversation': '2',
+            },
+        });
+        await omnibar.ready();
+        const report = { name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES };
+        const appendix = { ...report, name: 'appendix.pdf' };
+        await omnibar.fileInput().setInputFiles(report);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await omnibar.fileInput().setInputFiles([report, appendix, appendix]);
+        await expect(omnibar.fileChip()).toHaveCount(2);
+        await omnibar.expectExactMethodCallCount('omnibar_inspectPdf', 2);
+
+        await omnibar.types({ mode: 'ai', value: 'compare the files' });
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files?.map(({ fileName }) => fileName)).toEqual(['report.pdf', 'appendix.pdf']);
+    });
+
+    for (const error of ['unsupported', 'unavailable']) {
+        test(`does not revive an expired ${error} notice after its blocking condition clears`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            await page.clock.install();
+            await ntp.reducedMotion();
+            await ntp.openPage({
+                additional: { 'omnibar.mode': 'ai', 'omnibar.enableAiChatTools': 'true', 'omnibar.selectedModelId': 'claude-haiku-4-5' },
+            });
+            await omnibar.ready();
+            await omnibar.didReceiveConfig(FILE_CONFIG);
+            const file = { name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES };
+            await omnibar.fileInput().setInputFiles(file);
+            await expect(omnibar.fileChip()).toHaveCount(1);
+            const alert = page.getByTestId('notice-drawer').getByRole('alert');
+
+            if (error === 'unsupported') {
+                await omnibar.fileInput().setInputFiles({ name: 'unsupported.zip', mimeType: 'application/zip', buffer: PDF_BYTES });
+                await expect(alert).toHaveText(/The file type is not supported/);
+                await page.clock.fastForward(6100);
+                await expect(alert).toHaveCount(0);
+                const model = { ...FILE_CONFIG.aiModelSections[0].items[0], supportedFileTypes: [] };
+                await omnibar.didReceiveConfig({ ...FILE_CONFIG, aiModelSections: [{ items: [model] }] });
+                await expect(alert).toHaveText(/The file type is not supported/);
+            } else {
+                await omnibar.didReceiveConfig({ ...FILE_CONFIG, fileAttachmentsUnavailable: true });
+                await expect(alert).toHaveText('This feature is temporarily unavailable. Please try again later.');
+                await omnibar.fileInput().setInputFiles({ ...file, name: 'another.pdf' });
+                await page.clock.fastForward(6100);
+                await expect(alert).toBeVisible();
+            }
+
+            await omnibar.didReceiveConfig(FILE_CONFIG);
+            await expect(alert).toHaveCount(0);
+            await expect(omnibar.fileChip()).toHaveCount(1);
+            await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        });
+    }
+
     test('attaches a PDF, renders a chip, and includes it on submit', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
@@ -977,6 +1305,95 @@ test.describe('omnibar file attachment', () => {
         expect(params.files).toHaveLength(1);
         expect(params.files?.[0].fileName).toBe('q3-report.pdf');
     });
+
+    for (const platformName of /** @type {const} */ (['windows', 'macos'])) {
+        for (const inspection of [{ status: 'readable', pageCount: 1 }, 'reject']) {
+            const outcome = inspection === 'reject' ? 'inspection rejects' : 'under the limit';
+            test(`attaches and sends a PDF on ${platformName} when ${outcome}`, async ({ page }, workerInfo) => {
+                const { ntp, omnibar } = setup(page, workerInfo);
+                const data = PDF_BYTES.toString('base64');
+                await ntp.openPage({
+                    platformName,
+                    additional: {
+                        'omnibar.mode': 'ai',
+                        'omnibar.enableAiChatTools': 'true',
+                        'omnibar.selectedModelId': 'claude-haiku-4-5',
+                        'omnibar.fileMaxPagesPerFile': '2',
+                        'omnibar.pdfInspection': JSON.stringify({ [data]: inspection }),
+                    },
+                });
+                await omnibar.ready();
+                await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+                await expect(omnibar.fileChip()).toHaveCount(1);
+                await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveCount(0);
+                await omnibar.expectExactMethodCallCount('omnibar_inspectPdf', 1);
+                await omnibar.submitChat();
+
+                const { files } = await omnibar.lastSubmitChatParams();
+                expect(files).toEqual([{ fileName: 'report.pdf', mimeType: 'application/pdf', data }]);
+            });
+        }
+    }
+
+    test('attaches and sends a PDF when enabled inspection never responds', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        const data = PDF_BYTES.toString('base64');
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.enablePdfInspection': 'true',
+                'omnibar.pdfInspection': JSON.stringify({ [data]: 'pending' }),
+            },
+        });
+        await omnibar.ready();
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+
+        await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_inspectPdf', count: 1 });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+
+        await page.clock.fastForward(10_000);
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+        await expect(omnibar.fileChip().getByRole('button', { name: 'report.pdf', exact: true })).toBeVisible();
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveCount(0);
+        await omnibar.submitChat();
+
+        const { chat, files } = await omnibar.lastSubmitChatParams();
+        expect(chat).toBe('summarize this PDF');
+        expect(files).toEqual([{ fileName: 'report.pdf', mimeType: 'application/pdf', data }]);
+    });
+
+    for (const optIn of ['false', 'omitted']) {
+        test(`attaches a PDF without inspection when native opt-in is ${optIn}`, async ({ page }, workerInfo) => {
+            const { ntp, omnibar } = setup(page, workerInfo);
+            const data = PDF_BYTES.toString('base64');
+            await ntp.openPage({
+                additional: {
+                    'omnibar.mode': 'ai',
+                    'omnibar.enableAiChatTools': 'true',
+                    'omnibar.selectedModelId': 'claude-haiku-4-5',
+                    'omnibar.enablePdfInspection': optIn === 'false' ? 'false' : 'true',
+                    'omnibar.pdfInspection': JSON.stringify({ [data]: { status: 'encrypted' } }),
+                },
+            });
+            await omnibar.ready();
+            if (optIn === 'omitted') await omnibar.didReceiveConfig(FILE_CONFIG);
+
+            await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+            await expect(omnibar.fileChip()).toHaveCount(1);
+            await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveCount(0);
+            await omnibar.expectMethodNotCalled('omnibar_inspectPdf');
+            await omnibar.submitChat();
+
+            const { files } = await omnibar.lastSubmitChatParams();
+            expect(files).toEqual([{ fileName: 'report.pdf', mimeType: 'application/pdf', data }]);
+        });
+    }
 
     test('with the tabs feature off, the paperclip opens the file picker directly (no dropdown)', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
@@ -1079,7 +1496,7 @@ test.describe('omnibar file attachment', () => {
         // A third file exceeds the configured cap of two → warning, and it names the configured limit.
         await omnibar.fileInput().setInputFiles({ name: 'c.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
         await expect(omnibar.fileChip()).toHaveCount(3);
-        await expect(omnibar.context().getByText('You can only add 2 files at a time.')).toBeVisible();
+        await expect(omnibar.context().getByText('You can only add 2 files per conversation.')).toBeVisible();
     });
 
     test('a file larger than the configured maxFileSizeMB is rejected with an error', async ({ page }, workerInfo) => {
@@ -1108,7 +1525,142 @@ test.describe('omnibar file attachment', () => {
         await expect(omnibar.fileTooLargeWarning()).toHaveCount(0);
     });
 
-    test('switching to a model without file support clears attached files', async ({ page }, workerInfo) => {
+    for (const platformName of /** @type {const} */ (['windows', 'macos'])) {
+        for (const [kind, inspection, expected] of /** @type {const} */ ([
+            ['unsupported', null, 'The file type is not supported. Please add a PNG, JPG, WebP or PDF.'],
+            [
+                'unreadable',
+                { status: 'unreadable' },
+                "We can't read one of the files attached. Please check that it isn't corrupted and try again.",
+            ],
+            ['encrypted', { status: 'encrypted' }, "We can't read the files added because at least one of them is encrypted."],
+            [
+                'tooManyPages',
+                { status: 'readable', pageCount: 2 },
+                'One of the files added has more pages than we support. Please add files with 1 pages or fewer.',
+            ],
+        ])) {
+            test(`reports a ${kind} file and retains the readable PDF on ${platformName}`, async ({ page }, workerInfo) => {
+                const { ntp, omnibar } = setup(page, workerInfo);
+                const rejectedBytes = Buffer.from('rejected PDF fixture');
+                await ntp.openPage({
+                    platformName,
+                    additional: {
+                        'omnibar.mode': 'ai',
+                        'omnibar.enableAiChatTools': 'true',
+                        'omnibar.selectedModelId': 'claude-haiku-4-5',
+                        'omnibar.fileMaxPagesPerFile': '1',
+                        'omnibar.pdfInspection': JSON.stringify({ [rejectedBytes.toString('base64')]: inspection }),
+                    },
+                });
+                await omnibar.ready();
+                const rejected =
+                    kind === 'unsupported'
+                        ? { name: 'unsupported.zip', mimeType: 'application/zip', buffer: rejectedBytes }
+                        : { name: 'rejected.pdf', mimeType: 'application/pdf', buffer: rejectedBytes };
+                await omnibar.fileInput().setInputFiles([{ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES }, rejected]);
+                await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(expected);
+                await expect(omnibar.fileChip()).toHaveCount(1);
+
+                await omnibar.types({ mode: 'ai', value: 'summarize this file' });
+                await omnibar.submitChat();
+                const params = await omnibar.lastSubmitChatParams();
+                expect(params.files?.map((file) => file.fileName)).toEqual(['report.pdf']);
+            });
+        }
+    }
+
+    test('reports each error when it appears and restores the persistent error when the new one expires', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.enableAttachTabs': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxPerConversation': '1',
+            },
+        });
+        await omnibar.ready();
+
+        const alert = page.getByTestId('notice-drawer').getByRole('alert');
+        const method = 'omnibar_attachmentErrorShown';
+        await omnibar
+            .fileInput()
+            .setInputFiles(['a.pdf', 'b.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer: PDF_BYTES })));
+        await expect(alert).toHaveText('You can only add 1 files per conversation.');
+        await omnibar.expectMethodCalledWith(method, { error: 'fileLimit', reason: 'count_exceeded' });
+
+        await omnibar.attachTab('Tab That Fails to Extract');
+        await expect(alert).toHaveText("This page can't be read. Try adding it again.");
+        await expect(alert).toHaveCount(1);
+        await omnibar.types({ mode: 'ai', value: 'summarize these attachments' });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.expectExactMethodCallCount(method, 2);
+
+        await expect(alert).toHaveText('You can only add 1 files per conversation.', { timeout: 2 * ATTACHMENT_ERROR_DURATION });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        const events = await ntp.mocks.waitForCallCount({ method, count: 3 });
+        expect(events.map((event) => event.payload.params)).toEqual([
+            { error: 'fileLimit', reason: 'count_exceeded' },
+            { error: 'pageRead', reason: 'unreadable' },
+            { error: 'fileLimit', reason: 'count_exceeded' },
+        ]);
+
+        await omnibar.removeFileButton('b.pdf').click();
+        await expect(alert).toHaveCount(0);
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
+    });
+
+    test('shows the Windows picker size error alongside the file privacy notice', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            platformName: 'windows',
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileMaxFileSizeMB': '1',
+                'omnibar.showAttachmentPrivacyDisclaimer': 'true',
+                'omnibar.enableAttachTabs': 'true',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.fileInput().setInputFiles({ name: 'small.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        const privacy = page.locator('#omnibar-attachment-privacy-disclaimer');
+        await expect(privacy).toBeVisible();
+        await omnibar.attachMenuButton().click();
+        const picker = page.waitForEvent('filechooser');
+        await page.getByRole('menuitem', { name: 'Add Images or PDFs' }).click();
+        await (
+            await picker
+        ).setFiles({ name: 'downloaded.pdf', mimeType: 'application/octet-stream', buffer: Buffer.alloc(2 * 1024 * 1024) });
+        await expect(page.getByRole('alert')).toHaveText('This file is too large. The maximum file size is 1MB.');
+        await expect(privacy).toBeVisible();
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        const [event] = await ntp.mocks.waitForCallCount({ method: 'omnibar_attachmentErrorShown', count: 1 });
+        expect(event.payload.params).toEqual({ error: 'fileTooLarge', reason: 'size_exceeded' });
+    });
+
+    test('reports when the server cannot accept file attachments', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await ntp.openPage({
+            additional: {
+                'omnibar.mode': 'ai',
+                'omnibar.enableAiChatTools': 'true',
+                'omnibar.selectedModelId': 'claude-haiku-4-5',
+                'omnibar.fileAttachmentsUnavailable': 'true',
+            },
+        });
+        await omnibar.ready();
+        await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+            'This feature is temporarily unavailable. Please try again later.',
+        );
+        await expect(omnibar.fileChip()).toHaveCount(0);
+    });
+
+    test('switching to a model without file support keeps the file and blocks Send', async ({ page }, workerInfo) => {
         const { ntp, omnibar } = setup(page, workerInfo);
         await ntp.reducedMotion();
         await ntp.openPage({
@@ -1122,8 +1674,14 @@ test.describe('omnibar file attachment', () => {
         await omnibar.modelSelectorButton().click();
         await omnibar.modelOption('GPT-4o mini').click();
 
-        // GPT-4o mini declares no supportedFileTypes → the chip is dropped
-        await expect(omnibar.attachmentChips()).toHaveCount(0);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(page.getByTestId('notice-drawer').getByRole('alert')).toHaveText(
+            'The file type is not supported. Please add a PNG, JPG or WebP.',
+        );
+        await omnibar.types({ mode: 'ai', value: 'Summarize' });
+        await expect(omnibar.chatSubmitButton()).toBeDisabled();
+        await omnibar.removeFileButton('q3-report.pdf').click();
+        await expect(omnibar.chatSubmitButton()).toBeEnabled();
     });
 });
 
@@ -1296,6 +1854,31 @@ test.describe('omnibar attachment per-tab persistence', () => {
 
         await omnibar.didSwitchToTab('01', ['01', '02']);
         await expect(omnibar.fileChip()).toHaveCount(1);
+    });
+
+    test('a pending PDF inspection saves the file to the original tab after switching away and back', async ({ page }, workerInfo) => {
+        const { ntp, omnibar } = setup(page, workerInfo);
+        await page.clock.install();
+        await ntp.reducedMotion();
+        await ntp.openPage({ additional: { ...config, 'omnibar.pdfInspectionDelay': '2000' } });
+        await omnibar.ready();
+        await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
+        await omnibar.fileInput().setInputFiles({ name: 'pending.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES });
+        await ntp.mocks.waitForCallCount({ method: 'omnibar_inspectPdf', count: 1 });
+        await expect(omnibar.fileChip()).toHaveCount(0);
+
+        await omnibar.didSwitchToTab('02', ['01', '02']);
+        await expect(omnibar.chatInput()).toHaveValue('');
+        await expect(omnibar.fileChip()).toHaveCount(0);
+        await omnibar.didSwitchToTab('01', ['01', '02']);
+        await expect(omnibar.chatInput()).toHaveValue('summarize this PDF');
+        await expect(omnibar.fileChip()).toHaveCount(0);
+        await page.clock.fastForward(2100);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+
+        await omnibar.submitChat();
+        const params = await omnibar.lastSubmitChatParams();
+        expect(params.files?.map(({ fileName }) => fileName)).toEqual(['pending.pdf']);
     });
 
     test('attached images survive a browser-tab switch', async ({ page }, workerInfo) => {

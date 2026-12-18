@@ -9,12 +9,14 @@ import { useScreenshotCapture } from '../image-attachment/useScreenshotCapture';
 import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from '../text-pasted/textPasted';
 import { useAttachmentErrors } from './useAttachmentErrors';
 import { useTextPasted } from '../text-pasted/useTextPasted';
+import { getSupportedAttachmentTypeLabels } from '../tab-attachment/fileChannels';
 import { useTabAttachments } from '../tab-attachment/useTabAttachments';
 
 /**
  * @typedef {{
  *   imageState: ReturnType<typeof useImageAttachments>,
  *   fileState: ReturnType<typeof useFileAttachments>,
+ *   supportedAttachmentTypeLabels: string[],
  *   textPastedState: ReturnType<typeof useTextPasted>,
  *   tabAttachments: ReturnType<typeof useTabAttachments>,
  *   screenshotCapture: ReturnType<typeof useScreenshotCapture>,
@@ -45,41 +47,78 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
     const { selectedModel } = useSelectedModel();
     const attachmentLimits = state.config?.attachmentLimits;
     const imageState = useImageAttachments({ tabId, maxImages: attachmentLimits?.images?.maxPerTurn });
+    const { imageGenerationActive } = useActiveTools();
+    const attachmentsUnavailable = state.config?.fileAttachmentsUnavailable === true;
+    const supportedFileTypes = imageGenerationActive ? [] : (selectedModel?.supportedFileTypes ?? []);
     const fileState = useFileAttachments({
-        supportedFileTypes: selectedModel?.supportedFileTypes,
+        supportedFileTypes,
         tabId,
         maxFiles: attachmentLimits?.files?.maxPerConversation,
         maxFileSizeMB: attachmentLimits?.files?.maxFileSizeMB,
+        maxPagesPerFile: attachmentLimits?.files?.maxPagesPerFile,
+        attachmentsUnavailable,
     });
     const textPastedState = useTextPasted({ tabId });
     const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
 
     const screenshotCapture = useScreenshotCapture({ imageState });
-    const { imageGenerationActive } = useActiveTools();
     const canAttachImages = (selectedModel?.supportsImageUpload ?? false) || imageGenerationActive;
-    const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
+    const canAddFiles = supportedFileTypes.length > 0;
+    const canAttachFiles = !imageGenerationActive && (canAddFiles || fileState.attachedFiles.length > 0);
     const canAttachTabs = enableAttachTabs && !imageGenerationActive;
     const pastedTextEnabled = state.config?.enablePastedText === true;
     const canAttachText = pastedTextEnabled && !imageGenerationActive;
     const pastes = canAttachText ? textPastedState.attachedTextPasted : [];
-    const hasAttachment =
-        (canAttachImages && imageState.attachedImages.length > 0) || (canAttachFiles && fileState.attachedFiles.length > 0);
+    const hasAttachment = (canAttachImages && imageState.attachedImages.length > 0) || (canAddFiles && fileState.attachedFiles.length > 0);
     const currentPromptLength = promptLength(query, pastes);
+    const generalPromptLimit = resolvePastedTextLimits(state.config?.pastedTextLimits).maxCharacters;
     const maxPromptCharacters = promptCharacterLimit({
-        maxCharacters: resolvePastedTextLimits(state.config?.pastedTextLimits).maxCharacters,
+        maxCharacters: generalPromptLimit,
         maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
     });
+    const pickedFileCount = canAddFiles ? fileState.attachedFiles.length : 0;
+    const pdfTabCount = canAttachTabs ? tabAttachments.pdfTabCount : 0;
     const errors = useAttachmentErrors([
         { id: 'imageLimit', active: canAttachImages && imageState.imageLimitExceeded },
-        { id: 'fileLimit', active: canAttachFiles && fileState.fileLimitExceeded },
+        { id: 'fileLimit', active: pickedFileCount + pdfTabCount > fileState.maxFiles },
         { id: 'tabLimit', active: canAttachTabs && tabAttachments.tabLimitExceeded },
-        { id: 'promptLength', active: pastedTextEnabled && currentPromptLength > maxPromptCharacters },
         {
-            id: 'pageRead',
+            id: 'promptLength',
+            active: pastedTextEnabled && currentPromptLength > generalPromptLimit && pastes.length === 0 && !hasAttachment,
+        },
+        {
+            id: 'characterLimit',
+            active: pastedTextEnabled && currentPromptLength > generalPromptLimit && (pastes.length > 0 || hasAttachment),
+        },
+        {
+            id: 'messageTooLong',
+            active:
+                maxPromptCharacters < generalPromptLimit &&
+                currentPromptLength > maxPromptCharacters &&
+                (!pastedTextEnabled || currentPromptLength <= generalPromptLimit),
+        },
+        {
+            id: tabAttachments.tabReadError?.id ?? 'pageRead',
             active: canAttachTabs && tabAttachments.tabReadError,
             deferExpiration: true,
         },
-        { id: 'fileTooLarge', active: canAttachFiles && fileState.fileError },
+        { id: 'fileTooLarge', active: fileState.fileErrors.fileTooLarge ?? null },
+        { id: 'fileTooManyPages', active: fileState.fileErrors.fileTooManyPages ?? null },
+        { id: 'fileUnreadable', active: fileState.fileErrors.fileUnreadable ?? null },
+        { id: 'fileEncrypted', active: fileState.fileErrors.fileEncrypted ?? null },
+        {
+            id: 'fileUnsupported',
+            active: (!imageGenerationActive && fileState.hasUnsupportedFiles) || fileState.fileErrors.fileUnsupported || null,
+            transientExpiresAt: fileState.fileErrors.fileUnsupported?.expiresAt,
+        },
+        {
+            id: 'attachmentsUnavailable',
+            active:
+                (!imageGenerationActive && attachmentsUnavailable && fileState.attachedFiles.length > 0) ||
+                fileState.fileErrors.attachmentsUnavailable ||
+                null,
+            transientExpiresAt: fileState.fileErrors.attachmentsUnavailable?.expiresAt,
+        },
         { id: 'imageRead', active: canAttachImages && imageState.imageError },
         { id: 'screenshot', active: screenshotCapture.captureError },
     ]);
@@ -89,6 +128,7 @@ export function AttachmentsProvider({ tabId, query, enableAttachTabs, children }
             value={{
                 imageState,
                 fileState,
+                supportedAttachmentTypeLabels: getSupportedAttachmentTypeLabels(canAttachImages, supportedFileTypes),
                 textPastedState,
                 tabAttachments,
                 screenshotCapture,

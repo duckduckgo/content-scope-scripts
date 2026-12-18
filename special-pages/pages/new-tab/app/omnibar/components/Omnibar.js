@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -381,12 +381,6 @@ function AiChatContent({
     const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
     const hasVisibleImagesRef = useRef(false);
     const submittingRef = useRef(false);
-    useLayoutEffect(
-        () => () => {
-            submittingRef.current = false;
-        },
-        [],
-    );
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
     const {
         imageState,
@@ -412,12 +406,12 @@ function AiChatContent({
     const pastedAttachments = usePastedAttachments({
         imageState,
         canAttachImages,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: state.config?.enablePastedAttachments === true && !blocksPrompt,
     });
     const droppedAttachments = useDroppedAttachments({
         processImages: canAttachImages ? imageState.processFiles : null,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: !blocksPrompt,
     });
     // Screenshots land in the image list; without an image-capable model the row shows greyed out.
@@ -445,6 +439,50 @@ function AiChatContent({
             showChats();
         }
     }, [hasVisibleImages, hideChats, mention.pickerActive, showChats]);
+
+    // A tab read can finish after the composer changed. Send only the draft that
+    // was visible when the user pressed Send.
+    const selectedModelId = selectedModel?.id;
+    const draft = useMemo(
+        () => ({
+            query,
+            selectedModelId,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
+            canAttachTabs,
+            canAttachText,
+            images: imageState.attachedImages,
+            files: fileState.attachedFiles,
+            pendingFiles: fileState.pendingCount,
+            pastes: textPastedState.attachedTextPasted,
+        }),
+        [
+            query,
+            selectedModelId,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
+            canAttachTabs,
+            canAttachText,
+            imageState.attachedImages,
+            fileState.attachedFiles,
+            fileState.pendingCount,
+            textPastedState.attachedTextPasted,
+        ],
+    );
+    const currentDraft = useRef(/** @type {typeof draft | null} */ (draft));
+    currentDraft.current = draft;
+    useLayoutEffect(
+        () => () => {
+            currentDraft.current = null;
+        },
+        [],
+    );
 
     const clearTool = () => {
         if (updatedCreateImageEnabled && activeTool === 'image-generation') {
@@ -493,8 +531,8 @@ function AiChatContent({
         try {
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
-            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission() : { pageContext: [] };
-            if (!tabs || !submittingRef.current) return;
+            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission(files?.length ?? 0) : { pageContext: [] };
+            if (!tabs || currentDraft.current !== draft) return;
             const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
             if (!chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
@@ -502,7 +540,7 @@ function AiChatContent({
             // because native treats mode "image-generation" as the legacy path and drops the model.
             const updatedImageGeneration = imageGenerationActive && updatedCreateImageEnabled;
             const legacyImageGeneration = imageGenerationActive && !updatedCreateImageEnabled;
-            const modelId = legacyImageGeneration ? null : (selectedModel?.id ?? null);
+            const modelId = legacyImageGeneration ? null : (selectedModelId ?? null);
             const reasoningEffort = imageGenerationActive ? null : selectedEffort;
             /** @type {import('../../../types/new-tab.js').SubmitChatAction['toolChoice'] | null} */
             const toolChoice = updatedImageGeneration ? ['GenerateImage'] : webSearchActive ? ['WebSearch'] : null;
@@ -554,7 +592,7 @@ function AiChatContent({
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
         (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
-    const disabled = blocksPrompt || (!query.trim() && !hasSendableAttachments) || hasBlockingError;
+    const disabled = blocksPrompt || (!query.trim() && !hasSendableAttachments) || hasBlockingError || fileState.pendingCount > 0;
 
     const isVoiceChatMode =
         enableVoiceChatAccess &&
