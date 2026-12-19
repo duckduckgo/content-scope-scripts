@@ -627,5 +627,37 @@
   "topSitesPicker_subtitle" : {
     "title" : "Я размещу их на главном экране, чтобы до них был всего один клик.",
     "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+  },
+  "theme_variant_default" : {
+    "title" : "По умолчанию",
+    "note" : "Label for the default theme variant"
+  },
+  "theme_variant_coolGray" : {
+    "title" : "Холодный серый",
+    "note" : "Label for the cool grey theme variant"
+  },
+  "theme_variant_slateBlue" : {
+    "title" : "Грифель",
+    "note" : "Label for the slate blue theme variant"
+  },
+  "theme_variant_green" : {
+    "title" : "Зелёный",
+    "note" : "Label for the green theme variant"
+  },
+  "theme_variant_violet" : {
+    "title" : "Фиалка",
+    "note" : "Label for the violet theme variant"
+  },
+  "theme_variant_rose" : {
+    "title" : "Роза",
+    "note" : "Label for the rose theme variant"
+  },
+  "theme_variant_orange" : {
+    "title" : "Оранжевый",
+    "note" : "Label for the orange theme variant"
+  },
+  "theme_variant_desert" : {
+    "title" : "Пустыня",
+    "note" : "Label for the desert theme variant"
   }
 }
