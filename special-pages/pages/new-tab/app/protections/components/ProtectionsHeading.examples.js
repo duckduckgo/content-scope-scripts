@@ -32,7 +32,11 @@ export const protectionsHeadingExamples = {
                                 },
                             ) => {
                                 return (
-                                    <SettingsProvider settings={new Settings({ adBlocking: { state: 'enabled' } })}>
+                                    <SettingsProvider
+                                        settings={
+                                            new Settings({ adBlocking: { state: 'enabled' }, newTabPageRebranding: { state: 'disabled' } })
+                                        }
+                                    >
                                         <Protections
                                             blockedCountSignal={blockedCountSignal}
                                             feed={feed}
@@ -59,7 +63,11 @@ export const protectionsHeadingExamples = {
                                 },
                             ) => {
                                 return (
-                                    <SettingsProvider settings={new Settings({ adBlocking: { state: 'enabled' } })}>
+                                    <SettingsProvider
+                                        settings={
+                                            new Settings({ adBlocking: { state: 'enabled' }, newTabPageRebranding: { state: 'disabled' } })
+                                        }
+                                    >
                                         <Protections
                                             blockedCountSignal={blockedCountSignal}
                                             feed={feed}

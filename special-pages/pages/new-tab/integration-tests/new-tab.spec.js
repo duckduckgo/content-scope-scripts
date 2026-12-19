@@ -103,12 +103,19 @@ test.describe('newtab widgets', () => {
             },
         });
     });
-    test('defaults rebrand data attribute to false', async ({ page }, workerInfo) => {
+    test('sets rebrand data attribute to false when native disables the rebrand', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
         await ntp.reducedMotion();
-        await ntp.openPage();
+        await ntp.openPage({ additional: { rebrand: 'disabled' } });
 
         await expect(page.locator('body')).toHaveAttribute('data-rebrand', 'false');
+    });
+    test('defaults rebrand data attribute to true when native omits the setting', async ({ page }, workerInfo) => {
+        const ntp = NewtabPage.create(page, workerInfo);
+        await ntp.reducedMotion();
+        await ntp.openPage({ additional: { rebrand: 'none' } });
+
+        await expect(page.locator('body')).toHaveAttribute('data-rebrand', 'true');
     });
     test('sets rebrand data attribute from mock url param', async ({ page }, workerInfo) => {
         const ntp = NewtabPage.create(page, workerInfo);
