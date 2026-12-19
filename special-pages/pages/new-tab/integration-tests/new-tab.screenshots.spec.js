@@ -530,6 +530,18 @@ test.describe('NTP screenshots', { tag: ['@screenshots'] }, () => {
             await expect(page).toHaveScreenshot('omnibar-attached-tab-chip.png', { maxDiffPixels });
         });
 
+        test('feature temporarily unavailable', async ({ page }, workerInfo) => {
+            const ntp = NewtabPage.create(page, workerInfo);
+            const omnibar = new OmnibarPage(ntp);
+            await ntp.reducedMotion();
+            await ntp.openPage({ additional: { ...attachmentsConfig, 'omnibar.fileAttachmentsUnavailable': 'true' } });
+            await omnibar.ready();
+            await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
+            const drawer = omnibar.noticeDrawer();
+            await expect(drawer.getByRole('alert')).toBeVisible();
+            await expect(drawer).toHaveScreenshot('omnibar-feature-unavailable.png', { maxDiffPixels });
+        });
+
         test('attached file chip', async ({ page }, workerInfo) => {
             const ntp = NewtabPage.create(page, workerInfo);
             const omnibar = new OmnibarPage(ntp);
