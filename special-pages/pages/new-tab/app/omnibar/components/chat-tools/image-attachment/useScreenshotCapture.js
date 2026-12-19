@@ -37,7 +37,7 @@ export function useScreenshotCapture({ imageState }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const ntp = useMessaging();
     const { captureScreenshot } = useContext(OmnibarContext);
-    const [captureError, setCaptureError] = useState(false);
+    const [captureError, setCaptureError] = useState(/** @type {object | null} */ (null));
     const [capturing, setCapturing] = useState(false);
 
     // A capture request can stay pending for as long as the user takes; read the image state as
@@ -50,7 +50,7 @@ export function useScreenshotCapture({ imageState }) {
     /** @param {ScreenshotMode} mode */
     const capture = async (mode) => {
         if (capturing) return;
-        setCaptureError(false);
+        setCaptureError(null);
         setCapturing(true);
         try {
             /** @type {import('../../../../../types/new-tab.js').CaptureScreenshotResponse} */
@@ -59,12 +59,12 @@ export function useScreenshotCapture({ imageState }) {
                 response = await captureScreenshot(mode);
             } catch (err) {
                 console.warn('omnibar_captureScreenshot failed', err);
-                setCaptureError(true);
+                setCaptureError({});
                 return;
             }
             // The page only shows the message; it sends no telemetry for `error` replies.
             if (response.error) {
-                setCaptureError(true);
+                setCaptureError({});
                 return;
             }
             if (!response.image) return; // cancelled
@@ -77,7 +77,7 @@ export function useScreenshotCapture({ imageState }) {
             } catch (err) {
                 console.warn('Screenshot rejected: invalid image data');
                 ntp.telemetryEvent({ attributes: { name: 'omnibar_screenshot_failed', value: { reason: 'failed' } } });
-                setCaptureError(true);
+                setCaptureError({});
                 return;
             }
             const result = await imageStateRef.current.processFiles([file], {
@@ -98,6 +98,6 @@ export function useScreenshotCapture({ imageState }) {
         capture,
         capturing,
         captureError,
-        clearCaptureError: () => setCaptureError(false),
+        clearCaptureError: () => setCaptureError(null),
     };
 }

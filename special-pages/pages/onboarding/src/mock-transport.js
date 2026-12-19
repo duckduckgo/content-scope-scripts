@@ -83,14 +83,10 @@ export function mockTransport() {
                 case 'setThemeVariant':
                 case 'submitQuery':
                 case 'addFavorites':
-                case 'setDownloadReason':
-                case 'setAiModel':
                 case 'setSearchAssist':
                 case 'setHideAIImages':
                 case 'setCookiePopUpProtection':
-                case 'setAcceptSomeCookies':
-                case 'setDuckAiEnabled':
-                case 'setNewTabOpensDuckAi': {
+                case 'setAcceptSomeCookies': {
                     break;
                 }
                 default: {
@@ -194,6 +190,11 @@ export function mockTransport() {
                     return Promise.resolve(adBlockingSettings);
                 case 'requestSearchOrChatMode':
                     return Promise.resolve(searchOrChatMode);
+                case 'setDownloadReason':
+                case 'setAiModel':
+                case 'setDuckAiEnabled':
+                case 'setNewTabOpensDuckAi':
+                    return Promise.resolve({});
                 case 'requestImport':
                 case 'requestSetAsDefault':
                 case 'requestDockOptIn': {
