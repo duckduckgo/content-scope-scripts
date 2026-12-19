@@ -4,6 +4,7 @@
 export class PersistentValue {
     /** @type {Map<string, T>} */
     #values = new Map();
+    #version = 0;
 
     name() {
         return 'PersistentValue';
@@ -44,6 +45,17 @@ export class PersistentValue {
                 this.#values.delete(key);
             }
         }
+    }
+
+    /** Removes every entry and bumps `version`, so holders of an older copy can tell it's gone. */
+    clear() {
+        this.#values.clear();
+        this.#version += 1;
+    }
+
+    /** How many times `clear` has run. */
+    get version() {
+        return this.#version;
     }
 
     /**

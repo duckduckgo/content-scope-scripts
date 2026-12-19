@@ -1,5 +1,6 @@
 import { h, Fragment } from 'preact';
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useMediaQuery } from '../../../../../shared/hooks/useMediaQuery.js';
 import cn from 'classnames';
 import { DismissButton } from '../../components/DismissButton';
 import { ChevronSmall, InfoIcon, ShieldCheckIcon } from '../../components/Icons';
@@ -8,6 +9,7 @@ import { Dropdown } from './chat-tools/dropdown/Dropdown';
 import { DropdownItem } from './chat-tools/dropdown/DropdownItem';
 import { useDropdown } from './chat-tools/useDropdown';
 import { getModelIcon } from './chat-tools/model-selector/Icons';
+import { useAttachmentErrorNotification } from './useAttachmentErrorNotification';
 import { useCreateImageModelSwitchNotice } from './useCreateImageModelSwitchNotice';
 import { useReservedHeight } from './useReservedHeight';
 import { useTermsDisclaimerNotice } from './useTermsDisclaimerNotice';
@@ -15,6 +17,9 @@ import { useUsageLimitsDrawer } from './useUsageLimitsDrawer';
 import { useAttachmentPrivacyNotice } from './useAttachmentPrivacyNotice';
 import { useLauncherPromoNotice } from './useLauncherPromoNotice';
 import { OmnibarContext } from './OmnibarProvider';
+import { useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
+import { visibleAttachmentError } from './chat-tools/attachments/attachmentErrors';
+import { getImageErrorMessage } from './chat-tools/image-attachment/useImageAttachments';
 import styles from './NoticeDrawer.module.css';
 
 /** @typedef {typeof import('../strings.json')} Strings */
@@ -40,6 +45,7 @@ const NOTICE_TYPES = /** @type {const} */ (['required', 'action', 'informational
  *   type: NoticeType,
  *   message: import('preact').ComponentChildren,
  *   messageId?: string,
+ *   isError?: boolean,
  *   secondaryText: import('preact').ComponentChildren,
  *   secondaryOnNewLine?: boolean,
  *   muted?: boolean,
@@ -306,10 +312,10 @@ function NoticeRow({ presentation }) {
         onDismiss,
     } = presentation;
 
-    const emphasize = icon === 'ring' || icon === 'alert' || icon === 'convert' || icon === 'announce';
+    const emphasize = !presentation.isError && (icon === 'ring' || icon === 'alert' || icon === 'convert' || icon === 'announce');
 
     return (
-        <div class={styles.content}>
+        <div class={cn(styles.content, presentation.isError && styles.error)} role={presentation.isError ? 'alert' : undefined}>
             <span class={styles.leading}>
                 <NoticeGlyph icon={icon} percent={percent} severity={severity} />
             </span>
@@ -336,24 +342,92 @@ function NoticeRow({ presentation }) {
  * @param {object} props
  * @param {boolean} props.revealed - Whether focus-gated notices should be shown.
  * @param {(height: number) => void} props.onReservedHeightChange - Room the page must keep below the omnibar for a notice that stays open at rest.
+ * @param {boolean} [props.reserveSpace] - Also reserve room for focus-revealed notices, so they push content below down instead of covering it.
  * @param {{ current: boolean }} props.launcherPromoVisibleRef - Whether the launcher promo drawer is on screen, for submitChat.
  */
-export function NoticeDrawer({ revealed, onReservedHeightChange, launcherPromoVisibleRef }) {
+export function NoticeDrawer({ revealed, onReservedHeightChange, reserveSpace = false, launcherPromoVisibleRef }) {
     const termsDisclaimer = useTermsDisclaimerNotice();
-    const attachmentPrivacy = useAttachmentPrivacyNotice();
+    const {
+        errors,
+        hasBlockingError,
+        fileState,
+        supportedAttachmentTypeLabels,
+        tabAttachments,
+        imageState,
+        maxPromptCharacters,
+        currentPromptLength,
+    } = useAttachmentsContext();
+    const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
+    const lastSupportedType = supportedAttachmentTypeLabels[supportedAttachmentTypeLabels.length - 1];
+    const supportedTypes =
+        supportedAttachmentTypeLabels.length > 1 && lastSupportedType
+            ? t('omnibar_attachmentFileSupportedTypes', {
+                  types: supportedAttachmentTypeLabels.slice(0, -1).join(', '),
+                  last: lastSupportedType,
+              })
+            : lastSupportedType;
+    const { state } = useContext(OmnibarContext);
+    const attachmentPrivacy = useAttachmentPrivacyNotice(hasBlockingError);
     const usageLimits = useUsageLimitsDrawer();
     const createImageModelSwitch = useCreateImageModelSwitchNotice();
     const launcherPromo = useLauncherPromoNotice();
     const { launcherPromoShown } = useContext(OmnibarContext);
-    const notices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
-    const topType = notices[0]?.type;
+    const error = state.config?.usageLimits?.blocksPrompt ? undefined : visibleAttachmentError(errors, performance.now());
+    useAttachmentErrorNotification(error, imageState.imageError?.type === 'imageTooLarge');
 
-    const drawerRef = useReservedHeight(topType === 'required', onReservedHeightChange);
+    const messages = {
+        pageRead: t('omnibar_tabReadError'),
+        pageFileTooLarge: t('omnibar_attachmentFileTooLarge', { limit: String(fileState.maxFileSizeMB) }),
+        imageRead: getImageErrorMessage(imageState.imageError, {
+            imageTooLarge: t('omnibar_imageTooLargeError'),
+            processingFailed: t('omnibar_imageProcessingError'),
+        }),
+        screenshot: t('omnibar_screenshotCaptureError'),
+        fileTooLarge: t('omnibar_attachmentFileTooLarge', { limit: String(fileState.maxFileSizeMB) }),
+        fileLimit: t('omnibar_attachmentFileLimit', { limit: String(fileState.maxFiles) }),
+        tabLimit: t('omnibar_tabAttachmentLimitWarning', { limit: String(tabAttachments.maxTabs) }),
+        imageLimit: t('omnibar_imageAttachmentLimitWarning', { limit: String(imageState.maxImages) }),
+        promptLength: t('omnibar_attachmentShorterMessage', { used: String(currentPromptLength), limit: String(maxPromptCharacters) }),
+        characterLimit: t('omnibar_attachmentCharacterLimit', { over: String(currentPromptLength - maxPromptCharacters) }),
+        messageTooLong: t('omnibar_attachmentMessageTooLong'),
+        fileTooManyPages: t('omnibar_attachmentFileTooManyPages', { limit: String(fileState.maxPagesPerFile) }),
+        fileUnreadable: t('omnibar_attachmentFileUnreadable'),
+        fileEncrypted: t('omnibar_attachmentFileEncrypted'),
+        fileUnsupported: supportedTypes
+            ? t('omnibar_attachmentFileUnsupported', { types: supportedTypes })
+            : t('omnibar_attachmentFileUnsupportedGeneric'),
+        attachmentsUnavailable: t('omnibar_featureUnavailable'),
+    };
+    const errorMessage = error ? messages[error.id] : undefined;
+    const [lastErrorMessage, setLastErrorMessage] = useState(errorMessage);
+    const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    useLayoutEffect(() => {
+        if (errorMessage !== undefined || reducedMotion) setLastErrorMessage(errorMessage);
+    }, [errorMessage, reducedMotion]);
+    const exiting = !error && !reducedMotion && lastErrorMessage !== undefined;
 
-    const isRevealed = topType !== undefined && (revealed || topType !== 'informational');
+    const regularNotices = visibleNotices([termsDisclaimer, usageLimits, attachmentPrivacy, createImageModelSwitch, launcherPromo]);
+    const requiredNotices = regularNotices[0]?.type === 'required' && !hasBlockingError ? regularNotices : [];
+    /** @type {NoticePresentation[]} */
+    const notices = error
+        ? [...requiredNotices, { type: 'action', icon: 'alert', isError: true, message: errorMessage, secondaryText: null }]
+        : regularNotices;
+    const topType = notices[0]?.type ?? (exiting ? 'action' : undefined);
+
+    // A hidden drawer measures 0, so reserving for focus-revealed notices only takes room while they show.
+    const drawerRef = useReservedHeight(topType === 'required' || (reserveSpace && topType !== undefined), onReservedHeightChange);
+
+    const showNotices = topType !== undefined && (revealed || topType !== 'informational');
+    const isRevealed = showNotices || exiting;
+    const { tabReadError, markTabReadErrorVisible } = tabAttachments;
+    const visibleTabReadError = isRevealed && error?.active === tabReadError ? tabReadError : null;
+    useEffect(() => {
+        if (visibleTabReadError) markTabReadErrorVisible(visibleTabReadError);
+    }, [visibleTabReadError, markTabReadErrorVisible]);
+
     const [shownAtMount] = useState(isRevealed);
 
-    const launcherPromoVisible = isRevealed && launcherPromo !== null && notices.includes(launcherPromo);
+    const launcherPromoVisible = showNotices && launcherPromo !== null && notices.includes(launcherPromo);
     useEffect(() => {
         if (launcherPromoVisible) launcherPromoShown();
         launcherPromoVisibleRef.current = launcherPromoVisible;
@@ -374,13 +448,33 @@ export function NoticeDrawer({ revealed, onReservedHeightChange, launcherPromoVi
             ref={drawerRef}
             class={cn(styles.drawer, shownAtMount && styles.noSlideIn, !isRevealed && styles.hidden)}
             data-testid="notice-drawer"
-            role="status"
+            role={error ? undefined : 'status'}
             onMouseDown={keepComposerFocus}
         >
             <div class={styles.card}>
-                {notices.map((presentation, index) => (
-                    <NoticeRow key={index} presentation={presentation} />
-                ))}
+                {showNotices && notices.map((presentation, index) => <NoticeRow key={index} presentation={presentation} />)}
+                {exiting && (
+                    <div
+                        class={styles.exitingError}
+                        aria-hidden="true"
+                        data-notice-exiting=""
+                        onAnimationEnd={(event) => {
+                            if (event.target === event.currentTarget) setLastErrorMessage(undefined);
+                        }}
+                    >
+                        <div class={styles.exitingErrorClip}>
+                            <NoticeRow
+                                presentation={{
+                                    type: 'action',
+                                    icon: 'alert',
+                                    isError: true,
+                                    message: lastErrorMessage,
+                                    secondaryText: null,
+                                }}
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

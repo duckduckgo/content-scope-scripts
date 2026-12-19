@@ -10,6 +10,9 @@ import { GetStartedAnimation } from '../components/GetStartedAnimation';
 import { SystemSettingsBackground, SystemSettingsForeground } from '../components/SystemSettingsAnimation';
 import { FadeTransition } from '../components/FadeTransition';
 import { DockInstructionsContent } from '../components/DockInstructionsContent';
+import { SearchOrChatContent } from '../components/SearchOrChatContent';
+import { TopSitesPickerContent } from '../components/TopSitesPickerContent';
+import { DownloadReasonContent } from '../components/DownloadReasonContent';
 
 /**
  * This sets up individual steps in the v4 (bubbles) version of onboarding
@@ -26,8 +29,8 @@ export const stepsConfig = {
         };
     },
     getStarted: ({ enqueueNext, onTitleComplete, isShortViewport, globalState }) => {
-        const showChromeExtension = /** @type {import('../../types').GetStartedStep} */ (globalState.step).options?.includes(
-            'chrome-extension-install',
+        const showInstallOptions = /** @type {import('../../types').GetStartedStep} */ (globalState.step).options?.some(
+            (option) => option === 'chrome-extension-install' || option === 'sideload-extensions' || option === 'open-at-startup',
         );
         return {
             bottomBubble: {
@@ -39,7 +42,7 @@ export const stepsConfig = {
                 : {
                       foreground: <GetStartedAnimation />,
                   },
-            bubbleWidth: showChromeExtension ? 'chromeExtension' : 'narrow',
+            bubbleWidth: showInstallOptions ? 'chromeExtension' : 'narrow',
         };
     },
     makeDefaultSingle: ({ enqueueNext, onTitleComplete, updateSystemValue }) => {
@@ -121,128 +124,94 @@ export const stepsConfig = {
             bounceKey: `${activeStep}-${activeRow}`,
         };
     },
-    addressBarMode: ({ t, dismiss, onTitleComplete, updateSystemValue }) => {
+    // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
+    downloadReason: ({ t, enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+        return {
+            topBubble: {
+                content: (
+                    <StepHeader
+                        title={t('downloadReason_title')}
+                        subtitle={t('downloadReason_subtitle')}
+                        onTitleComplete={onTitleComplete}
+                    />
+                ),
+                tail: 'right',
+            },
+            bottomBubble: {
+                content: <DownloadReasonContent chooseDownloadReason={chooseDownloadReason} advance={enqueueNext} />,
+            },
+        };
+    },
+    topSitesPicker: ({ t, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
+        const { order, activeStep } = globalState;
+        const step = /** @type {import('../../types').TopSitesPickerStep} */ (globalState.step);
+        const isLastStep = order[order.length - 1] === activeStep;
+        return {
+            topBubble: {
+                content: (
+                    <StepHeader
+                        title={t('topSitesPicker_title')}
+                        subtitle={t('topSitesPicker_subtitle')}
+                        onTitleComplete={onTitleComplete}
+                    />
+                ),
+            },
+            bottomBubble: {
+                content: <TopSitesPickerContent step={step} addFavorites={addFavorites} advance={isLastStep ? dismiss : enqueueNext} />,
+            },
+            showProgress: true,
+            bubbleWidth: 'topSitesPicker',
+        };
+    },
+    addressBarMode: ({ t, globalState, enqueueNext, dismiss, onTitleComplete, updateSystemValue }) => {
+        const { order, activeStep } = globalState;
+        // Read from `order`, which config updates keep current, like `SettingsContent` does.
+        const isLastStep = order[order.length - 1] === activeStep;
         return {
             topBubble: {
                 content: <StepHeader title={t('addressBarMode_title')} onTitleComplete={onTitleComplete} />,
             },
-            bottomBubble: { content: <AddressBarContent dismiss={dismiss} updateSystemValue={updateSystemValue} /> },
+            bottomBubble: {
+                content: (
+                    <AddressBarContent dismiss={dismiss} advance={isLastStep ? null : enqueueNext} updateSystemValue={updateSystemValue} />
+                ),
+            },
             showProgress: true,
         };
     },
-};
-
-/**
- * @typedef {object} RowData
- * @property {'one-time' | 'toggle'} kind
- * @property {import('../../types').SystemValueId} id
- * @property {import('./data-types').RowIcon} icon
- * @property {string} title
- * @property {string} [secondaryText]
- * @property {string} acceptText
- * @property {string} [acceptTextRecall] - Shown if a user chooses to skip that step. If undefined, acceptText is shown.
- */
-
-/** @type {Record<import('../../types').SystemValueId, (t: import('../../types').TranslationFn, platform: ImportMeta['platform']) => RowData>} */
-export const settingsRowItems = {
-    'default-browser': (t) => ({
-        id: 'default-browser',
-        icon: 'v3/Browser-Default-Color-24.svg',
-        title: t('row_default-browser_title_v3'),
-        kind: 'one-time',
-        acceptText: t('row_default-browser_accept'),
-    }),
-    import: (t) => ({
-        id: 'import',
-        icon: 'v4/import.svg',
-        title: t('row_import_title_v3'),
-        secondaryText: t('row_import_summary_v3'),
-        kind: 'one-time',
-        acceptText: t('row_import_accept_v3'),
-        acceptTextRecall: t('row_import_accept'),
-    }),
-    dock: (t, platform) => {
-        const title = platform === 'macos' ? t('row_dock_title_v3') : t('row_taskbar_title_v3');
-        const acceptText = platform === 'macos' ? t('row_dock_macos_accept') : t('row_dock_accept');
-        const secondaryText = platform === 'macos' ? t('row_dock_summary_v3') : t('row_taskbar_summary_v3');
-
+    // Only shown to clients that list it in `init.steps`.
+    searchOrChat: ({ t, globalState, submitQuery, onTitleComplete }) => {
+        const variant = searchOrChatVariant(globalState);
+        const title = {
+            searchOnly: t('searchOrChat_searchOnly_title'),
+            searchAndDuckAi: t('searchOrChat_title'),
+            duckAiOnly: t('searchOrChat_duckAiOnly_title'),
+        }[variant];
         return {
-            id: 'dock',
-            icon: 'v4/dock.svg',
-            title,
-            secondaryText,
-            kind: 'one-time',
-            acceptText,
+            topBubble: {
+                content: <StepHeader title={title} onTitleComplete={onTitleComplete} />,
+            },
+            bottomBubble: {
+                content: <SearchOrChatContent variant={variant} submitQuery={submitQuery} />,
+            },
         };
     },
-    bookmarks: (t) => ({
-        id: 'bookmarks',
-        icon: 'v4/bookmark.svg',
-        title: t('row_bookmarks_title_v3'),
-        kind: 'toggle',
-        acceptText: t('row_bookmarks_accept'),
-    }),
-    'session-restore': (t) => ({
-        id: 'session-restore',
-        icon: 'v4/session-restore.svg',
-        title: t('row_session-restore_title_v3'),
-        kind: 'toggle',
-        acceptText: t('row_session-restore_accept'),
-    }),
-    'home-shortcut': (t) => ({
-        id: 'home-shortcut',
-        icon: 'v4/home.svg',
-        title: t('row_home-shortcut_title_v3'),
-        kind: 'toggle',
-        acceptText: t('row_home-shortcut_accept'),
-    }),
-    'placebo-ad-blocking': (t) => ({
-        id: 'placebo-ad-blocking',
-        icon: 'v3/Ads-Blocked-Color-24.svg',
-        title: t('row_placebo-ad-blocking_title_v3'),
-        secondaryText: t('row_ad-blocking_desc_v3'),
-        kind: 'one-time',
-        acceptText: t('row_ad-blocking_accept_v3'),
-    }),
-    'aggressive-ad-blocking': (t) => ({
-        id: 'aggressive-ad-blocking',
-        icon: 'v3/Ads-Blocked-Color-24.svg',
-        title: t('row_aggressive-ad-blocking_title_v3'),
-        secondaryText: t('row_ad-blocking_desc_v3'),
-        kind: 'one-time',
-        acceptText: t('row_ad-blocking_accept_v3'),
-    }),
-    'youtube-ad-blocking': (t) => ({
-        id: 'youtube-ad-blocking',
-        icon: 'v3/Ads-Blocked-Color-24.svg',
-        title: t('row_youtube-ad-blocking_title_v3'),
-        secondaryText: t('row_youtube-ad-blocking_desc_v3'),
-        kind: 'one-time',
-        acceptText: t('row_youtube-ad-blocking_accept_v3'),
-    }),
-    'address-bar-mode': (t) => ({
-        id: 'address-bar-mode',
-        icon: 'v3/Ai-Chat-Color-24.svg',
-        title: t('addressBarMode_title'),
-        kind: 'toggle',
-        acceptText: t('startBrowsing'),
-    }),
-    'dock-instructions': (t) => ({
-        id: 'dock-instructions',
-        icon: 'v4/dock.svg',
-        title: t('row_dock_title_v3'),
-        secondaryText: t('row_dock_summary_v3'),
-        kind: 'one-time',
-        acceptText: t('row_dock-instructions_accept'),
-    }),
-    'chrome-extension-install': (t) => ({
-        id: 'chrome-extension-install',
-        icon: 'v3/Browser-Default-Color-24.svg',
-        title: t('getStarted_chromeExtension_label'),
-        kind: 'one-time',
-        acceptText: t('getStarted_chromeExtension_label'),
-    }),
 };
+
+/** @type {Record<import('../../../types/onboarding.ts').SearchOrChatMode['mode'], import('../../types').SearchOrChatVariant>} */
+const VARIANT_FOR_MODE = { search: 'searchOnly', both: 'searchAndDuckAi', duckAi: 'duckAiOnly' };
+
+/**
+ * The segmented flow asks native which version to show. Without its answer,
+ * "Search Only" on addressBarMode leaves Duck.ai out, and if that step wasn't shown, both are offered.
+ *
+ * @param {import('../../types').GlobalState} globalState
+ * @returns {import('../../types').SearchOrChatVariant}
+ */
+function searchOrChatVariant({ stepData, values }) {
+    if (stepData.searchOrChat) return VARIANT_FOR_MODE[stepData.searchOrChat.mode];
+    return values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
+}
 
 /** @type {import('../../types').StepDefinitions} */
 export const stepDefinitions = {
@@ -276,5 +245,67 @@ export const stepDefinitions = {
     addressBarMode: {
         id: 'addressBarMode',
         kind: 'info',
+    },
+    searchOrChat: {
+        id: 'searchOrChat',
+        kind: 'info',
+    },
+    downloadReason: {
+        id: 'downloadReason',
+        kind: 'info',
+    },
+    topSitesPicker: {
+        id: 'topSitesPicker',
+        kind: 'info',
+        // Gmail and Outlook use the hosts their short domains redirect to, so they match imported favorites
+        sites: [
+            { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail', section: 'email' },
+            { id: 'outlook', url: 'https://outlook.live.com', title: 'Outlook', section: 'email' },
+            { id: 'yahooMail', url: 'https://login.yahoo.com', title: 'Yahoo Mail', section: 'email' },
+            { id: 'youtube', url: 'https://www.youtube.com', title: 'YouTube', section: 'popular' },
+            { id: 'reddit', url: 'https://www.reddit.com', title: 'Reddit', section: 'popular' },
+            { id: 'facebook', url: 'https://www.facebook.com', title: 'Facebook', section: 'popular' },
+            { id: 'netflix', url: 'https://www.netflix.com', title: 'Netflix', section: 'popular' },
+            {
+                id: 'wikipedia',
+                url: 'https://en.wikipedia.org',
+                urlTemplate: 'https://{locale}.wikipedia.org',
+                title: 'Wikipedia',
+                section: 'popular',
+            },
+            {
+                id: 'amazon',
+                url: 'https://www.amazon.com',
+                urlByRegion: {
+                    CA: 'https://www.amazon.ca',
+                    MX: 'https://www.amazon.com.mx',
+                    BR: 'https://www.amazon.com.br',
+                    GB: 'https://www.amazon.co.uk',
+                    IE: 'https://www.amazon.ie',
+                    DE: 'https://www.amazon.de',
+                    AT: 'https://www.amazon.de',
+                    CH: 'https://www.amazon.de',
+                    FR: 'https://www.amazon.fr',
+                    IT: 'https://www.amazon.it',
+                    ES: 'https://www.amazon.es',
+                    PT: 'https://www.amazon.es',
+                    NL: 'https://www.amazon.nl',
+                    BE: 'https://www.amazon.com.be',
+                    SE: 'https://www.amazon.se',
+                    PL: 'https://www.amazon.pl',
+                    TR: 'https://www.amazon.com.tr',
+                    IN: 'https://www.amazon.in',
+                    JP: 'https://www.amazon.co.jp',
+                    SG: 'https://www.amazon.sg',
+                    AU: 'https://www.amazon.com.au',
+                    NZ: 'https://www.amazon.com.au',
+                    AE: 'https://www.amazon.ae',
+                    SA: 'https://www.amazon.sa',
+                },
+                title: 'Amazon',
+                section: 'popular',
+            },
+        ],
+        existingFavorites: [],
     },
 };

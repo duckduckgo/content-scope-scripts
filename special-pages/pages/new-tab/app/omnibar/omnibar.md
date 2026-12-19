@@ -22,9 +22,26 @@ title: Omnibar Widget
 }
 ```
 
+## Prompt box
+
+The Duck.ai prompt grows with its text up to 10 lines. While focus is outside the omnibar it shrinks to its first line, and it grows back when focus returns.
+
 ## Tool selection
 
 Web Search and Create Image share one selection across NTP tabs in the window. Switching tabs preserves the tool; deselecting it or submitting a prompt clears it for all tabs. Feature configuration and model support still determine which tools are available. The selection lasts for the lifetime of the NTP page and is not persisted across page reloads.
+
+## Model pick per tab
+
+When native sends `enablePerTabModelPick: true`, each NTP tab keeps its own model and reasoning-effort pick, the way it keeps its mode:
+
+- `selectedModelId` and `selectedReasoningEffort` are the new-chat default. A tab without a pick shows them and follows them when native pushes a new default.
+- Picking a model or effort changes only the current tab. The page sends `omnibar_selectModel` or `omnibar_selectReasoningEffort` so native can react, and never writes the pick through `omnibar_setConfig`. Picking what the tab already uses sends nothing.
+- A prompt sent from a tab (`omnibar_submitChat`), including Ask Duck.ai from search, carries the tab's `modelId` and `reasoningEffort`. Voice and legacy image prompts (`mode`) don't. The pick lasts until the tab leaves the NTP; a tab that comes back starts on the default.
+- When the user changes their default in Duck.ai settings, native sends `omnibar_onUserDefaultModelChange` and every tab drops its pick, even while the omnibar is hidden.
+- A model the user switches to from the usage-limits drawer becomes the current tab's pick.
+- With `enableUpdatedCreateImage`, while Create Image is on, a tab whose model can't create images uses `imageGenerationModelId`, else the first available model that can. `omnibar_setImageGenerationActive` carries the tab's model so native can build the notice, and is sent again when the shown tab or its pick changes.
+
+Without the flag (older native), the pick is shared through `omnibar_setConfig` as before. Picks last for the lifetime of the NTP page.
 
 ## Requests:
 
@@ -42,11 +59,17 @@ Web Search and Create Image share one selection across NTP tabs in the window. S
   - `enableVoiceChatAccess` — when true and the input is empty, replaces the AI chat submit button with a 1-click voice-chat button. Click/Enter sends `omnibar_submitChat` with an empty `chat` and `mode: "voice-mode"` — native handles the voice handoff. Hidden while `requiresAiTermsAcceptance` is `true` (default `false`)
   - `enableAskAiSuggestion` — when `false`, hides the inline "Ask Duck.ai: <query>" entry in the suggestions dropdown. Missing/undefined is treated as `true` (default `true`). Does not affect the Duck.ai mode pill or any other AI affordance — those remain governed by `enableAi`
   - `enableAttachTabs` — when `true`, the omnibar shows the page context entry point and accepts `@` mentions for attaching open tabs as context. Requires native to handle `omnibar_getOpenTabs` and `omnibar_getTabContent` (default `false`).
+  - `showSuggestedPrompts` — when `true`, shows the Duck.ai suggested-prompt chips below the input in Duck.ai mode: "How Duck.ai Works", "Chat Suggestions" and, when `enableImageGeneration` is on, "Create & Edit Images". Selecting a prompt sends `omnibar_submitChat` straight away, with `suggestedPromptId` set to the prompt's catalog ID and without `aiTermsAccepted`. "Edit Photo" turns on Create Image and opens the image picker instead. Native counts Duck.ai prompts sent from the NTP and pushes `false` once enough have been sent (default `false`).
+  - `promptSuggestions` — `{ image, file, createImage }`, each an array of `{ id, label, text, selection? }` chips with copy already localized. While the prompt is empty, the page shows one set inside the Duck.ai composer: `image` when only images are attached, `file` when only files are attached, `createImage` when Create Image is on with nothing attached. Any other mix shows none; attached tabs and pasted text alone pick no set. Clicking a chip puts its `text` in the input without sending, then selects `selection` (a UTF-16 `{ start, length }` range in `text`) or puts the caret at the end. While a set shows, the `showSuggestedPrompts` chips keep only "How Duck.ai Works". Absent or `null` shows no chips.
   - `screenshotModes` — capture modes (`"dragToSelect"`, `"selectWindowOrDisplay"`) listed, in order, under "Add Screenshot" in the paperclip menu. Absent or empty hides the screenshot UI. Requires native to handle `omnibar_captureScreenshot`. The row is disabled while a capture is pending, at the image cap, when the model cannot take images, or when the prompt is blocked.
   - `enablePastedAttachments` — when `true`, pasting into the Duck.ai prompt attaches copied images and files (see [Paste](#paste)). When `false` or absent, paste is left to the browser (text only) (default `false`). The page needs no native support to paste; the flag lets native roll the behaviour out and switch it off remotely.
+  - `enablePastedText` — when `true`, a long text paste becomes a pasted-text chip and the prompt is capped (see [Pasted text](#pasted-text)). Requires native to forward `textPasted` from `omnibar_submitChat` (default `false`).
+  - `pastedTextLimits` — `{ pasteConversionThreshold, maxCharacters }`, in UTF-16 code units, used with `enablePastedText`. Native reads them from remote config. Absent, or a missing or invalid field, falls back to 4000 and 16000.
   - `aiModelSections` — array of model sections for the model selector. Each model may include `supportedReasoningEffort` (e.g. `["none", "low", "medium"]`) to surface the reasoning picker
   - `selectedModelId` — the user's persisted model choice
   - `selectedReasoningEffort` — the user's persisted reasoning-effort choice for the active model. Native validates against the model's `supportedReasoningEffort` on write
+  - `enablePerTabModelPick` — when `true`, the two fields above are the new-chat default and each tab keeps its own pick. See [Model pick per tab](#model-pick-per-tab) (default `false`)
+  - `imageGenerationModelId` — with `enablePerTabModelPick`, the model a tab uses for Create Image when its own model can't create images
   - `requiresAiTermsAcceptance` — `true` while the user hasn't accepted Duck.ai's terms. See [Duck.ai terms](#duckai-terms) (default `false`)
 ```json
 {
@@ -59,6 +82,7 @@ Web Search and Create Image share one selection across NTP tabs in the window. S
    "enableVoiceChatAccess": false,
    "enableAskAiSuggestion": true,
    "enableAttachTabs": false,
+   "showSuggestedPrompts": false,
    "screenshotModes": ["dragToSelect", "selectWindowOrDisplay"],
    "enablePastedAttachments": true
 }
@@ -107,7 +131,8 @@ Web Search and Create Image share one selection across NTP tabs in the window. S
 - {@link "NewTab Messages".OmnibarGetTabContentRequest}
 - Extracts page content for a specific tab. Called when the user picks a tab from the picker.
 - requires `tabId` (returned by `omnibar_getOpenTabs`).
-- Returns `{ pageContext: null }` when the tab has any issue (closed, restricted page, extraction failure, etc) — the UI handles this by silently dropping the chip.
+- A null `pageContext` rejects the attachment and shows the page-read error. If native supplies `error: "fileTooLarge"`, the drawer shows the file-size error instead.
+- Send uses the content from the attachment read. If that read is pending, Send waits. A failed read leaves the draft in the composer.
 - returns {@link "NewTab Messages".GetTabContentResponse}
 ```json
 {
@@ -177,6 +202,10 @@ Sent as `telemetryEvent` with `{ attributes: { name, value } }`:
 - `omnibar_screenshot_taken` — once a screenshot has been added as a chip, with `value.kind` from the capture.
 - `omnibar_screenshot_removed` — the user removed a screenshot chip (sent alongside `omnibar_image_removed`).
 - `omnibar_screenshot_failed` — `value.reason: "failed"`, when the page could not process a returned image. `error` replies are not reported by the page.
+- `omnibar_pasted_text_attached` — a long paste became a pasted-text chip.
+- `omnibar_pasted_text_removed` — the user removed a pasted-text chip (its × button). Clearing on submit does not count.
+- `omnibar_pasted_text_edited` — the user saved changed text in the Pasted Text dialog. Saving unchanged text does not count.
+- `omnibar_pasted_text_dialog_opened` — the user opened the Pasted Text dialog from a chip.
 
 ## Paste
 
@@ -184,6 +213,16 @@ With `enablePastedAttachments`, a paste into the Duck.ai prompt is handled as fo
 
 - If the clipboard has any text, the browser pastes the text and nothing is attached. Office apps put a picture of the copied cells next to the text; the text wins.
 - Otherwise a clipboard bitmap is attached at up to 1024px, so text in it stays legible, named "Pasted image" (numbered on repeats); copied image files are resized like picked ones (512px); copied PDFs go to the file chips. Images need an image-capable model and files a model that supports them, as with the picker. An image in an unsupported format shows the "Failed to process image" error.
+
+## Pasted text
+
+With `enablePastedText`, as in Duck.ai and the native apps:
+
+- A text paste of at least `pastedTextLimits.pasteConversionThreshold` characters that isn't only whitespace is attached as a "Pasted text" chip instead of inserted. It wins over any images or files on the clipboard. Shorter pastes go inline.
+- Chips show the start of the text. Clicking one (or Enter/Space) opens a "Pasted Text" dialog to view and edit it; "Save Changes" replaces the paste, and Cancel, ×, Escape or a backdrop click discard the edit. Once the edit is blank, "Save Changes" turns into a red "Delete text" button that removes the paste. An edit that leaves the prompt over the cap can still be saved, so several chips can be trimmed in turn; sending stays blocked until the prompt fits.
+- On submit, chips are sent in attach order as `textPasted: [{ content }]` in `omnibar_submitChat`. A chip alone, with an empty prompt, can be sent.
+- The typed text plus every chip may have at most `pastedTextLimits.maxCharacters` characters; over that, a warning shows and sending is blocked. While an image or file is attached, the cap drops to `attachmentLimits.images.maxInputCharsWithAttachments` when that is lower.
+- Not applied in image-generation mode: long pastes go inline and existing chips are hidden and not sent.
 
 ## Drag and drop
 
@@ -196,11 +235,26 @@ Files dragged onto the Duck.ai prompt (e.g. from Finder) are attached like picke
 - The omnibar widget configuration updates
 - returns {@link "NewTab Messages".OmnibarConfig}
 
+### `omnibar_onUserDefaultModelChange`
+- {@link "NewTab Messages".OmnibarOnUserDefaultModelChangeSubscription}
+- Sent with `enablePerTabModelPick` when the user changes their default model in Duck.ai settings. No parameters.
+- Every tab drops its model and effort pick and shows the new default from `omnibar_onConfigUpdate`.
+
 ## Notifications:
 
 ### `omnibar_setImageGenerationActive`
 - Sent when Create Image is activated or deactivated while `enableUpdatedCreateImage` is enabled.
 - Native resolves and persists the selected model and pushes `createImageModelSwitch` via `omnibar_onConfigUpdate` when a notice should be shown.
+- With `enablePerTabModelPick`, activation also sends `modelId`, the model the tab was on. Native builds the notice from it and leaves the tab's model to the page. While Create Image stays on, it's sent again with the shown tab's model when that changes.
+
+### `omnibar_selectModel`
+- {@link "NewTab Messages".OmnibarSelectModelNotification}
+- Sent with `enablePerTabModelPick` when the user picks a model in a tab: `{ "modelId": "openai_gpt-oss-120b", "previousModelId": "claude-haiku-4-5" }`.
+- Native doesn't keep the pick; it can count the pick or settle a usage-limits message that asked for a model switch.
+
+### `omnibar_selectReasoningEffort`
+- {@link "NewTab Messages".OmnibarSelectReasoningEffortNotification}
+- Sent with `enablePerTabModelPick` when the user picks a reasoning effort in a tab: `{ "reasoningEffort": "low" }`. Native doesn't keep the pick.
 
 ### `omnibar_dismissCreateImageModelSwitch`
 - Sent when the user dismisses the native-provided Create Image model-switch notice.
@@ -213,6 +267,12 @@ Files dragged onto the Duck.ai prompt (e.g. from Finder) are attached like picke
 
 ### `omnibar_launcherPromoShown`
 - Sent the first time per page load that the `launcherPromo` drawer is revealed on composer focus.
+
+### `omnibar_promptSuggestionsShown`
+- Sent with `{ set }` each time a row of `promptSuggestions` chips appears.
+
+### `omnibar_promptSuggestionClicked`
+- Sent with `{ set, id }` when the user clicks a `promptSuggestions` chip.
 
 ### `omnibar_selectLauncherPromoCta`
 - Sent when the user activates the `launcherPromo` button. Native runs the action and pushes the updated config.
@@ -255,6 +315,7 @@ Files dragged onto the Duck.ai prompt (e.g. from Finder) are attached like picke
   - `images` — array of `{ data, format }` objects for attached images. Omitted when no images are attached.
   - `launcherPromoVisible` — `true` when the `launcherPromo` drawer was on screen as the prompt went out; native treats the prompt as passing over it. Omitted otherwise.
   - `pageContext` — array of {@link "NewTab Messages".PageContext} objects echoed back from `omnibar_getTabContent`. Each entry **always** includes `tabId` so native can attribute attachments to their source tab. Omitted when no tabs are attached so existing native handlers continue to work unchanged.
+  - `promptSuggestion` — `{ set, id }` of the `promptSuggestions` chip whose text was put in the input, even if the user then edited it. Omitted for typed prompts.
   - `aiTermsAccepted` — `true` when this submission accepts Duck.ai's terms. See [Duck.ai terms](#duckai-terms). Omitted otherwise.
 - example payloads:
 

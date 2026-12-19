@@ -630,6 +630,99 @@ describe('DetectorPerf', () => {
         });
     });
 
+    describe('getBreakageReportStats bounded payload', () => {
+        it('returns undefined when the feature is not configured', () => {
+            const { feature } = createFeature({}, { configured: false });
+            feature.record('bot', 40);
+            expect(feature.getBreakageReportStats()).toBeUndefined();
+        });
+
+        it('lists only detectors whose total reached 8ms, slowest first', () => {
+            const { feature } = createFeature();
+            feature.record('adwalls', 7.9, 'adwalls.fast');
+            feature.record('adwalls', 8, 'adwalls.edge');
+            feature.record('captcha', 3, 'captcha.poll');
+            feature.record('captcha', 3, 'captcha.poll');
+            feature.record('captcha', 3, 'captcha.poll');
+            feature.record('captcha', 30, 'captcha.slow');
+            const stats = feature.getBreakageReportStats();
+            expect(stats).toEqual({
+                combinedTotalMs: 54.9,
+                detectorsRan: 4,
+                detectors: {
+                    'captcha.slow': { runs: 1, totalMs: 30, worstMs: 30 },
+                    'captcha.poll': { runs: 3, totalMs: 9, worstMs: 3 },
+                    'adwalls.edge': { runs: 1, totalMs: 8, worstMs: 8 },
+                },
+            });
+            expect(Object.keys(stats?.detectors ?? {})).toEqual(['captcha.slow', 'captcha.poll', 'adwalls.edge']);
+        });
+
+        it('orders detectors with equal totals by name, not by when they first ran', () => {
+            const { feature } = createFeature();
+            feature.record('adwalls', 20, 'adwalls.b');
+            feature.record('adwalls', 20, 'adwalls.a');
+            expect(Object.keys(feature.getBreakageReportStats()?.detectors ?? {})).toEqual(['adwalls.a', 'adwalls.b']);
+        });
+
+        it('keeps the 5 slowest detectors by default and counts every detector that ran', () => {
+            const { feature } = createFeature();
+            for (let i = 1; i <= 15; i++) {
+                feature.record('adwalls', 10 * i, `adwalls.d${i}`);
+            }
+            const stats = feature.getBreakageReportStats();
+            expect(stats?.detectorsRan).toBe(15);
+            expect(Object.keys(stats?.detectors ?? {})).toEqual([
+                'adwalls.d15',
+                'adwalls.d14',
+                'adwalls.d13',
+                'adwalls.d12',
+                'adwalls.d11',
+            ]);
+        });
+
+        it('applies the configured cap and minimum', () => {
+            const { feature } = createFeature({ breakageReportMaxDetectors: 2, breakageReportMinTotalMs: 0 });
+            feature.record('adwalls', 1, 'adwalls.a');
+            feature.record('adwalls', 3, 'adwalls.b');
+            feature.record('adwalls', 2, 'adwalls.c');
+            expect(Object.keys(feature.getBreakageReportStats()?.detectors ?? {})).toEqual(['adwalls.b', 'adwalls.c']);
+        });
+
+        it('leaves timing out of the report when the cap is 0', () => {
+            const { feature } = createFeature({ breakageReportMaxDetectors: 0 });
+            feature.record('adwalls', 200, 'adwalls.slow');
+            expect(feature.getBreakageReportStats()).toBeUndefined();
+        });
+
+        it('falls back to the defaults for invalid settings', () => {
+            const invalid = { breakageReportMaxDetectors: -1, breakageReportMinTotalMs: 'fast' };
+
+            const { feature: capped } = createFeature(invalid);
+            for (let i = 1; i <= 8; i++) {
+                capped.record('adwalls', 10 * i, `adwalls.d${i}`);
+            }
+            expect(Object.keys(capped.getBreakageReportStats()?.detectors ?? {}).length).toBe(5);
+
+            const { feature: filtered } = createFeature(invalid);
+            filtered.record('adwalls', 5, 'adwalls.fast');
+            filtered.record('adwalls', 20, 'adwalls.slow');
+            expect(Object.keys(filtered.getBreakageReportStats()?.detectors ?? {})).toEqual(['adwalls.slow']);
+        });
+
+        it('stays under 800 URL-encoded bytes however many detectors run', () => {
+            const { feature } = createFeature();
+            for (let i = 0; i < 200; i++) {
+                const id = `styleBreakage.missing_styles_or_fonts_${i}`.padEnd(48, 'x');
+                for (let run = 0; run < 50; run++) {
+                    feature.record('styleBreakage', 1234.56, id);
+                }
+            }
+            const encoded = encodeURIComponent(JSON.stringify(feature.getBreakageReportStats()));
+            expect(encoded.length).toBeLessThanOrEqual(800);
+        });
+    });
+
     describe('debug stats broadcast', () => {
         // The actual CustomEvent dispatch is asserted in the Playwright
         // integration suite (Node's globalThis is not an EventTarget, so the

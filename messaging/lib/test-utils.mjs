@@ -330,6 +330,64 @@ export function mockAndroidMessaging(params) {
 }
 
 /**
+ * Install a mock interface for extension messaging (a chrome.runtime port)
+ * @param {{
+ *  messagingContext: import('../index.js').MessagingContext,
+ *  responses: Record<string, any>,
+ * }} params
+ */
+export function mockExtensionMessaging(params) {
+    /** @type {((msg: any) => void)[]} */
+    const portListeners = [];
+    /** @type {((msg: any) => void)[]} */
+    const runtimeListeners = [];
+    window.__playwright_01 = {
+        mockResponses: params.responses,
+        subscriptionEvents: [],
+        publishSubscriptionEvent: (evt) => runtimeListeners.forEach((fn) => fn(evt)),
+        mocks: {
+            outgoing: [],
+        },
+    };
+    const port = {
+        onMessage: { addListener: (/** @type {any} */ fn) => portListeners.push(fn) },
+        onDisconnect: { addListener() {}, removeListener() {} },
+        /**
+         * @param {RequestMessage | NotificationMessage} msg
+         */
+        postMessage(msg) {
+            window.__playwright_01.mocks.outgoing.push(
+                JSON.parse(
+                    JSON.stringify({
+                        payload: msg,
+                    }),
+                ),
+            );
+
+            // if it's a notification, don't send a response
+            if (!('id' in msg)) {
+                return;
+            }
+
+            const { context, featureName, id } = msg;
+            setTimeout(() => {
+                const r =
+                    msg.method in window.__playwright_01.mockResponses
+                        ? { result: window.__playwright_01.mockResponses[msg.method], context, featureName, id }
+                        : { error: { message: 'response not found for ' + msg.method }, context, featureName, id };
+                portListeners.forEach((fn) => fn(r));
+            });
+        },
+    };
+    /** @type {any} */ (window).chrome = {
+        runtime: {
+            onMessage: { addListener: (/** @type {any} */ fn) => runtimeListeners.push(fn) },
+            connect: () => port,
+        },
+    };
+}
+
+/**
  * @param {object} params
  * @param {Record<string, any>} params.responses
  */
@@ -425,7 +483,8 @@ export function simulateSubscriptionMessage(params) {
             fn(subscriptionEvent);
             break;
         }
-        case 'android': {
+        case 'android':
+        case 'android-page-translation': {
             if (!params.messageCallback || !params.messageSecret)
                 throw new Error('`messageCallback` + `messageSecret` needed to simulate subscription event on Android');
 
@@ -433,7 +492,9 @@ export function simulateSubscriptionMessage(params) {
             break;
         }
         case 'apple':
-        case 'apple-isolated': {
+        case 'apple-isolated':
+        case 'apple-broker-protection':
+        case 'apple-page-translation': {
             const fn = navigator.duckduckgo?.messageHandlers?.[params.name] ?? /** @type {Record<string, any>} */ (window)?.[params.name];
             if (typeof fn !== 'function') {
                 throw new Error(`subscription fn not found for: ${params.name} (${params.injectName})`);
@@ -441,6 +502,8 @@ export function simulateSubscriptionMessage(params) {
             fn(subscriptionEvent);
             break;
         }
+        case 'chrome-mv3':
+        case 'chrome-mv3-isolated':
         case 'integration': {
             if (!('publishSubscriptionEvent' in window.__playwright_01))
                 throw new Error(

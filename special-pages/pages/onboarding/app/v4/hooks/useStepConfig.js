@@ -6,13 +6,20 @@ import { stepsConfig } from '../data/data';
 import { useMediaQuery } from '../../../../../shared/hooks/useMediaQuery.js';
 
 /**
- * @param {import('../../types').Step['id'][]} order
- * @param {import('../../types').Step['id']} activeStep
+ * Steps that don't show the progress indicator, so they're left out of its count.
+ * @type {import('../../types').Step['id'][]}
+ */
+const STEPS_WITHOUT_PROGRESS = ['welcome', 'getStarted', 'downloadReason', 'searchOrChat'];
+
+/**
+ * Counts the steps that show the indicator. Once a download reason is set, only that reason's steps count.
+ *
+ * @param {import('../../types').GlobalState} globalState
  * @returns {import('../data/data-types').Progress}
  */
-function calculateProgress(order, activeStep) {
-    // Skip 'welcome' and 'getStarted' — they don't show the progress indicator
-    const progressSteps = order.slice(2);
+function calculateProgress({ order, activeStep, downloadReason, reasonPaths }) {
+    const path = downloadReason ? reasonPaths[downloadReason] : null;
+    const progressSteps = order.filter((id) => !STEPS_WITHOUT_PROGRESS.includes(id) && (!path || path.includes(id)));
 
     return {
         current: progressSteps.indexOf(activeStep) + 1,
@@ -31,9 +38,9 @@ export function useStepConfig() {
     const dispatch = useContext(GlobalDispatch);
     const { t } = useTypedTranslation();
 
-    const { order, activeStep } = globalState;
+    const { activeStep } = globalState;
 
-    const progress = calculateProgress(order, activeStep);
+    const progress = calculateProgress(globalState);
 
     const advance = () => {
         dispatch({ kind: 'advance' });
@@ -41,7 +48,13 @@ export function useStepConfig() {
 
     const enqueueNext = () => dispatch({ kind: 'enqueue-next' });
     const dismiss = () => dispatch({ kind: 'dismiss' });
+    /** @param {import('../../types').SubmitQueryParams} params */
+    const submitQuery = (params) => dispatch({ kind: 'submit-query', params });
+    /** @param {import('../../types').AddFavoritesParams} params */
+    const addFavorites = (params) => dispatch({ kind: 'add-favorites', params });
     const onTitleComplete = () => dispatch({ kind: 'title-complete' });
+    /** @param {import('../../types').DownloadReason} reason */
+    const chooseDownloadReason = (reason) => dispatch({ kind: 'choose-download-reason', reason });
 
     /** @type {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} */
     const updateSystemValue = (id, payload, current) =>
@@ -61,7 +74,10 @@ export function useStepConfig() {
         advance,
         enqueueNext,
         dismiss,
+        submitQuery,
+        addFavorites,
         onTitleComplete,
+        chooseDownloadReason,
         updateSystemValue,
         isShortViewport,
     };

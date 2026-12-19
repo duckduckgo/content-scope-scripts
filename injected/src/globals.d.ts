@@ -15,19 +15,25 @@ interface ImportMeta {
         | 'firefox'
         | 'apple'
         | 'apple-isolated'
+        | 'apple-broker-protection'
         | 'apple-ai-clear'
         | 'apple-ai-history'
+        | 'apple-page-translation'
         | 'android'
         | 'windows'
         | 'integration'
         | 'chrome-mv3'
+        | 'chrome-mv3-isolated'
         | 'android-broker-protection'
         | 'android-autofill-import'
         | 'android-adsjs'
         | 'android-ai-history'
-        | 'android-ai-clear';
+        | 'android-ai-clear'
+        | 'android-page-translation';
     trackerLookup?: import('./trackers.js').TrackerNode;
     pageName?: string;
+    // C-S-S release version from the root package.json, or null for unversioned builds, which count as newer than every release
+    contentScopeScriptsVersion?: string | null;
 }
 
 interface BatteryManager extends EventTarget {
@@ -69,7 +75,12 @@ declare module 'ddg:platformFeatures' {
     type LoadArgs = import('./content-scope-features.js').LoadArgs;
     const output: Record<
         string,
-        new <K extends keyof FeatureMap>(featureName: K, importConfig: *, features: Partial<FeatureMap>, args: LoadArgs) => FeatureMap[K]
+        new <K extends keyof FeatureMap>(
+            featureName: K,
+            importConfig: unknown,
+            features: Partial<FeatureMap>,
+            args: LoadArgs,
+        ) => FeatureMap[K]
     >;
     export default output;
 }

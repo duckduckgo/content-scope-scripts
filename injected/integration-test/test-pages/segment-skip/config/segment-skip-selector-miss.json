@@ -1,0 +1,15 @@
+{
+    "readme": "Config for segmentSkip integration tests: selectors that match nothing on the page.",
+    "version": 1,
+    "features": {
+        "segmentSkip": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {
+                "progressBarSelectors": [".does-not-exist"],
+                "skipButtonHostSelectors": [".does-not-exist"]
+            }
+        }
+    },
+    "unprotectedTemporary": []
+}

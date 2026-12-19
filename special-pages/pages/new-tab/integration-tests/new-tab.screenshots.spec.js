@@ -58,6 +58,24 @@ test.describe('NTP screenshots', { tag: ['@screenshots'] }, () => {
             await expect(page).toHaveScreenshot('omnibar-search-rest.png', { maxDiffPixels });
         });
 
+        test('search rest with rebrand', async ({ page }, workerInfo) => {
+            const ntp = NewtabPage.create(page, workerInfo);
+            const omnibar = new OmnibarPage(ntp);
+            await ntp.reducedMotion();
+            await ntp.openPage({ additional: { rebrand: 'enabled' } });
+            await omnibar.ready();
+            await expect(page).toHaveScreenshot('omnibar-search-rest-rebrand.png', { maxDiffPixels });
+        });
+
+        test('search rest with rebrand and theme variant', async ({ page }, workerInfo) => {
+            const ntp = NewtabPage.create(page, workerInfo);
+            const omnibar = new OmnibarPage(ntp);
+            await ntp.reducedMotion();
+            await ntp.openPage({ additional: { rebrand: 'enabled', themeVariant: 'coolGray' } });
+            await omnibar.ready();
+            await expect(page).toHaveScreenshot('omnibar-search-rest-rebrand-cool-gray.png', { maxDiffPixels });
+        });
+
         test('search suggestions', async ({ page }, workerInfo) => {
             const ntp = NewtabPage.create(page, workerInfo);
             const omnibar = new OmnibarPage(ntp);
@@ -510,6 +528,18 @@ test.describe('NTP screenshots', { tag: ['@screenshots'] }, () => {
             await omnibar.attachTab('Starbucks Coffee Company');
             await expect(omnibar.tabChip()).toHaveCount(1);
             await expect(page).toHaveScreenshot('omnibar-attached-tab-chip.png', { maxDiffPixels });
+        });
+
+        test('feature temporarily unavailable', async ({ page }, workerInfo) => {
+            const ntp = NewtabPage.create(page, workerInfo);
+            const omnibar = new OmnibarPage(ntp);
+            await ntp.reducedMotion();
+            await ntp.openPage({ additional: { ...attachmentsConfig, 'omnibar.fileAttachmentsUnavailable': 'true' } });
+            await omnibar.ready();
+            await omnibar.fileInput().setInputFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
+            const drawer = omnibar.noticeDrawer();
+            await expect(drawer.getByRole('alert')).toBeVisible();
+            await expect(drawer).toHaveScreenshot('omnibar-feature-unavailable.png', { maxDiffPixels });
         });
 
         test('attached file chip', async ({ page }, workerInfo) => {
