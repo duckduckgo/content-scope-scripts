@@ -497,7 +497,8 @@ test.describe('omnibar tab attachment', () => {
         });
         await omnibar.ready();
         await omnibar.attachTab('Starbucks Coffee Company');
-        await expect(omnibar.tabChip()).toHaveCount(1);
+        await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(omnibar.tabChip()).toHaveCount(0);
         await omnibar.types({ mode: 'ai', value: 'summarize this PDF' });
         await omnibar.submitChat();
 
@@ -517,12 +518,16 @@ test.describe('omnibar tab attachment', () => {
                 'omnibar.selectedModelId': 'claude-haiku-4-5',
                 'omnibar.pdfTabs': 'tab-2',
                 'omnibar.pdfTabData': data,
+                'omnibar.tabReadDelay': '1500',
             },
         });
         await omnibar.ready();
         await omnibar.attachTab('Starbucks Coffee Company');
+        // The chip must keep its node when the read finishes, or it pops in again and drops focus.
+        await omnibar.tabChip().evaluate((chip) => chip.setAttribute('data-test-kept', ''));
 
         await expect(omnibar.fileChip()).toHaveCount(1);
+        await expect(omnibar.fileChip()).toHaveAttribute('data-test-kept', '');
         await expect(omnibar.tabChip()).toHaveCount(0);
         await expect(omnibar.fileChip()).toContainText('PDF');
         await expect(omnibar.fileChip()).toContainText('Starbucks Coffee Company');
@@ -582,8 +587,9 @@ test.describe('omnibar tab attachment', () => {
 
         await omnibar.attachTab('Starbucks Coffee Company');
         await omnibar.chatInput().press('Enter');
-        await expect(omnibar.tabChip()).toHaveCount(2);
         await expect(omnibar.fileLimitWarning()).toBeVisible();
+        await expect(omnibar.tabChip()).toHaveCount(1);
+        await expect(omnibar.fileChip()).toHaveCount(2);
         await expect(omnibar.chatSubmitButton()).toBeDisabled();
         await omnibar.removeTabButton('Starbucks Coffee Company').click();
         await expect(omnibar.chatSubmitButton()).toBeEnabled();
