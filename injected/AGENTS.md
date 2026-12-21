@@ -43,7 +43,7 @@ Integration tests use test pages in `integration-test/test-pages/`.
 
 ## Linting
 
-After making code changes, **always run** `npm run lint-fix` (from repo root) and incorporate any auto-fixes before returning results.
+After code changes, run `npm run lint-fix` from the repo root and keep its auto-fixes.
 
 ## Key Patterns
 
@@ -62,7 +62,7 @@ Features are bundled per-platform in `entry-points/`:
 - `windows.js` - Windows
 - `extension-mv3.js` - Browser extension
 
-Platform-specific features: `navigatorInterface`, `windowsPermissionUsage`, `messageBridge`, `favicon`, `breakageReporting`, `webInterferenceDetection`, `webDetection`, `webEvents` (see `utils.js` `platformSpecificFeatures`).
+Platform-specific features are listed in the `platformSpecificFeatures` array in `src/utils.js`.
 
 ## Messaging Constraints
 

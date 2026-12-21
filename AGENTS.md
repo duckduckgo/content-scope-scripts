@@ -68,6 +68,7 @@ Preact-based HTML/CSS/JS applications embedded in browsers. Each page lives in `
 - `new-tab` - New Tab Page
 - `onboarding` - First-run experience
 - `release-notes` - Browser release notes
+- `set-as-default` - Windows "Set as Default" browser settings page
 - `special-error` - SSL/certificate error pages
 
 **Docs:** `special-pages/README.md`, plus `readme.md` in each page directory
