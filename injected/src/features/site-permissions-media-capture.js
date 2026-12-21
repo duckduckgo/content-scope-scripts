@@ -32,8 +32,7 @@ import { callThen, embeddingFrameAllows, mediaCapturePolicyEvent, permissionsPol
 export default class SitePermissionsMediaCapture extends ContentFeature {
     load() {
         const capability = this.getFeatureSetting('capability');
-        const messageSecret = /** @type {{ messageSecret?: unknown } | undefined} */ (this.args)?.messageSecret;
-        if (typeof capability !== 'string' || capability.length === 0 || typeof messageSecret !== 'string' || messageSecret.length === 0) {
+        if (typeof capability !== 'string' || capability.length === 0) {
             return;
         }
 
@@ -123,7 +122,7 @@ export default class SitePermissionsMediaCapture extends ContentFeature {
                 return true;
             }
             try {
-                const question = new NativeCustomEvent(mediaCapturePolicyEvent(feature, messageSecret), { cancelable: true });
+                const question = new NativeCustomEvent(mediaCapturePolicyEvent(feature), { cancelable: true });
                 return !apply(dispatchEventOn, parentWindow, [question]);
             } catch (_) {
                 return false;
@@ -152,7 +151,7 @@ export default class SitePermissionsMediaCapture extends ContentFeature {
             }
         };
         for (const feature of /** @type {const} */ (['camera', 'microphone'])) {
-            addWindowEventListener(mediaCapturePolicyEvent(feature, messageSecret), (event) => {
+            addWindowEventListener(mediaCapturePolicyEvent(feature), (event) => {
                 if (policyAllows(feature)) {
                     apply(preventDefault, event, []);
                 }

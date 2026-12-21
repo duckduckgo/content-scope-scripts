@@ -209,12 +209,14 @@ export function geolocationBridgeEvent(name, messageSecret) {
 
 /**
  * Names the event a media capture frame dispatches on its same-origin parent to ask whether the
- * parent's policy allows `feature`. The parent answers yes by cancelling it. Like
- * `geolocationBridgeEvent`, the name carries the session's `messageSecret`.
+ * parent's policy allows `feature`. The parent answers yes by cancelling it.
+ *
+ * Unlike `geolocationBridgeEvent`, the name is fixed. iOS makes a new `messageSecret` on every
+ * content-blocking update, and a frame created after one must still reach a parent loaded before
+ * it. A secret wouldn't keep out the parent's own scripts, and WebKit makes the final decision.
  *
  * @param {'camera' | 'microphone'} feature
- * @param {string} messageSecret
  */
-export function mediaCapturePolicyEvent(feature, messageSecret) {
-    return `ddg-site-permissions-media-capture-policy-${feature}-${messageSecret}`;
+export function mediaCapturePolicyEvent(feature) {
+    return `ddg-site-permissions-media-capture-policy-${feature}`;
 }
