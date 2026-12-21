@@ -92,6 +92,16 @@ export class OnboardingPage {
     }
 
     /**
+     * Sent each time the user picks a colour on the customize step's theme row, so the browser
+     * previews it. Sent once more on Skip, with the starting colour, if the user changed it.
+     *
+     * @param {import('../types/onboarding.ts').SetThemeVariant} params
+     */
+    setThemeVariant(params) {
+        this.messaging.notify('setThemeVariant', params);
+    }
+
+    /**
      * Sent when the user wants to keep the application in the dock/taskbar.
      *
      * Native side should respond when the operation is 'complete'.
@@ -123,11 +133,12 @@ export class OnboardingPage {
     }
 
     /**
-     * Native stores the reason and applies its defaults.
+     * Native stores the reason and applies its defaults, then replies {}.
      * @param {import('../types/onboarding.ts').SetDownloadReason} params
+     * @returns {Promise<import('../types/onboarding.ts').SetDownloadReasonRequest['result']>}
      */
     setDownloadReason(params) {
-        this.messaging.notify('setDownloadReason', params);
+        return this.messaging.request('setDownloadReason', params);
     }
 
     /** @returns {Promise<import('../types/onboarding.ts').AIModels>} */

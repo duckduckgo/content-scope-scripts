@@ -17,6 +17,7 @@
  *   | 'v4/import.svg'
  *   | 'v4/search-assist.svg'
  *   | 'v4/session-restore.svg'
+ *   | 'v4/theme.svg'
  *   | 'v4/youtube-ad-blocking.svg'
  * } RowIcon
  */

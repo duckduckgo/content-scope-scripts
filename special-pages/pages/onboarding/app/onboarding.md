@@ -36,11 +36,24 @@ The page shows only the steps listed in `steps`, in its own order, and ignores u
 
 Each entry in `stepDefinitions` is merged over the page's default definition for that step, which is how native picks the rows of a settings step.
 
+The theme row shows only when `stepDefinitions.customize.rows` lists `theme`. Native sends the browser's current colour theme as `stepDefinitions.customize.themeVariant`, in `init` or in an `onConfigUpdate`. The row starts on it, and Skip puts it back. Without it, the row starts on `default`. An update that arrives once the row shows doesn't change the colour Skip puts back. The page takes on a colour only when the user picks one on the row or presses Skip after a pick.
+
+```json
+{
+  "stepDefinitions": {
+    "customize": {
+      "rows": ["bookmarks", "session-restore", "home-shortcut", "theme"],
+      "themeVariant": "slateBlue"
+    }
+  }
+}
+```
+
 `paths.downloadReason` turns on the segmented flow when `steps` lists `downloadReason`. It has one entry per reason native supports, each with the `steps` of that reason's path. The page ignores unknown reasons and unknown steps one by one, shows each path's steps in its own order, and leaves out steps already shown before the reason screen.
 
 - No known reason: the page leaves out `downloadReason` and shows the rest of `steps`.
 - One known reason: the page leaves out the reason screen and goes straight into that path. It sends `setDownloadReason` when the user leaves the step before, such as `getStarted`.
-- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason`, then `stepCompleted`, then shows that path's steps.
+- Two or more: the reason screen shows one choice per reason, in the page's order. Picking one sends `setDownloadReason` and waits for the reply, then sends `stepCompleted` and shows that path's steps.
 
 In the segmented flow, the progress counter counts only the chosen path's steps. The reason screen and `searchOrChat` show no counter. `resume` isn't read yet.
 
@@ -95,7 +108,22 @@ When the request fails, times out or the answer isn't usable:
 - `requestAISearchSettings` and `requestAdBlockingSettings`: the page shows the step with the design's starting values.
 - `requestSearchOrChatMode`: the page uses `search`.
 
+On `searchOrChat`, `search` shows search alone and `duckAi` shows Duck.ai alone ("Now, try a private AI chat!"), both with no tabs. `both` shows the Search and Ask AI tabs, starting on Search. Native's answer already takes earlier choices such as Search Only on `addressBarMode` into account, so the page applies no rule of its own in the segmented flow. Outside it, Search Only on `addressBarMode` shows search alone, and otherwise both tabs show.
+
 Outside the segmented flow, the page doesn't send these requests. If `steps` lists `aiSearchSettings` or `adBlocking` there, those steps start from the design's values.
+
+### `setDownloadReason`
+{@link "Onboarding Messages".SetDownloadReasonRequest}
+
+Version 24.12.0 sent `setDownloadReason` as a notification. Before sending `paths.downloadReason` in `init` with this version of the page, update the native handler to accept a request and reply `{}` after it stores the reason and applies its defaults.
+
+The page sends the request once when the user enters a path. It waits for the reply before requesting data for the next step or sending `stepCompleted`. If the request fails or gets no reply within 2 seconds, the page continues. Each subsequent step request has its own timeout.
+
+```json
+{
+  "reason": "noAI"
+}
+```
 
 ### `requestSetAsDefault`
 {@link "Onboarding Messages".RequestSetAsDefaultRequest}
@@ -124,6 +152,8 @@ Sent once when the user presses one of the two buttons on the `keepDuckAI` step 
 {@link "Onboarding Messages".OnConfigUpdateSubscription}
 
 Lets native push new step definitions or exclusions after `init`, for example to change the rows of the customize step.
+
+If native excludes an upcoming step while a request is pending, the page ignores any answer for that step. It prepares the next remaining step and reports its ID in `stepCompleted.next`. If no steps remain, the page dismisses onboarding.
 
 ```json
 {
@@ -183,14 +213,14 @@ Sent from the `aiSearchSettings` step each time the user flips the matching swit
 
 Sent from the `adBlocking` step each time the user flips "Block video ads on YouTube" (`setAdBlocking`), "Reject optional cookies" (`setCookiePopUpProtection`) or "Accept some cookies" (`setAcceptSomeCookies`), with the switch's new value. The switches start from the answer to `requestAdBlockingSettings`. Nothing is sent for a switch the user leaves alone. "Accept some cookies" shows only while "Reject optional cookies" is on. Turning "Reject optional cookies" off also turns it off on the page, with no `setAcceptSomeCookies` sent: native clears that setting itself when protection goes off.
 
-### `setDownloadReason`
-{@link "Onboarding Messages".SetDownloadReasonNotification}
+### `setThemeVariant`
+{@link "Onboarding Messages".SetThemeVariantNotification}
 
-Sent once, when the user moves into a reason's path, before `stepCompleted` and before any request for the next step. Native stores the reason and applies its defaults.
+Sent each time the user picks a colour on the theme row, so the browser previews it straight away. Next sends nothing more, because the browser already shows the colour the user kept. When the user skips the row after changing the colour, the page sends the colour the row started on, to put the browser back how it was. Native applies each colour as the NTP customizer does, without changing light or dark mode. If the user closes onboarding while the row is open, the last colour they previewed stays applied.
 
 ```json
 {
-  "reason": "noAI"
+  "themeVariant": "green"
 }
 ```
 
@@ -215,6 +245,8 @@ Sent when the user opts in to installing the Chrome search extension. The page m
 {@link "Onboarding Messages".TelemetryEventNotification}
 
 Lets native fire a pixel for a UI interaction. See {@link "Onboarding Messages".TelemetryEvent} for every event.
+
+On a settings step, the page sends `row_shown` when a row becomes active. When the user leaves the row, it sends `row_completed` if they clicked the row's action button or Next, and `row_skipped` if they clicked Skip.
 
 ```json
 {
