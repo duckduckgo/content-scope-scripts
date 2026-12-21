@@ -48,7 +48,7 @@ export function CustomizeIcon() {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Glasses-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function GlassesIcon(props) {
     return (
@@ -176,7 +176,7 @@ export function BackChevron() {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Find-Search-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function SearchIcon(props) {
     return (
@@ -200,7 +200,7 @@ export function SearchIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Color/16px/Search-Find-Color-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function SearchColorIcon(props) {
     return (
@@ -228,7 +228,7 @@ export function SearchColorIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Color/16px/Search-Find-Color-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function SearchOnDarkColorIcon(props) {
     return (
@@ -261,7 +261,7 @@ export function SearchOnDarkColorIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Ai-Chat-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function AiChatIcon(props) {
     return (
@@ -284,7 +284,7 @@ export function AiChatIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ChatBubbleIcon(props) {
     return (
@@ -302,7 +302,7 @@ export function ChatBubbleIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function PinIcon(props) {
     return (
@@ -319,7 +319,7 @@ export function PinIcon(props) {
 
 /**
  * https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Color/16px/Ai-Chat-Gradient-Color-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function AiChatColorIcon(props) {
     return (
@@ -369,7 +369,7 @@ export function AiChatColorIcon(props) {
 
 /**
  * https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Color/16px/Ai-Chat-OnDark-Color-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function AiChatOnDarkColorIcon(props) {
     return (
@@ -419,7 +419,7 @@ export function AiChatOnDarkColorIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/ArrowRight-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ArrowRightIcon(props) {
     return (
@@ -434,7 +434,7 @@ export function ArrowRightIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Voice-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function VoiceIcon(props) {
     return (
@@ -449,7 +449,7 @@ export function VoiceIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Globe-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function GlobeIcon(props) {
     return (
@@ -471,7 +471,7 @@ export function GlobeIcon(props) {
     );
 }
 
-/** @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props */
+/** @param {import('preact').SVGAttributes<SVGSVGElement>} props */
 export function PaperclipIcon(props) {
     return (
         <svg width="16" height="16" fill="none" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -485,7 +485,7 @@ export function PaperclipIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/History-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function HistoryIcon(props) {
     return (
@@ -505,7 +505,7 @@ export function HistoryIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Favorite-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function FavoriteIcon(props) {
     return (
@@ -529,7 +529,7 @@ export function FavoriteIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Bookmark-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function BookmarkIcon(props) {
     return (
@@ -553,7 +553,7 @@ export function BookmarkIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Browser-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function BrowserIcon(props) {
     return (
@@ -576,7 +576,7 @@ export function BrowserIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Tab-Desktop-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function TabDesktopIcon(props) {
     return (
@@ -591,7 +591,7 @@ export function TabDesktopIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Folder-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function FolderIcon(props) {
     return (
@@ -608,7 +608,7 @@ export function FolderIcon(props) {
 
 /**
  * Camera glyph for the "Add Screenshot" menu row.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function CameraIcon(props) {
     return (
@@ -625,7 +625,7 @@ export function CameraIcon(props) {
 
 /**
  * Scissors glyph for the "Drag to Select" screenshot row.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ScissorsIcon(props) {
     return (
@@ -646,7 +646,7 @@ export function ScissorsIcon(props) {
 
 /**
  * Monitor glyph for the "Select Window or Display" screenshot row.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function MonitorIcon(props) {
     return (
@@ -663,7 +663,7 @@ export function MonitorIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Page-Content-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function PageContentIcon(props) {
     return (
@@ -679,7 +679,7 @@ export function PageContentIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function LogoStacked(props) {
     return (
@@ -733,7 +733,7 @@ export function LogoStacked(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ListIcon(props) {
     return (
@@ -748,7 +748,7 @@ export function ListIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Arrow-Indent-Centerd-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ArrowIndentCenteredIcon(props) {
     return (
@@ -763,7 +763,7 @@ export function ArrowIndentCenteredIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Close-Small-16.svg.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function CloseSmallIcon(props) {
     return (
@@ -778,7 +778,7 @@ export function CloseSmallIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Close-Xsmall-16.svg.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function CloseXsmallIcon(props) {
     return (
@@ -793,7 +793,7 @@ export function CloseXsmallIcon(props) {
 
 /**
  * Colour PDF document glyph, from the Duck.ai frontend (react/src/duck-chat/assets/document-pdf-color-16.svg).
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function DocumentPdfColorIcon(props) {
     return (
@@ -821,7 +821,7 @@ export function DocumentPdfColorIcon(props) {
 
 /**
  * Colour pasted-text glyph (Survey-Color-16 in the DuckDuckGo icon set).
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function TextPastedColorIcon(props) {
     return (
@@ -870,7 +870,7 @@ export function TextPastedColorIcon(props) {
 
 /**
  * Red alert glyph (Alert-Recolorable-16 in the DuckDuckGo icon set).
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function AlertRecolorableIcon(props) {
     return (
@@ -890,7 +890,7 @@ export function AlertRecolorableIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function InfoIcon(props) {
     return (
@@ -915,7 +915,7 @@ export function InfoIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Shield-Check-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ShieldCheckIcon(props) {
     return (
@@ -930,7 +930,7 @@ export function ShieldCheckIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Check-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function Check(props) {
     return (
@@ -947,7 +947,7 @@ export function Check(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Fire-Solid-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function FireIcon(props) {
     return (
@@ -971,7 +971,7 @@ export function FireIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Fire-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function FireOutlineIcon(props) {
     return (
@@ -994,7 +994,7 @@ export function FireOutlineIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Trash-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function TrashOutlineIcon(props) {
     return (
@@ -1009,7 +1009,7 @@ export function TrashOutlineIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Light-Theme-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function LightThemeIcon(props) {
     return (
@@ -1034,7 +1034,7 @@ export function LightThemeIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Dark-Theme-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function DarkThemeIcon(props) {
     return (
@@ -1055,7 +1055,7 @@ export function DarkThemeIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/System-Theme-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function SystemThemeIcon(props) {
     return (
@@ -1072,7 +1072,7 @@ export function SystemThemeIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ToolsIcon(props) {
     return (
@@ -1089,7 +1089,7 @@ export function ToolsIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Image-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ImageIcon(props) {
     return (
@@ -1110,7 +1110,7 @@ export function ImageIcon(props) {
 
 /**
  * Image generation icon from Figma — used in the "Create Image" toggle button.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function CreateImageIcon(props) {
     return (
@@ -1125,7 +1125,7 @@ export function CreateImageIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Pictograms/96px/NewTab-Options-96.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function NewTabOptionsIcon(props) {
     return (
@@ -1203,7 +1203,7 @@ export function NewTabOptionsIcon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/16px/Tab-Content-Attach-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function TabContentAttachIcon(props) {
     return (
@@ -1218,7 +1218,7 @@ export function TabContentAttachIcon(props) {
 
 /**
  * 10x9 checkmark, from the Duck.ai frontend (react/assets/icons/check-10.svg).
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function Check10Icon(props) {
     return (
@@ -1235,7 +1235,7 @@ export function Check10Icon(props) {
 
 /**
  * 16px close glyph.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function Close16Icon(props) {
     return (
@@ -1250,7 +1250,7 @@ export function Close16Icon(props) {
 
 /**
  * 16px check glyph.
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function Check16Icon(props) {
     return (
@@ -1265,7 +1265,7 @@ export function Check16Icon(props) {
 
 /**
  * From https://dub.duckduckgo.com/duckduckgo/Icons/blob/Main/Glyphs/12px/Check-12.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function Check12Icon(props) {
     return (

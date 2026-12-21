@@ -38,7 +38,7 @@ import { ProgressIndicator } from './ProgressIndicator';
  *
  * @see https://www.youtube.com/watch?v=5NzPd-xW4YY
  *
- * @param {BubbleProps & import('preact').JSX.HTMLAttributes<HTMLDivElement>} props
+ * @param {BubbleProps & import('preact').HTMLAttributes<HTMLDivElement>} props
  */
 export function Bubble({
     children,
@@ -61,10 +61,10 @@ export function Bubble({
     const isMounted = useRef(false);
     const prevBounceKey = useRef(bounceKey);
 
-    /** @type {[import('preact').RefObject<HTMLDivElement>, import('../hooks/useAnimate').AnimateFn]} */
+    /** @type {[import('preact').RefObject<HTMLDivElement | null>, import('../hooks/useAnimate').AnimateFn]} */
     const [frameRef, animateFrame] = useAnimate();
 
-    /** @type {[import('preact').RefObject<HTMLDivElement>, import('../hooks/useAnimate').AnimateFn]} */
+    /** @type {[import('preact').RefObject<HTMLDivElement | null>, import('../hooks/useAnimate').AnimateFn]} */
     const [progressBadgeRef, animateProgressBadge] = useAnimate();
 
     // One-way flag: false on initial mount, true after the first transition.
@@ -122,7 +122,7 @@ export function Bubble({
         );
     }, [bounceKey, animateFrame, animateProgressBadge, bounceDelay, frameRef, contentRef, prevBounceKey]);
 
-    /** @param {import('preact').JSX.TargetedAnimationEvent<HTMLDivElement>} e */
+    /** @param {import('preact').TargetedAnimationEvent<HTMLDivElement>} e */
     const complete = (e) => {
         if (exiting && e.target === containerRef.current) {
             onExitComplete?.();

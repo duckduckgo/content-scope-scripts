@@ -52,7 +52,7 @@ function isSubmenu(child) {
  * @param {'menu' | 'listbox'} props.role
  * @param {DropdownPosition} props.position
  * @param {(options: {restoreFocus: boolean, selected?: boolean}) => void} props.onClose - `selected` is true when the panel closes because a row was chosen.
- * @param {import('preact').RefObject<HTMLUListElement>} props.dropdownRef
+ * @param {import('preact').RefObject<HTMLUListElement | null>} props.dropdownRef
  * @param {string} [props.idPrefix]
  * @param {string} [props.className]
  * @param {boolean} [props.multiSelect] - open with no row highlighted instead of the first `isSelected` row.

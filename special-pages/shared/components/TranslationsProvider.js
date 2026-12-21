@@ -47,9 +47,9 @@ export function TranslationProvider({ children, translationObject, fallback, tex
  * @param {Object} props.values - props/handlers to be applied to elements within the inserted markup
  */
 export function Trans({ str, values }) {
-    /** @type {import('preact/hooks').MutableRef<HTMLDivElement | null>} */
+    /** @type {import('preact').RefObject<HTMLDivElement | null>} */
     const ref = useRef(null);
-    /** @type {import('preact/hooks').MutableRef<(()=>void)[]>} */
+    /** @type {import('preact').RefObject<(()=>void)[]>} */
     const cleanups = useRef([]);
 
     useEffect(() => {

@@ -55,7 +55,7 @@ export function ActivityProvider(props) {
 
 /**
  * @param {boolean} useBatched
- * @return {import("preact").RefObject<BatchedActivityService>}
+ * @return {import("preact").RefObject<BatchedActivityService | null>}
  */
 export function useService(useBatched) {
     const service = useRef(/** @type {BatchedActivityService|null} */ (null));

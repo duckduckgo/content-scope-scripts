@@ -19,7 +19,7 @@ import { useEnv } from '../../../../../shared/components/EnvironmentProvider';
  *
  * @template {HTMLElement} [T=HTMLElement]
  * @param {FlipOptions} [options]
- * @returns {import('preact').RefObject<T>}
+ * @returns {import('preact').RefObject<T | null>}
  */
 export function useFlip(options = {}) {
     const ref = useRef(/** @type {T|null} */ (null));

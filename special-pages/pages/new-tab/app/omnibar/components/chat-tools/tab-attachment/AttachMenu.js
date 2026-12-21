@@ -105,7 +105,8 @@ function DirectFileButton({ ariaLabel, accept, disabled, onChange }) {
             class={cn(imageStyles.toolButton, { [imageStyles.toolButtonDisabled]: disabled })}
             aria-label={ariaLabel}
             aria-disabled={disabled}
-            role="button"
+            // Preact 11 types forbid `role` on <label>; the cast keeps the existing runtime role.
+            role={/** @type {never} */ ('button')}
             tabIndex={disabled ? -1 : 0}
             onClick={(e) => {
                 e.stopPropagation();
@@ -235,7 +236,7 @@ function DropdownMenu({ attachEnabled, fileInput, onToggleTab, isAttached, maxTa
  * @param {boolean} props.attachEnabled
  * @param {string} props.fileLabel
  * @param {import('../useDropdown.js').DropdownPosition} props.dropdownPos
- * @param {import('preact').RefObject<HTMLUListElement>} props.dropdownRef
+ * @param {import('preact').RefObject<HTMLUListElement | null>} props.dropdownRef
  * @param {(opts: { restoreFocus: boolean }) => void} props.onClose
  * @param {() => void} props.onTriggerFileInput
  * @param {() => void} props.onOpenTabsModal

@@ -4,7 +4,7 @@ import { animateCount } from './animateCount.js';
 /**
  * Custom hook to animate a count value with visibility-aware and viewport-aware animation
  * @param {number} targetValue - The target value to animate to
- * @param {import('preact').RefObject<HTMLElement>} [elementRef] - Optional ref to element for viewport detection
+ * @param {import('preact').RefObject<HTMLElement | null>} [elementRef] - Optional ref to element for viewport detection
  * @returns {number} The current animated value
  */
 export function useAnimatedCount(targetValue, elementRef) {

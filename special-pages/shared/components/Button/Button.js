@@ -9,7 +9,7 @@ import styles from './Button.module.css';
  * @property {'md'|'lg'|"xl"} [size]
  * @property {'button'|'submit'|'reset'} [type]
  * @property {import("preact").ComponentChild} children
- * @property {import("preact").JSX.MouseEventHandler<EventTarget>} [onClick]
+ * @property {import("preact").MouseEventHandler<EventTarget>} [onClick]
  * @property {import('preact').ComponentProps<'button'>} [otherProps]
  */
 
@@ -24,7 +24,7 @@ export function Button({ variant, size = 'md', className, children, onClick, typ
             type={type}
             onClick={
                 /**
-                 * @param {import("preact").JSX.TargetedMouseEvent<EventTarget>} event
+                 * @param {import("preact").TargetedMouseEvent<EventTarget>} event
                  */
                 (event) => {
                     if (onClick) {

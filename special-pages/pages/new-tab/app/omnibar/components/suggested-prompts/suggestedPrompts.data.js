@@ -21,7 +21,7 @@ import maskGreenIcon from './mask-green-56.data.svg';
  *
  * @typedef {typeof import('../../strings.json')} Strings
  * @typedef {keyof Strings} StringKey
- * @typedef {import('preact').FunctionComponent<import('preact').JSX.SVGAttributes<SVGSVGElement>>} IconComponent
+ * @typedef {import('preact').FunctionComponent<import('preact').SVGAttributes<SVGSVGElement>>} IconComponent
  * @typedef {{ kind: 'text', id: string, label: StringKey, Icon: IconComponent }} TextPrompt - Sends `label` wrapped in `omnibar_suggestedPromptsTextPromptTemplate`.
  * @typedef {{ kind: 'image', id: string, label: StringKey, image: string, hoverImage: string }} ImagePromptBase
  * @typedef {ImagePromptBase & ({ mode: 'send', prompt: StringKey } | { mode: 'open-file-picker' })} ImagePrompt

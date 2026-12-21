@@ -21,8 +21,8 @@ const TOGGLE_DRAWER_COMPLETE_EVENT = 'toggle-drawer-complete';
  *  - 3: we provide a way for child components to render AFTER animations have ended, again for performance.
  * @param {DrawerVisibility} initial
  * @return {{
- *     buttonRef: import("preact").RefObject<HTMLButtonElement>,
- *     asideRef: import("preact").RefObject<HTMLDivElement>,
+ *     buttonRef: import("preact").RefObject<HTMLButtonElement | null>,
+ *     asideRef: import("preact").RefObject<HTMLDivElement | null>,
  *     visibility: import("@preact/signals").Signal<DrawerVisibility>,
  *     buttonId: string,
  *     drawerId: string,
