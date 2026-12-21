@@ -8,8 +8,10 @@ const ICON_TRANSITION = { transition: 'opacity 250ms ease-in-out' };
  * @param {object} props
  * @param {boolean} props.isReduced - Whether the address bar is in reduced (search-only) mode
  * @param {boolean} [props.isDarkMode=false] - Whether to render dark mode colors
+ * @param {'search' | 'chat'} [props.selected='search'] - Which side of the search/chat pill is highlighted
  */
-export function AddressBarPreview({ isReduced, isDarkMode = false }) {
+export function AddressBarPreview({ isReduced, isDarkMode = false, selected = 'search' }) {
+    const chat = selected === 'chat';
     // Theme-dependent colors
     const colors = isDarkMode
         ? {
@@ -184,27 +186,33 @@ export function AddressBarPreview({ isReduced, isDarkMode = false }) {
             >
                 {/* Outer pill background */}
                 <rect width="56" height="20" rx="10" fill={colors.iconPillOuterBg} />
-                {/* Inner circle (search section) */}
+                {/* Inner circle, behind the selected side */}
                 <path
                     fill={colors.iconPillBg}
-                    d="M2 10C2 5.582 5.582 2 10 2H20C24.418 2 28 5.582 28 10C28 14.418 24.418 18 20 18H10C5.582 18 2 14.418 2 10Z"
+                    d={
+                        chat
+                            ? 'M28 10C28 5.582 31.582 2 36 2H46C50.418 2 54 5.582 54 10C54 14.418 50.418 18 46 18H36C31.582 18 28 14.418 28 10Z'
+                            : 'M2 10C2 5.582 5.582 2 10 2H20C24.418 2 28 5.582 28 10C28 14.418 24.418 18 20 18H10C5.582 18 2 14.418 2 10Z'
+                    }
                 />
-                {/* Search icon (on inner circle) */}
+                {/* Search icon */}
                 <path
-                    fill={colors.iconPillIcons}
-                    style={{ fillOpacity: colors.iconPillIconsOpacity }}
+                    fill={chat ? colors.iconPillBg : colors.iconPillIcons}
+                    style={{ fillOpacity: chat ? 1 : colors.iconPillIconsOpacity }}
                     d="M14.25 4C17.149 4 19.5 6.351 19.5 9.25C19.5 10.52 19.049 11.684 18.299 12.592L20.854 15.147L20.918 15.225C21.046 15.419 21.024 15.683 20.854 15.854C20.683 16.024 20.419 16.046 20.225 15.918L20.146 15.854L17.592 13.299C16.684 14.049 15.52 14.5 14.25 14.5C11.351 14.5 9 12.149 9 9.25C9 6.351 11.351 4 14.25 4ZM14.25 5C11.903 5 10 6.903 10 9.25C10 11.597 11.903 13.5 14.25 13.5C16.597 13.5 18.5 11.597 18.5 9.25C18.5 6.903 16.597 5 14.25 5Z"
                 />
                 {/* Sparkle icon */}
                 <path
-                    fill={colors.iconPillBg}
+                    fill={chat ? colors.iconPillIcons : colors.iconPillBg}
+                    style={{ fillOpacity: chat ? colors.iconPillIconsOpacity : 1 }}
                     d="M41.785 6.453C41.711 6.157 41.289 6.157 41.215 6.453L41.05 7.111C40.831 7.989 40.145 8.675 39.267 8.894L38.609 9.059C38.312 9.133 38.312 9.555 38.609 9.629L39.267 9.794C40.145 10.013 40.831 10.698 41.05 11.576L41.215 12.234C41.289 12.531 41.711 12.531 41.785 12.234L41.949 11.576C42.169 10.698 42.854 10.013 43.732 9.794L44.39 9.629C44.687 9.555 44.687 9.133 44.39 9.059L43.732 8.894C42.854 8.675 42.169 7.989 41.949 7.111L41.785 6.453Z"
                 />
                 {/* Chat bubble icon */}
                 <path
                     fill-rule="evenodd"
                     clip-rule="evenodd"
-                    fill={colors.iconPillBg}
+                    fill={chat ? colors.iconPillIcons : colors.iconPillBg}
+                    style={{ fillOpacity: chat ? colors.iconPillIconsOpacity : 1 }}
                     d="M36.861 15.95C38.853 15.607 42.343 14.946 43.761 14.295C45.954 13.5 47.5 11.583 47.5 9.344C47.5 6.393 44.814 4 41.5 4C38.186 4 35.5 6.393 35.5 9.344C35.5 10.824 36.176 12.164 37.268 13.132C37.508 13.344 37.553 13.712 37.343 13.954L36.373 15.073C36.042 15.455 36.363 16.035 36.861 15.95ZM43.344 13.386L43.381 13.369L43.42 13.355C45.288 12.678 46.5 11.092 46.5 9.344C46.5 7.051 44.373 5 41.5 5C38.627 5 36.5 7.051 36.5 9.344C36.5 10.507 37.029 11.584 37.932 12.384C38.531 12.915 38.71 13.905 38.099 14.609L37.993 14.731C38.727 14.595 39.532 14.435 40.308 14.262C41.614 13.971 42.743 13.662 43.344 13.386Z"
                 />
             </svg>

@@ -740,5 +740,37 @@
   "adBlocking_footnote": {
     "title": "You can always adjust later in Settings.",
     "note": "Small print under the switches on the ad blocking step. Settings is the browser's settings page."
+  },
+  "keepDuckAI_title": {
+    "title": "Want the option to chat privately with popular AIs?",
+    "note": "Title of the step that asks whether to turn Duck.ai on. Duck.ai is DuckDuckGo's private AI chat."
+  },
+  "keepDuckAI_subtitle": {
+    "title": "In Duck.ai, your chats are anonymized by us and never used to train AI.",
+    "note": "Line under the title of the step that asks whether to turn Duck.ai on."
+  },
+  "keepDuckAI_keepOff": {
+    "title": "Keep Duck.ai Off",
+    "note": "Button that leaves Duck.ai turned off and moves to the next step."
+  },
+  "keepDuckAI_turnOn": {
+    "title": "Turn Duck.ai On",
+    "note": "Button that turns Duck.ai on and moves to the next step."
+  },
+  "newTabMode_title": {
+    "title": "Want new tabs to open with AI chat?",
+    "note": "Title of the step that asks whether new tabs should open on Duck.ai, DuckDuckGo's private AI chat."
+  },
+  "newTabMode_subtitle": {
+    "title": "Start new tabs with AI chat",
+    "note": "Line under the title of the step that asks whether new tabs should open with AI chat."
+  },
+  "newTabMode_notNow": {
+    "title": "Not Now",
+    "note": "Button that keeps new tabs as they are and moves to the next step."
+  },
+  "newTabMode_openWithAiChat": {
+    "title": "Open tabs with AI chat",
+    "note": "Button that makes new tabs open with AI chat and moves to the next step."
   }
 }

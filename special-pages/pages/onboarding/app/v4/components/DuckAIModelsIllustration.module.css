@@ -1,0 +1,60 @@
+.panel {
+    --duck-ai-models-panel: #cbeaff; /* Figma's illustration fill, not in the token set */
+    --duck-ai-models-icon-filter: none;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(209 * var(--px-in-rem));
+    border-radius: var(--sp-8); /* 32px */
+    background: var(--duck-ai-models-panel);
+
+    :global(.theme-dark) & {
+        --duck-ai-models-panel: var(--ds-accent-alt-glow-secondary);
+        --duck-ai-models-icon-filter: invert(1);
+    }
+}
+
+.card {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--px-in-rem));
+    box-sizing: border-box;
+    width: calc(292 * var(--px-in-rem));
+    height: calc(133 * var(--px-in-rem));
+    padding-inline: var(--sp-8); /* 32px */
+    border: 1px solid var(--ds-accent-alt-tertiary);
+    border-radius: calc(17.5 * var(--px-in-rem));
+    background: var(--ds-surface-tertiary);
+}
+
+.dax {
+    width: var(--sp-24); /* 96px */
+    height: var(--sp-24); /* 96px */
+    flex-shrink: 0;
+}
+
+.models {
+    display: flex;
+    flex-direction: column;
+    gap: calc(9 * var(--px-in-rem));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.model {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3); /* 12px */
+    font-family: var(--font-product);
+    font-size: calc(16 * var(--px-in-rem));
+    line-height: calc(20 * var(--px-in-rem));
+    color: var(--ds-text-primary);
+}
+
+.icon {
+    width: var(--sp-6); /* 24px */
+    height: var(--sp-6); /* 24px */
+    filter: var(--duck-ai-models-icon-filter);
+}

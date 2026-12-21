@@ -290,11 +290,18 @@ export function GlobalProvider({
         if (state.themeVariant) document.body.dataset.themeVariant = state.themeVariant;
     }, [state.themeVariant]);
 
+    /**
+     * Native handles each message in its own task, so two messages from one click can reach it out of order.
+     * Choices native must apply first are requests; leaving the step waits for their replies.
+     */
+    const pendingReplies = useRef(/** @type {Promise<unknown>} */ (Promise.resolve()));
+
     const proxy = useCallback(
         (/** @type {GlobalEvents} */ msg) => {
             // Before the step leaving for the next one reports `next`, the page waits for native to apply the reason,
             // then asks the next step's request, if it has one.
             const reason = msg.kind === 'advance' && state.downloadReason && entersPath(state) ? state.downloadReason : null;
+            const beforeLeaving = pendingReplies.current;
             const segmented = state.downloadReason !== null;
             const upcoming = nextStepId(state.order, state.activeStep);
             if (msg.kind === 'advance' && pendingExclusions.current) return;
@@ -304,6 +311,7 @@ export function GlobalProvider({
                 dispatch({ kind: 'prepare-next' });
                 const prepare = async () => {
                     try {
+                        await beforeLeaving;
                         if (reason) await awaitReply('setDownloadReason', () => messaging.setDownloadReason({ reason }));
                         return await prepareNextStep({ order: state.order, from: state.activeStep, segmented, messaging, excluded });
                     } finally {
@@ -335,7 +343,11 @@ export function GlobalProvider({
              * Side effects that don't impact global state (advance to non-customize step, or other message kinds).
              */
             if (msg.kind === 'advance') {
-                reportStepCompleted(state, upcoming, messaging);
+                beforeLeaving
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .then(() => reportStepCompleted(state, upcoming, messaging))
+                    // eslint-disable-next-line promise/prefer-await-to-then
+                    .catch((e) => console.warn('reporting the step failed', e));
             }
             if (msg.kind === 'show-overlay' && msg.overlay === 'dock-instructions') {
                 messaging.telemetryEvent({ attributes: { name: 'dock_instructions_shown' } });
@@ -365,7 +377,8 @@ export function GlobalProvider({
                 messaging.setThemeVariant({ themeVariant: msg.themeVariant });
             }
             if (msg.kind === 'set-setting') {
-                messaging[msg.method]({ enabled: msg.enabled });
+                const sent = messaging[msg.method]({ enabled: msg.enabled });
+                if (sent) pendingReplies.current = Promise.all([pendingReplies.current, awaitReply(msg.method, () => sent)]);
             }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
