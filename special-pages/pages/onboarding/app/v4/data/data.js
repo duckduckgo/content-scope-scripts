@@ -17,6 +17,8 @@ import { ToggleListContent } from '../components/ToggleListContent';
 import { ChoiceContent } from '../components/ChoiceContent';
 import { DuckAIModelsIllustration } from '../components/DuckAIModelsIllustration';
 import { AddressBarPreview } from '../components/AddressBarPreview';
+import { AIModelContent } from '../components/AIModelContent';
+import { Trans } from '../../../../../shared/components/TranslationsProvider';
 import { useEnv } from '../../../../../shared/components/EnvironmentProvider';
 import { AD_BLOCKING_DEFAULTS, AI_SEARCH_SETTINGS_DEFAULTS } from '../../step-requests.js';
 
@@ -61,6 +63,23 @@ export const stepsConfig = {
             showProgress: true,
         };
     },
+    // Shows the models from requestAIModels. Outside the segmented flow there is no request, so Settings.withPaths leaves it out.
+    aiModel: ({ t, globalState, setAiModel, enqueueNext, onTitleComplete }) => ({
+        topBubble: {
+            content: (
+                <StepHeader
+                    title={t('aiModel_title')}
+                    subtitle={<Trans str={t('aiModel_subtitle')} values={{}} />}
+                    onTitleComplete={onTitleComplete}
+                />
+            ),
+            tail: 'right',
+        },
+        bottomBubble: {
+            content: <AIModelContent models={globalState.stepData.aiModel?.models ?? []} setAiModel={setAiModel} advance={enqueueNext} />,
+        },
+        showProgress: true,
+    }),
     // Starts from native's answer to requestAISearchSettings. Outside the segmented flow there's no request, so the defaults show.
     aiSearchSettings: ({ t, globalState, enqueueNext, onTitleComplete, setSetting }) => {
         const values = globalState.stepData.aiSearchSettings ?? AI_SEARCH_SETTINGS_DEFAULTS;
@@ -379,6 +398,10 @@ export const stepDefinitions = {
     },
     downloadReason: {
         id: 'downloadReason',
+        kind: 'info',
+    },
+    aiModel: {
+        id: 'aiModel',
         kind: 'info',
     },
     aiSearchSettings: {

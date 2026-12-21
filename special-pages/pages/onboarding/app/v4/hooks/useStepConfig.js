@@ -58,6 +58,8 @@ export function useStepConfig() {
 
     /** @type {(method: import('../../types').SettingMethod, enabled: boolean) => void} */
     const setSetting = (method, enabled) => dispatch({ kind: 'set-setting', method, enabled });
+    /** @param {string} model */
+    const setAiModel = (model) => dispatch({ kind: 'set-ai-model', model });
 
     /** @type {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} */
     const updateSystemValue = (id, payload, current) =>
@@ -83,6 +85,7 @@ export function useStepConfig() {
         chooseDownloadReason,
         updateSystemValue,
         setSetting,
+        setAiModel,
         isShortViewport,
     };
 

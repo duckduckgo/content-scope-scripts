@@ -380,6 +380,13 @@ export function GlobalProvider({
                 const sent = messaging[msg.method]({ enabled: msg.enabled });
                 if (sent) pendingReplies.current = Promise.all([pendingReplies.current, awaitReply(msg.method, () => sent)]);
             }
+            if (msg.kind === 'set-ai-model') {
+                const { model } = msg;
+                pendingReplies.current = Promise.all([
+                    pendingReplies.current,
+                    awaitReply('setAiModel', () => messaging.setAiModel({ model })),
+                ]);
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }

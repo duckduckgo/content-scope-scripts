@@ -33,6 +33,7 @@ export class OnboardingPage {
             shouldShowTopSitesPicker: { show: true },
             requestSearchOrChatMode: { mode: 'both' },
             setDownloadReason: {},
+            setAiModel: {},
             setDuckAiEnabled: {},
             setNewTabOpensDuckAi: {},
             stepCompleted: {},

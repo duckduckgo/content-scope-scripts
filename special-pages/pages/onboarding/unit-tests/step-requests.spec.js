@@ -46,10 +46,27 @@ test('the AI model step shows with the models native sent', async () => {
     assert.deepEqual(prepared, { skipped: [], next: 'aiModel', data: { aiModel: models } });
 });
 
+test('the AI model step leaves out models the page has no icon for, and nameless ones, keeping native’s order', async () => {
+    const answer = {
+        models: [{ id: 'gemma', name: 'Gemma' }, { id: 'llama', name: 'Llama' }, { id: 'chatgpt', name: 'ChatGPT' }, { id: 'claude' }],
+    };
+    const { messaging } = fakeMessaging({ requestAIModels: answer });
+    const prepared = await prepareNextStep({ order, from: 'makeDefaultSingle', segmented: true, messaging });
+    assert.deepEqual(prepared.data, {
+        aiModel: {
+            models: [
+                { id: 'gemma', name: 'Gemma' },
+                { id: 'chatgpt', name: 'ChatGPT' },
+            ],
+        },
+    });
+});
+
 for (const [label, answer] of /** @type {const} */ ([
     ['fails', new Error('nope')],
     ['times out', HANG],
     ['has no models', { models: [] }],
+    ['has only models the page has no icon for', { models: [{ id: 'llama', name: 'Llama' }] }],
 ])) {
     test(`when requestAIModels ${label}, the AI model step is skipped and the following step is next`, async () => {
         const { messaging } = fakeMessaging({ requestAIModels: answer });

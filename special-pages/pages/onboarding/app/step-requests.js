@@ -12,7 +12,7 @@
  * What each step gets from its request.
  * @typedef {object} StepData
  * @property {{ existingFavorites?: string[] }} topSitesPicker
- * @property {AIModels} aiModel
+ * @property {AIModels} aiModel - only models in AI_MODEL_IDS, never empty
  * @property {AISearchSettings} aiSearchSettings
  * @property {AdBlockingSettings} adBlocking
  * @property {SearchOrChatMode} searchOrChat
@@ -43,6 +43,12 @@ export const AI_SEARCH_SETTINGS_DEFAULTS = { searchAssist: false, hideAIImages: 
 /** @type {AdBlockingSettings} */
 export const AD_BLOCKING_DEFAULTS = { youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false };
 
+/** The models the page has an icon for (`assets/img/steps/v4/<id>.svg`). Native may offer others; the page leaves them out. */
+const AI_MODEL_IDS = ['chatgpt', 'claude', 'gemma'];
+
+/** @param {any} model */
+const isKnownAIModel = (model) => AI_MODEL_IDS.includes(model?.id) && typeof model.name === 'string';
+
 /** @param {unknown} value */
 const isBoolean = (value) => typeof value === 'boolean';
 
@@ -64,7 +70,11 @@ export const STEP_REQUESTS = {
     aiModel: {
         segmentedOnly: true,
         ask: (messaging) => messaging.requestAIModels(),
-        parse: (answer) => (Array.isArray(answer?.models) && answer.models.length > 0 ? { show: true, data: answer } : null),
+        // with no model left to pick, the fallback skips the step
+        parse: (answer) => {
+            const models = Array.isArray(answer?.models) ? answer.models.filter(isKnownAIModel) : [];
+            return models.length > 0 ? { show: true, data: { models } } : null;
+        },
         fallback: SKIP,
     },
     aiSearchSettings: {
