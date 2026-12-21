@@ -7,9 +7,10 @@
 
 /**
  * Every download reason the page has a card for, in the order it shows them.
+ * Native picks which appear, through `init.paths.downloadReason`. Like `STEPS_ORDER`, the order is the page's own.
  * @type {DownloadReason[]}
  */
-export const DOWNLOAD_REASONS = ['browserPrivately', 'privateAIChat', 'noAI', 'blockAds'];
+export const DOWNLOAD_REASONS_ORDER = ['browserPrivately', 'privateAIChat', 'noAI', 'blockAds'];
 
 /**
  * The known reasons, each with the steps of its path.
@@ -33,7 +34,7 @@ export function parseReasonPaths(downloadReasonPaths, { order, before }) {
     /** @type {ReasonPaths<StepId>} */
     const result = {};
     for (const [reason, path] of Object.entries(downloadReasonPaths)) {
-        if (!DOWNLOAD_REASONS.includes(/** @type {DownloadReason} */ (reason))) {
+        if (!DOWNLOAD_REASONS_ORDER.includes(/** @type {DownloadReason} */ (reason))) {
             console.warn('ignoring unknown download reason:', reason);
             continue;
         }
@@ -46,11 +47,12 @@ export function parseReasonPaths(downloadReasonPaths, { order, before }) {
 }
 
 /**
- * The reasons in `reasonPaths`, in the page's order.
+ * The reasons in `reasonPaths` that have a step to show, in the page's order.
+ * A reason whose path is empty is left out, since picking it would lead nowhere.
  *
  * @param {ReasonPaths<string>} reasonPaths
  * @return {DownloadReason[]}
  */
 export function knownReasons(reasonPaths) {
-    return DOWNLOAD_REASONS.filter((reason) => reasonPaths[reason]);
+    return DOWNLOAD_REASONS_ORDER.filter((reason) => reasonPaths[reason]?.length);
 }
