@@ -1,5 +1,6 @@
 @import url('./fonts.css');
 @import url('@duckduckgo/design-tokens/build/embedded-fe/onboarding.css');
+@import url('./theme-variant.css');
 
 :root {
     --font-display: 'DuckSansDisplay', system-ui, sans-serif;

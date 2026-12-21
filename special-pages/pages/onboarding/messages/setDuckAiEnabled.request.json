@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "description": "Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.",
+  "description": "Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle. Native replies {} once both are applied; the page waits for the reply, up to 2 seconds, before its next message.",
   "allOf": [
     {
       "$ref": "./types/system-value.json"
