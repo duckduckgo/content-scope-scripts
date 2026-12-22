@@ -16,7 +16,7 @@ function createFakeNtp(response) {
             /** @param {string} name @param {any} [params] */
             request(name, params) {
                 calls.push({ name, params });
-                return Promise.resolve(response);
+                return Promise.resolve(name === 'omnibar_getConfig' ? { mode: 'ai', enablePdfInspection: true } : response);
             },
             subscribe() {
                 return () => {};
@@ -64,33 +64,46 @@ test.describe('OmnibarService.getTabContent', () => {
         deepEqual(calls[0].params, { tabId: 'tab-1' });
     });
 
-    test('unwraps and returns pageContext when present', async () => {
+    test('returns extracted page context', async () => {
         const { ntp } = createFakeNtp({ pageContext: samplePageContext });
         const service = new OmnibarService(ntp);
 
         const result = await service.getTabContent('tab-1');
 
-        deepEqual(result, samplePageContext);
+        deepEqual(result, { pageContext: samplePageContext });
     });
 
-    test('returns null when the response is null', async () => {
+    test('returns a null pageContext when the response is null', async () => {
         const { ntp } = createFakeNtp(null);
         const service = new OmnibarService(ntp);
 
-        equal(await service.getTabContent('tab-1'), null);
+        deepEqual(await service.getTabContent('tab-1'), { pageContext: null });
     });
 
-    test('returns null when the response omits pageContext', async () => {
-        const { ntp } = createFakeNtp({});
+    test('keeps an explicit native failure reason', async () => {
+        const { ntp } = createFakeNtp({ pageContext: null, error: 'fileTooLarge' });
         const service = new OmnibarService(ntp);
 
-        equal(await service.getTabContent('tab-1'), null);
+        deepEqual(await service.getTabContent('tab-1'), { pageContext: null, error: 'fileTooLarge' });
     });
 
-    test('returns null when pageContext is explicitly null', async () => {
+    test('returns a null pageContext when extraction fails', async () => {
         const { ntp } = createFakeNtp({ pageContext: null });
         const service = new OmnibarService(ntp);
 
-        equal(await service.getTabContent('tab-broken'), null);
+        deepEqual(await service.getTabContent('tab-broken'), { pageContext: null });
     });
+});
+
+test('requests native PDF inspection with unprefixed base64 and returns the result', async () => {
+    const response = { status: 'readable', pageCount: 2 };
+    const { ntp, calls } = createFakeNtp(response);
+    const service = new OmnibarService(ntp);
+    await service.getInitial();
+
+    deepEqual(await service.inspectPdf('JVBERg=='), response);
+    deepEqual(calls, [
+        { name: 'omnibar_getConfig', params: undefined },
+        { name: 'omnibar_inspectPdf', params: { data: 'JVBERg==' } },
+    ]);
 });

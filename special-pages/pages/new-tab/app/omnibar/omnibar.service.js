@@ -1,6 +1,7 @@
 import { Service } from '../service.js';
 import { OmnibarSuggestionsService } from './omnibar.suggestions.service.js';
 import { OmnibarAiChatsService } from './omnibar.ai-chats.service.js';
+import { resolveReasoningEffort } from './components/modelPick.js';
 /**
  * @typedef {import("../../types/new-tab.js").OmnibarConfig} OmnibarConfig
  * @typedef {import("../../types/new-tab.js").SuggestionsData} SuggestionsData
@@ -12,6 +13,7 @@ import { OmnibarAiChatsService } from './omnibar.ai-chats.service.js';
  * @typedef {import("../../types/new-tab.js").GetOpenTabsResponse} GetOpenTabsResponse
  * @typedef {import("../../types/new-tab.js").PageContext} PageContext
  * @typedef {import("../../types/new-tab.js").ConfirmDeleteAIChatResponse} ConfirmDeleteAIChatResponse
+ * @typedef {import("../../types/new-tab.js").PromptSuggestionSet} PromptSuggestionSet
  */
 
 export class OmnibarService {
@@ -109,18 +111,10 @@ export class OmnibarService {
     setSelectedModelId(selectedModelId) {
         this.configService.update((old) => {
             const nextModel = (old.aiModelSections ?? []).flatMap((section) => section.items).find((model) => model.id === selectedModelId);
-            const availableEffortIds = (nextModel?.reasoningEfforts ?? [])
-                .filter((effort) => effort.isAvailable)
-                .map((effort) => effort.id);
-
-            const currentEffort = old.selectedReasoningEffort;
-            const nextEffort =
-                currentEffort && availableEffortIds.includes(currentEffort) ? currentEffort : (availableEffortIds[0] ?? undefined);
-
             return {
                 ...old,
                 selectedModelId,
-                selectedReasoningEffort: nextEffort,
+                selectedReasoningEffort: resolveReasoningEffort(nextModel, old.selectedReasoningEffort) ?? undefined,
             };
         });
     }
@@ -135,6 +129,31 @@ export class OmnibarService {
                 selectedReasoningEffort,
             };
         });
+    }
+
+    /**
+     * Calls `cb` when the user changes their default model in Duck.ai settings.
+     * @param {() => void} cb
+     * @returns {() => void}
+     */
+    onUserDefaultModelChange(cb) {
+        return this.ntp.messaging.subscribe('omnibar_onUserDefaultModelChange', cb);
+    }
+
+    /**
+     * Reports a model picked in one tab when native leaves the pick to the page.
+     * @param {import('../../types/new-tab.js').SelectModel} params
+     */
+    selectModel(params) {
+        this.ntp.messaging.notify('omnibar_selectModel', params);
+    }
+
+    /**
+     * Reports a reasoning effort picked in one tab when native leaves the pick to the page.
+     * @param {import('../../types/new-tab.js').ReasoningEffort} reasoningEffort
+     */
+    selectReasoningEffort(reasoningEffort) {
+        this.ntp.messaging.notify('omnibar_selectReasoningEffort', { reasoningEffort });
     }
 
     /**
@@ -262,6 +281,21 @@ export class OmnibarService {
         this.ntp.messaging.notify('omnibar_dismissLauncherPromo', {});
     }
 
+    /** @param {PromptSuggestionSet} set */
+    contextualPromptsShown(set) {
+        this.ntp.messaging.notify('omnibar_promptSuggestionsShown', { set });
+    }
+
+    /** @param {{ set: PromptSuggestionSet, id: string }} params */
+    contextualPromptClicked(params) {
+        this.ntp.messaging.notify('omnibar_promptSuggestionClicked', params);
+    }
+
+    /** @param {import('../../types/new-tab.js').AttachmentErrorShown} params */
+    attachmentErrorShown(params) {
+        this.ntp.messaging.notify('omnibar_attachmentErrorShown', params);
+    }
+
     /** @param {'image' | 'file'} kind */
     attachmentPrivacyDisclaimerShown(kind) {
         this.ntp.messaging.notify('omnibar_attachmentPrivacyDisclaimerShown', { kind });
@@ -276,9 +310,10 @@ export class OmnibarService {
      * Notify native when the updated Create Image mode changes.
      * Native owns model selection, persistence, and localized notice copy.
      * @param {boolean} active
+     * @param {string} [modelId] - the model the tab was on, sent when the page keeps the pick
      */
-    setImageGenerationActive(active) {
-        this.ntp.messaging.notify('omnibar_setImageGenerationActive', { active });
+    setImageGenerationActive(active, modelId) {
+        this.ntp.messaging.notify('omnibar_setImageGenerationActive', modelId ? { active, modelId } : { active });
     }
 
     /**
@@ -336,14 +371,20 @@ export class OmnibarService {
         return this.ntp.messaging.request('omnibar_getOpenTabs');
     }
 
+    /** @param {string} data */
+    inspectPdf(data) {
+        if (this.configService.data?.enablePdfInspection !== true) return Promise.resolve(null);
+        return this.ntp.messaging.request('omnibar_inspectPdf', { data });
+    }
+
     /**
-     * Requests extracted page content for a tab; resolves `null` if the tab can't be read.
+     * Requests extracted page content and any failure reason native supplied.
      * @param {string} tabId
-     * @returns {Promise<PageContext | null>}
+     * @returns {Promise<import('../../types/new-tab.js').GetTabContentResponse>}
      */
     async getTabContent(tabId) {
         const response = await this.ntp.messaging.request('omnibar_getTabContent', { tabId });
-        return response?.pageContext ?? null;
+        return { pageContext: response?.pageContext ?? null, ...(response?.error && { error: response.error }) };
     }
 
     /**

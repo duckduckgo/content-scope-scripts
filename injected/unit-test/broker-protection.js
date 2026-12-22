@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { JSDOM } from 'jsdom';
 import { isSameAge } from '../src/features/broker-protection/comparisons/is-same-age.js';
 import { getNicknames, getFullNames, isSameName, getNames } from '../src/features/broker-protection/comparisons/is-same-name.js';
 import { stringToList } from '../src/features/broker-protection/actions/extract.js';
@@ -17,7 +18,7 @@ import {
 } from '../src/features/broker-protection/actions/generators.js';
 import { ProfileHashTransformer } from '../src/features/broker-protection/extractors/profile-url.js';
 import { getComparisonFunction } from '../src/features/broker-protection/actions/click.js';
-import { selectAddress } from '../src/features/broker-protection/actions/fill-form.js';
+import { fillForm, selectAddress } from '../src/features/broker-protection/actions/fill-form.js';
 import { isElementType } from '../src/features/broker-protection/captcha-services/utils/element.js';
 
 describe('Actions', () => {
@@ -692,6 +693,37 @@ describe('Actions', () => {
             it('returns null for an empty or absent address list', () => {
                 expect(selectAddress([], addresses)).toBeNull();
                 expect(selectAddress(undefined, addresses)).toBeNull();
+            });
+        });
+
+        describe('onFill', () => {
+            const { window, Event } = globalThis;
+
+            afterEach(() => {
+                Object.assign(globalThis, { window, Event });
+            });
+
+            it('reports only the fields it filled, not an optional middle name it skipped', () => {
+                const dom = new JSDOM('<form id="f"><input id="first"><input id="middle" value="Q"><input id="last"></form>');
+                globalThis.window = dom.window;
+                globalThis.Event = dom.window.Event;
+                const doc = dom.window.document;
+                const onFill = jasmine.createSpy('onFill');
+                const action = {
+                    id: 'f',
+                    actionType: 'fillForm',
+                    selector: '#f',
+                    elements: [
+                        { type: 'firstName', selector: '#first' },
+                        { type: 'middleName', selector: '#middle' },
+                        { type: 'lastName', selector: '#last' },
+                    ],
+                };
+
+                const response = fillForm(action, { firstName: 'Ann', middleName: '', lastName: 'Lee' }, doc, null, onFill);
+
+                expect('success' in response).toBe(true);
+                expect(onFill.calls.allArgs()).toEqual([[doc.getElementById('first')], [doc.getElementById('last')]]);
             });
         });
     });

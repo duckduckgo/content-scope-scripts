@@ -25,6 +25,8 @@
             }
             /* While the new side is selected, as split-diff views do, the old side can't be. */
             .split-diff .old {
+                /* WebKit only knows the prefixed name. */
+                -webkit-user-select: none;
                 user-select: none;
             }
             .gradient {
@@ -75,6 +77,18 @@
         <dialog id="dialog">
             <p id="in-dialog">Text inside a modal dialog that the toolbar would sit behind.</p>
         </dialog>
+        <p>Paste this prompt: <code id="inline-prompt">Read the release notes, then list each change in one line.</code></p>
+        <p>Then run <code id="inline-code">const total = items.reduce((a, b) => a + b, 0);</code> to sum them.</p>
+        <div style="display: flex">
+            <code id="flex-prompt">Summarize this article in three bullet points.</code>
+            <button type="button">Copy</button>
+        </div>
+        <div><code id="multiline-code" style="white-space: pre">echo hello
+echo world</code></div>
+        <p id="hidden-by-style">
+            Shown<span style="font-size: 1px"> tiny</span> words<span style="display: none"> none secret</span>
+            here<span style="visibility: hidden"> invisible secret</span>.
+        </p>
         <script>
             // A rich-text editor's menu button keeps the selection, as editors do, so the menu can act on it.
             const formatMenu = document.getElementById('format-menu');

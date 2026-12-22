@@ -1,0 +1,178 @@
+.option {
+    &[data-variant="default"] {
+        --backdrop: var(--ds-color-theme-default-light-surface-backdrop);
+        --border: var(--ds-color-theme-default-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-default-light-surface-primary);
+        --secondary: var(--ds-color-theme-default-light-surface-secondary);
+        --accent: var(--ds-color-theme-default-light-accent-primary);
+    }
+    &[data-variant="coolGray"] {
+        --backdrop: var(--ds-color-theme-cool-gray-light-surface-backdrop);
+        --border: var(--ds-color-theme-cool-gray-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-cool-gray-light-surface-primary);
+        --secondary: var(--ds-color-theme-cool-gray-light-surface-secondary);
+        --accent: var(--ds-color-theme-cool-gray-light-accent-primary);
+    }
+    &[data-variant="slateBlue"] {
+        --backdrop: var(--ds-color-theme-slate-blue-light-surface-backdrop);
+        --border: var(--ds-color-theme-slate-blue-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-slate-blue-light-surface-primary);
+        --secondary: var(--ds-color-theme-slate-blue-light-surface-secondary);
+        --accent: var(--ds-color-theme-slate-blue-light-accent-primary);
+    }
+    &[data-variant="green"] {
+        --backdrop: var(--ds-color-theme-green-light-surface-backdrop);
+        --border: var(--ds-color-theme-green-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-green-light-surface-primary);
+        --secondary: var(--ds-color-theme-green-light-surface-secondary);
+        --accent: var(--ds-color-theme-green-light-accent-primary);
+    }
+    &[data-variant="violet"] {
+        --backdrop: var(--ds-color-theme-violet-light-surface-backdrop);
+        --border: var(--ds-color-theme-violet-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-violet-light-surface-primary);
+        --secondary: var(--ds-color-theme-violet-light-surface-secondary);
+        --accent: var(--ds-color-theme-violet-light-accent-primary);
+    }
+    &[data-variant="rose"] {
+        --backdrop: var(--ds-color-theme-rose-light-surface-backdrop);
+        --border: var(--ds-color-theme-rose-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-rose-light-surface-primary);
+        --secondary: var(--ds-color-theme-rose-light-surface-secondary);
+        --accent: var(--ds-color-theme-rose-light-accent-primary);
+    }
+    &[data-variant="orange"] {
+        --backdrop: var(--ds-color-theme-orange-light-surface-backdrop);
+        --border: var(--ds-color-theme-orange-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-orange-light-surface-primary);
+        --secondary: var(--ds-color-theme-orange-light-surface-secondary);
+        --accent: var(--ds-color-theme-orange-light-accent-primary);
+    }
+    &[data-variant="desert"] {
+        --backdrop: var(--ds-color-theme-desert-light-surface-backdrop);
+        --border: var(--ds-color-theme-desert-light-surface-decoration-primary);
+        --primary: var(--ds-color-theme-desert-light-surface-primary);
+        --secondary: var(--ds-color-theme-desert-light-surface-secondary);
+        --accent: var(--ds-color-theme-desert-light-accent-primary);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        &[data-variant="default"] {
+            --backdrop: var(--ds-color-theme-default-dark-surface-backdrop);
+            --border: var(--ds-color-theme-default-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-default-dark-surface-primary);
+            --secondary: var(--ds-color-theme-default-dark-surface-secondary);
+            --accent: var(--ds-color-theme-default-dark-accent-primary);
+        }
+        &[data-variant="coolGray"] {
+            --backdrop: var(--ds-color-theme-cool-gray-dark-surface-backdrop);
+            --border: var(--ds-color-theme-cool-gray-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-cool-gray-dark-surface-primary);
+            --secondary: var(--ds-color-theme-cool-gray-dark-surface-secondary);
+            --accent: var(--ds-color-theme-cool-gray-dark-accent-primary);
+        }
+        &[data-variant="slateBlue"] {
+            --backdrop: var(--ds-color-theme-slate-blue-dark-surface-backdrop);
+            --border: var(--ds-color-theme-slate-blue-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-slate-blue-dark-surface-primary);
+            --secondary: var(--ds-color-theme-slate-blue-dark-surface-secondary);
+            --accent: var(--ds-color-theme-slate-blue-dark-accent-primary);
+        }
+        &[data-variant="green"] {
+            --backdrop: var(--ds-color-theme-green-dark-surface-backdrop);
+            --border: var(--ds-color-theme-green-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-green-dark-surface-primary);
+            --secondary: var(--ds-color-theme-green-dark-surface-secondary);
+            --accent: var(--ds-color-theme-green-dark-accent-primary);
+        }
+        &[data-variant="violet"] {
+            --backdrop: var(--ds-color-theme-violet-dark-surface-backdrop);
+            --border: var(--ds-color-theme-violet-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-violet-dark-surface-primary);
+            --secondary: var(--ds-color-theme-violet-dark-surface-secondary);
+            --accent: var(--ds-color-theme-violet-dark-accent-primary);
+        }
+        &[data-variant="rose"] {
+            --backdrop: var(--ds-color-theme-rose-dark-surface-backdrop);
+            --border: var(--ds-color-theme-rose-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-rose-dark-surface-primary);
+            --secondary: var(--ds-color-theme-rose-dark-surface-secondary);
+            --accent: var(--ds-color-theme-rose-dark-accent-primary);
+        }
+        &[data-variant="orange"] {
+            --backdrop: var(--ds-color-theme-orange-dark-surface-backdrop);
+            --border: var(--ds-color-theme-orange-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-orange-dark-surface-primary);
+            --secondary: var(--ds-color-theme-orange-dark-surface-secondary);
+            --accent: var(--ds-color-theme-orange-dark-accent-primary);
+        }
+        &[data-variant="desert"] {
+            --backdrop: var(--ds-color-theme-desert-dark-surface-backdrop);
+            --border: var(--ds-color-theme-desert-dark-surface-decoration-primary);
+            --primary: var(--ds-color-theme-desert-dark-surface-primary);
+            --secondary: var(--ds-color-theme-desert-dark-surface-secondary);
+            --accent: var(--ds-color-theme-desert-dark-accent-primary);
+        }
+    }
+}
+
+.group {
+    display: flex;
+    justify-content: space-between;
+    margin-block: -3px 4px; /* Figma: 20px from the title text and 20px to the buttons */
+    padding-left: var(--sp-10); /* 40px = icon 24 + gap 16, lines up with the buttons */
+}
+
+.option {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--backdrop);
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ds-accent-primary);
+        outline-offset: 3px;
+    }
+
+    &[aria-checked="true"]::after {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        border: 2px solid var(--accent);
+        border-radius: 13px;
+        pointer-events: none;
+    }
+}
+
+.primary {
+    position: absolute;
+    inset: 7px -1px -1px;
+    border-radius: 10px;
+    background: var(--primary);
+    overflow: hidden;
+}
+
+.secondary {
+    position: absolute;
+    inset: 10px 0 0;
+    background: var(--secondary);
+}
+
+.accent {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    width: 18px;
+    height: 7px;
+    border-radius: 6px;
+    background: var(--accent);
+    transform: translateX(-50%);
+}

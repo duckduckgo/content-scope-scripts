@@ -9,22 +9,29 @@ import { sameCityState } from '../comparisons/address.js';
  * @param {Record<string, any>} userData
  * @param {Document | HTMLElement} root
  * @param {Record<string, any> | null} [userProfile]
+ * @param {(element: HTMLElement) => void} [onFill]
  * @return {import('../types.js').ActionResponse}
  */
-export function fillForm(action, userData, root = document, userProfile = null) {
+export function fillForm(action, userData, root = document, userProfile = null, onFill) {
     const form = getElement(root, action.selector);
-    if (!form) return new ErrorResponse({ actionID: action.id, message: 'missing form' });
-    if (!userData) return new ErrorResponse({ actionID: action.id, message: 'user data was absent' });
+    if (!form) {
+        return new ErrorResponse({ actionID: action.id, message: 'missing form' });
+    }
+    if (!userData) {
+        return new ErrorResponse({ actionID: action.id, message: 'user data was absent' });
+    }
 
     // ensure the element is in the current viewport
     form.scrollIntoView?.();
 
-    const results = fillMany(form, action.elements, userData, userProfile);
+    const results = fillMany(form, action.elements, userData, userProfile, onFill);
 
     const errors = results
         .filter((x) => x.result === false)
         .map((x) => {
-            if ('error' in x) return x.error;
+            if ('error' in x) {
+                return x.error;
+            }
             return 'unknown error';
         });
 
@@ -41,9 +48,10 @@ export function fillForm(action, userData, root = document, userProfile = null) 
  * @param {{selector: string; type: string; min?: string; max?: string; format?: string;}[]} elements
  * @param {Record<string, any>} data
  * @param {Record<string, any> | null} [userProfile]
+ * @param {(element: HTMLElement) => void} [onFill]
  * @return {({result: true} | {result: false; error: string})[]}
  */
-export function fillMany(root, elements, data, userProfile = null) {
+export function fillMany(root, elements, data, userProfile = null, onFill) {
     const results = [];
 
     /** @type {Record<string, any> | null} */
@@ -161,6 +169,10 @@ export function fillMany(root, elements, data, userProfile = null) {
                 continue;
             }
             results.push(setValueForInput(inputElem, value));
+        }
+
+        if (results[results.length - 1]?.result === true) {
+            onFill?.(inputElem);
         }
     }
 
