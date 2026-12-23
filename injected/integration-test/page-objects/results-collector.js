@@ -58,6 +58,8 @@ export class ResultsCollector {
     /** @type {string[]} domains the user has switched protections off for */
     #userUnprotectedDomains = [];
     #coverageStarted = false;
+    /** @type {Awaited<ReturnType<import('@playwright/test').Page['addInitScript']>> | undefined} */
+    #injectedScript;
 
     /**
      * @param {import('@playwright/test').Page} page
@@ -281,7 +283,7 @@ export class ResultsCollector {
 
         if (params.waitForDocumentElement) {
             // Playwright runs before the XML root exists; WKUserScript document-start injection sees it already.
-            await this.page.addInitScript(`(() => {
+            this.#injectedScript = await this.page.addInitScript(`(() => {
                 const run = () => { ${injectedJS} };
                 if (document.documentElement) {
                     run();
@@ -296,8 +298,16 @@ export class ResultsCollector {
                 observer.observe(document, { childList: true });
             })();`);
         } else {
-            await this.page.addInitScript(injectedJS);
+            this.#injectedScript = await this.page.addInitScript(injectedJS);
         }
+    }
+
+    /**
+     * Stops injecting C-S-S into documents that load from now on, as when native code replaces its
+     * user scripts. Documents already loaded keep the scripts they ran.
+     */
+    async removeInjectedScript() {
+        await this.#injectedScript?.dispose();
     }
 
     /**
