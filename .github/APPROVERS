@@ -1,0 +1,64 @@
+# Who can approve which files.
+#
+# CODEOWNERS makes @daxtheduck the only code owner for these paths, so GitHub never requests a whole team.
+# .github/workflows/approvers.yml reads this file instead: when someone listed here approves, dax approves on
+# their behalf, and when nobody has, dax requests one reviewer.
+#
+# Same syntax as CODEOWNERS: the last matching line wins, and any one owner on that line can approve.
+# An approval counts until that person requests changes or it is dismissed, as GitHub counts code owner approvals here.
+# dax also waits for an approval that passes review_validation, from a member of a team in .github/REQUIRED_TEAMS,
+# so approving through dax never lets anyone merge a PR they could not merge before.
+# @daxtheduck on a line means an approval dax gives with no human, such as dependabot-auto-merge.yml's, stands.
+# Never requested: anyone in the REVIEWER_DENY_LIST Actions variable. They can still approve.
+# PRs from forks are not supported: dax never approves or requests reviewers for them.
+#
+# Keep in step with /CODEOWNERS: every path that names only @daxtheduck there needs a line here, in the same order.
+# Paths with human code owners there, such as .github/, never reach this file.
+
+# Feature owners
+injected/src/features/fingerprinting-* @duckduckgo/content-scope-scripts-owners @jonathanKingston @englehardt
+injected/src/canvas.js @duckduckgo/content-scope-scripts-owners @jonathanKingston @englehardt
+injected/src/features/element-hiding.js @duckduckgo/content-scope-scripts-owners @jonathanKingston @dharb
+injected/src/features/click-to-load.js @duckduckgo/content-scope-scripts-owners @kzar @ladamski @franfaccin @jonathanKingston @shakyShane
+injected/src/features/click-to-load/ @duckduckgo/content-scope-scripts-owners @kzar @ladamski @franfaccin @jonathanKingston @shakyShane
+injected/src/locales/click-to-load/ @duckduckgo/content-scope-scripts-owners @kzar @ladamski @franfaccin @jonathanKingston @shakyShane
+injected/src/features/autofill-import.js @duckduckgo/content-scope-scripts-owners @dbajpeyi
+injected/src/features/page-context.js @duckduckgo/content-scope-scripts-owners @noisysocks
+injected/src/features/web-detection.js @duckduckgo/content-scope-scripts-owners @jdorweiler @GuiltyDolphin
+injected/src/features/web-detection/ @duckduckgo/content-scope-scripts-owners @jdorweiler @GuiltyDolphin
+injected/src/detectors/ @duckduckgo/content-scope-scripts-owners @jdorweiler @GuiltyDolphin
+
+# Broker protection
+injected/src/features/broker-protection.js @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+injected/src/features/broker-protection/ @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+injected/integration-test/page-objects/broker-protection.js @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+injected/integration-test/broker-protection-tests/ @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+injected/integration-test/mocks/broker-protection/ @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+injected/integration-test/test-pages/broker-protection/ @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+injected/unit-test/broker-protection* @duckduckgo/content-scope-scripts-owners @duckduckgo/injected-broker-protection
+
+# Platform owners
+injected/src/features.js @duckduckgo/content-scope-scripts-owners @duckduckgo/apple-devs @duckduckgo/android-devs @duckduckgo/team-windows-development @duckduckgo/extension-owners
+Sources/ @duckduckgo/content-scope-scripts-owners @duckduckgo/apple-devs
+injected/entry-points/android.js @duckduckgo/content-scope-scripts-owners @duckduckgo/android-devs
+injected/entry-points/extension-mv3.js @duckduckgo/content-scope-scripts-owners @duckduckgo/extension-owners
+injected/entry-points/windows.js @duckduckgo/content-scope-scripts-owners @duckduckgo/team-windows-development
+
+# Others
+types-generator/ @duckduckgo/content-scope-scripts-owners @shakyShane
+
+# Core high risk
+injected/src/features/api-manipulation.js @duckduckgo/content-scope-scripts-owners
+injected/src/features/exception-handler.js @duckduckgo/content-scope-scripts-owners
+injected/src/features/gpc.js @duckduckgo/content-scope-scripts-owners
+injected/src/features/performance-metrics.js @duckduckgo/content-scope-scripts-owners
+injected/src/features/web-interference-detection.js @duckduckgo/content-scope-scripts-owners @jdorweiler @GuiltyDolphin
+injected/src/features/web-telemetry.js @duckduckgo/content-scope-scripts-owners
+injected/src/detectors/detections/bot-detection.js @duckduckgo/content-scope-scripts-owners
+injected/src/detectors/detections/youtube-ad-detection.js @duckduckgo/content-scope-scripts-owners
+injected/src/detectors/utils/detection-utils.js @duckduckgo/content-scope-scripts-owners
+injected/src/navigator-global.js @duckduckgo/content-scope-scripts-owners
+
+# Dependabot updates, which dependabot-auto-merge.yml approves as dax
+package.json @duckduckgo/content-scope-scripts-owners @daxtheduck
+package-lock.json @duckduckgo/content-scope-scripts-owners @daxtheduck
