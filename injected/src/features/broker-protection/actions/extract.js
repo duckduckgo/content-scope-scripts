@@ -168,7 +168,9 @@ export async function extract(action, userData, root = document) {
  * @return {ElementLike[]}
  */
 function select(root, selector, all = false) {
-    if (!selector) return [];
+    if (!selector) {
+        return [];
+    }
     const node = /** @type {HTMLElement} */ (root);
     return all ? cleanArray(getElements(node, selector)) : cleanArray(getElement(node, selector) || getElementMatches(node, selector));
 }
@@ -269,11 +271,17 @@ export function createProfile(select, root, profileSpec) {
         }
         // Unknown field: fall back to a generic text extraction into `extras`. `extras` itself is a
         // reserved key, and a `null` (or non-object) spec keeps its "disabled" meaning.
-        if (field === 'extras' || fieldSpec === null || typeof fieldSpec !== 'object') continue;
+        if (field === 'extras' || fieldSpec === null || typeof fieldSpec !== 'object') {
+            continue;
+        }
         const value = extractExtra(select, root, fieldSpec);
-        if (value) extras[field] = value;
+        if (value) {
+            extras[field] = value;
+        }
     }
-    if (Object.keys(extras).length > 0) output.extras = extras;
+    if (Object.keys(extras).length > 0) {
+        output.extras = extras;
+    }
     return output;
 }
 
@@ -438,7 +446,9 @@ export function aggregateFields(profile) {
         relatives,
         ...profile.profileUrl,
     };
-    if (hasExtras(profile)) output.extras = profile.extras;
+    if (hasExtras(profile)) {
+        output.extras = profile.extras;
+    }
     return output;
 }
 
@@ -494,7 +504,9 @@ export function parseRegexFromString(value) {
 function splitOnce(value, matcher, keep) {
     if (matcher instanceof RegExp) {
         const match = value.match(matcher);
-        if (!match || match.index === undefined) return undefined;
+        if (!match || match.index === undefined) {
+            return undefined;
+        }
         return keep === 'after' ? value.slice(match.index + match[0].length) : value.slice(0, match.index);
     }
     return keep === 'after' ? value.split(matcher)[1] : value.split(matcher)[0];

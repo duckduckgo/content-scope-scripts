@@ -17,7 +17,9 @@ export function extractProfileUrl(select, root, spec) {
     const rawUrl =
         spec.source === 'pageUrl' ? firstString(cleanArray(globalThis.location.href)) : firstString(profileUrlStrings(select, root, spec));
 
-    if (!rawUrl) return null;
+    if (!rawUrl) {
+        return null;
+    }
 
     const url = parseProfileUrl(rawUrl);
     const profileUrl = url?.href ?? rawUrl;
@@ -92,7 +94,9 @@ function parseProfileUrl(profileUrl) {
  * @return {string | null} the parsed id, or `null` to fall back to the profile URL
  */
 function getIdFromProfileUrl(url, identifierType, identifier) {
-    if (!url) return null;
+    if (!url) {
+        return null;
+    }
 
     if (identifierType === 'param' && url.searchParams.has(identifier)) {
         return url.searchParams.get(identifier) || null;
@@ -135,14 +139,18 @@ export class ProfileHashTransformer {
  * @return {Record<string, any>}
  */
 export function omitExtrasForHash({ extras, ...profile }) {
-    if (!Array.isArray(profile.addresses)) return profile;
+    if (!Array.isArray(profile.addresses)) {
+        return profile;
+    }
 
     const seen = new Set();
     const addresses = profile.addresses
         .map(({ extras, ...address }) => address)
         .filter((address) => {
             const cityState = `${address.city},${address.state}`;
-            if (seen.has(cityState)) return false;
+            if (seen.has(cityState)) {
+                return false;
+            }
             seen.add(cityState);
             return true;
         });

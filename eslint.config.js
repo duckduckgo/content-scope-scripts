@@ -86,6 +86,12 @@ export default tseslint.config(
         },
     },
     {
+        files: ['injected/src/features/broker-protection.js', 'injected/src/features/broker-protection/**/*.{js,jsx,ts,tsx}'],
+        rules: {
+            curly: 'error',
+        },
+    },
+    {
         files: ['special-pages/**/*.{js,jsx,ts,tsx}'],
         plugins: { 'react-hooks': reactHooks },
         rules: {
