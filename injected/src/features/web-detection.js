@@ -64,6 +64,10 @@ export default class WebDetection extends ContentFeature {
 
     _exposedMethods = this._declareExposedMethods(['runDetectors', 'getBreakageReportData']);
 
+    // init() can capture more native getters and methods, so it starts with the features that replace
+    // them, ahead of them in list order
+    initImmediately = true;
+
     /**
      * Parse the detectors when the injected config has them. `webDetection` loads before every feature
      * but `cookie`, so the reader captures native getters and methods before any feature or page script
