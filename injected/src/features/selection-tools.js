@@ -2,6 +2,7 @@ import ContentFeature from '../content-feature.js';
 import { isBeingFramed } from '../utils.js';
 import { classify } from './selection-tools/classify.js';
 import {
+    editorOffsets,
     isEditingFocused,
     isInCodeBlock,
     isInTopLayer,
@@ -37,6 +38,18 @@ export default class SelectionTools extends ContentFeature {
 
     /** @type {{ ends: unknown[], selected: boolean } | null} the selection when the primary button went down, and whether it changed */
     _press = null;
+
+    /** Tells native whether a report is the selection it was last told about, reported again, or another one. */
+    _selectionId = 0;
+
+    /** @type {unknown[] | null} where the selection was when last reported, kept after it's cleared */
+    _reportedEnds = null;
+
+    /** @type {unknown[] | null} editorOffsets of _reportedEnds, taken while its nodes were in the editor */
+    _reportedOffsets = null;
+
+    /** The selection has left _reportedEnds since, even if it's back: collapsing and selecting the same text selects it again. */
+    _selectionLeft = false;
 
     /** Select-all went down and no key has come up since. */
     _selectAllDown = false;
@@ -75,9 +88,11 @@ export default class SelectionTools extends ContentFeature {
         switch (event.type) {
             case 'mousedown': {
                 const { button } = /** @type {MouseEvent} */ (event);
+                const ends = selectionEnds();
+                this._noteSelectionLeft(ends);
                 // A right-click opens the context menu on the selection rather than replacing it.
                 if (button !== 2) this._clear();
-                if (button === 0) this._press = { ends: selectionEnds(), selected: false };
+                if (button === 0) this._press = { ends, selected: false };
                 break;
             }
             case 'mouseup': {
@@ -110,13 +125,17 @@ export default class SelectionTools extends ContentFeature {
             case 'contextmenu':
                 this._contextMenu();
                 break;
-            case 'selectionchange':
+            case 'selectionchange': {
+                const ends = selectionEnds();
                 // A drag that ends on the selection it started from, such as reselecting the same text, still selected it.
-                if (this._press && !this._press.selected && !sameEnds(selectionEnds(), this._press.ends)) this._press.selected = true;
+                if (this._press && !this._press.selected && !sameEnds(ends, this._press.ends)) this._press.selected = true;
+                this._noteSelectionLeft(ends);
                 if (this._reported && isSelectionCollapsed()) this._clear();
                 break;
+            }
             case 'keydown': {
                 const key = /** @type {KeyboardEvent} */ (event);
+                this._noteSelectionLeft(selectionEnds());
                 if (key.key === 'Escape') this._clear();
                 if (isSelectAll(key)) this._selectAllDown = true;
                 break;
@@ -142,9 +161,9 @@ export default class SelectionTools extends ContentFeature {
             return;
         }
         if (!hasUserActivation()) return;
-        // Sent again for a selection native was already told about: native drops repeats.
+        // Sent again for a selection native was already told about, with the same id.
         this._reported = snapshot;
-        this.notify('selectionChanged', { ...describe(snapshot), ...geometryOf(snapshot) });
+        this.notify('selectionChanged', { ...describe(snapshot), ...geometryOf(snapshot), selectionId: this._nextSelectionId() });
         this.addDebugFlag();
     }
 
@@ -166,8 +185,43 @@ export default class SelectionTools extends ContentFeature {
         this.notify('contextMenuOpened', {
             ...describe(snapshot),
             selectedTextKey: selectedTextKey(snapshot.browserText),
-            ...(toolbar ? geometryOf(snapshot) : {}),
+            ...(toolbar ? { ...geometryOf(snapshot), selectionId: this._nextSelectionId() } : {}),
         });
+    }
+
+    /**
+     * Notes that the selection left where it was last reported. Checked as input arrives as well as on selectionchange,
+     * which engines fire once for a collapse and a reselect that come together, as in a double-click on the selected word.
+     * @param {unknown[]} ends
+     */
+    _noteSelectionLeft(ends) {
+        // Once left, checking again could only cost a walk over the editor's text.
+        if (this._reportedEnds && !this._selectionLeft && !this._isReported(ends, this._reportedEnds)) this._selectionLeft = true;
+    }
+
+    /**
+     * The id for reporting the selection now: a new one unless the selection is where it was last reported and hasn't
+     * left since.
+     */
+    _nextSelectionId() {
+        const ends = selectionEnds();
+        if (this._selectionLeft || !this._reportedEnds || !this._isReported(ends, this._reportedEnds)) this._selectionId++;
+        this._reportedEnds = ends;
+        this._reportedOffsets = editorOffsets(ends);
+        this._selectionLeft = false;
+        return this._selectionId;
+    }
+
+    /**
+     * Whether the selection is where it was last reported: at the same ends, or over the same characters of the same
+     * editor, as after the editor's Bold button rewraps the selected text in new nodes.
+     * @param {unknown[]} ends
+     * @param {unknown[]} reportedEnds
+     */
+    _isReported(ends, reportedEnds) {
+        if (sameEnds(ends, reportedEnds)) return true;
+        const offsets = this._reportedOffsets && editorOffsets(ends);
+        return offsets !== null && this._reportedOffsets !== null && sameEnds(offsets, this._reportedOffsets);
     }
 
     /**
