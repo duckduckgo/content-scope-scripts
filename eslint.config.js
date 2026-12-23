@@ -63,6 +63,12 @@ export default tseslint.config(
                     vars: 'all',
                 },
             ],
+
+            // Enabled by @duckduckgo/eslint-config v0.4.0; existing code needs a cleanup pass before these can be turned on.
+            'no-useless-assignment': 'off',
+            'no-unassigned-vars': 'off',
+            'n/no-callback-literal': 'off',
+            'preserve-caught-error': 'off',
         },
     },
     {
