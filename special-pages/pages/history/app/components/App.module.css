@@ -83,6 +83,8 @@ body {
     .customScroller {
         overflow-y: auto;
         scrollbar-gutter: stable;
+        /* scrollbar-width only accepts auto, thin or none, so this length is ignored by the browser */
+        /* stylelint-disable-next-line declaration-property-value-no-unknown */
         scrollbar-width: var(--scrollbar-width);
         scrollbar-color: var(--history-scrollbar-controls-color) var(--history-background-color);
     }
