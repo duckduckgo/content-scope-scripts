@@ -16,6 +16,8 @@ const backgroundForStep = {
     getStarted: 'background-01',
     downloadReason: 'background-02',
     makeDefaultSingle: 'background-01',
+    aiSearchSettings: 'background-02',
+    adBlocking: 'background-02',
     systemSettings: 'background-02',
     duckPlayerSingle: 'background-02',
     customize: 'background-03',

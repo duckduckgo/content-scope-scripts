@@ -35,6 +35,8 @@ import { useContext } from 'preact/hooks';
  *   | SearchOrChatStep
  *   | TopSitesPickerStep
  *   | DownloadReasonStep
+ *   | AISearchSettingsStep
+ *   | AdBlockingStep
  * } Step
  * @typedef {Record<Step['id'], Step>} StepDefinitions
  * @typedef {{ kind: 'info'; id: 'welcome' }} WelcomeStep
@@ -48,6 +50,8 @@ import { useContext } from 'preact/hooks';
  * @typedef {{ kind: 'info'; id: 'searchOrChat' }} SearchOrChatStep
  * @typedef {{ kind: 'info'; id: 'topSitesPicker'; sites: TopSitesPickerSite[]; existingFavorites: string[] }} TopSitesPickerStep
  * @typedef {{ kind: 'info'; id: 'downloadReason' }} DownloadReasonStep
+ * @typedef {{ kind: 'info'; id: 'aiSearchSettings' }} AISearchSettingsStep
+ * @typedef {{ kind: 'info'; id: 'adBlocking' }} AdBlockingStep
  * @typedef {import('../types/onboarding.ts').TopSitesPickerSite} TopSitesPickerSite
  * @typedef {import('../types/onboarding.ts').DownloadReason} DownloadReason
  */
@@ -59,6 +63,8 @@ export const EVERY_PAGE_ID = [
     'downloadReason',
     'systemSettings',
     'makeDefaultSingle',
+    'aiSearchSettings',
+    'adBlocking',
     'duckPlayerSingle',
     'customize',
     'topSitesPicker',
@@ -75,6 +81,8 @@ export const STEPS_ORDER = [
     'getStarted',
     'downloadReason',
     'makeDefaultSingle',
+    'aiSearchSettings',
+    'adBlocking',
     'systemSettings',
     'duckPlayerSingle',
     'customize',
@@ -87,7 +95,7 @@ export const STEPS_ORDER = [
 export const THEME_VARIANTS = ['default', 'coolGray', 'slateBlue', 'green', 'violet', 'rose', 'orange', 'desert'];
 
 /** @type {Step['id'][]} */
-const OPT_IN_STEPS = ['downloadReason', 'topSitesPicker', 'searchOrChat'];
+const OPT_IN_STEPS = ['downloadReason', 'aiSearchSettings', 'adBlocking', 'topSitesPicker', 'searchOrChat'];
 
 /**
  * Today's onboarding. Used when native doesn't send `steps`, so it never includes steps a client must opt into.
@@ -150,7 +158,8 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  *   | SetOnboardingInstallOptionsEvent
  *   | SubmitQueryEvent
  *   | AddFavoritesEvent
- *   | PreviewThemeEvent} GlobalEvents
+ *   | PreviewThemeEvent
+ *   | SetSettingEvent} GlobalEvents
  *  All the events that the UI can dispatch
  * @typedef {{ kind: "enqueue-next"; }} NextEvent
  * @typedef {{ kind: "advance" }} AdvanceEvent
@@ -173,6 +182,8 @@ export const ORDER_V4 = STEPS_ORDER.filter((id) => !OPT_IN_STEPS.includes(id));
  * @typedef {{ kind: "submit-query"; params: SubmitQueryParams }} SubmitQueryEvent
  * @typedef {{ kind: "add-favorites"; params: AddFavoritesParams }} AddFavoritesEvent
  * @typedef {{ kind: "preview-theme"; themeVariant: ThemeVariant }} PreviewThemeEvent
+ * @typedef {{ kind: "set-setting"; method: SettingMethod; enabled: boolean }} SetSettingEvent - a toggle that native applies at once
+ * @typedef {'setSearchAssist' | 'setHideAIImages' | 'setAdBlocking' | 'setCookiePopUpProtection' | 'setAcceptSomeCookies'} SettingMethod
  */
 
 /**

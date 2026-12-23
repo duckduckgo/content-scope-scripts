@@ -13,6 +13,8 @@ import { DockInstructionsContent } from '../components/DockInstructionsContent';
 import { SearchOrChatContent } from '../components/SearchOrChatContent';
 import { TopSitesPickerContent } from '../components/TopSitesPickerContent';
 import { DownloadReasonContent } from '../components/DownloadReasonContent';
+import { ToggleListContent } from '../components/ToggleListContent';
+import { AD_BLOCKING_DEFAULTS, AI_SEARCH_SETTINGS_DEFAULTS } from '../../step-requests.js';
 
 /**
  * This sets up individual steps in the v4 (bubbles) version of onboarding
@@ -50,6 +52,87 @@ export const stepsConfig = {
             bottomBubble: {
                 content: (
                     <MakeDefaultContent advance={enqueueNext} onTitleComplete={onTitleComplete} updateSystemValue={updateSystemValue} />
+                ),
+            },
+            showProgress: true,
+        };
+    },
+    // Starts from native's answer to requestAISearchSettings. Outside the segmented flow there's no request, so the defaults show.
+    aiSearchSettings: ({ t, globalState, enqueueNext, onTitleComplete, setSetting }) => {
+        const values = globalState.stepData.aiSearchSettings ?? AI_SEARCH_SETTINGS_DEFAULTS;
+        return {
+            topBubble: {
+                content: <StepHeader title={t('aiSearchSettings_title')} onTitleComplete={onTitleComplete} />,
+                tail: 'right',
+            },
+            bottomBubble: {
+                content: (
+                    <ToggleListContent
+                        advance={enqueueNext}
+                        rows={[
+                            {
+                                id: 'searchAssist',
+                                icon: 'v4/search-assist.svg',
+                                title: t('aiSearchSettings_searchAssist_title'),
+                                subtitle: t('aiSearchSettings_searchAssist_subtitle'),
+                                initial: values.searchAssist,
+                                onChange: (enabled) => setSetting('setSearchAssist', enabled),
+                            },
+                            {
+                                id: 'hideAIImages',
+                                icon: 'v4/hide-ai-images.svg',
+                                title: t('aiSearchSettings_hideAIImages_title'),
+                                subtitle: t('aiSearchSettings_hideAIImages_subtitle'),
+                                initial: values.hideAIImages,
+                                onChange: (enabled) => setSetting('setHideAIImages', enabled),
+                            },
+                        ]}
+                    />
+                ),
+            },
+            showProgress: true,
+        };
+    },
+    // Starts from native's answer to requestAdBlockingSettings, like aiSearchSettings.
+    adBlocking: ({ t, globalState, enqueueNext, onTitleComplete, setSetting }) => {
+        const values = globalState.stepData.adBlocking ?? AD_BLOCKING_DEFAULTS;
+        return {
+            topBubble: {
+                content: <StepHeader title={t('adBlocking_title')} onTitleComplete={onTitleComplete} />,
+                tail: 'right',
+            },
+            bottomBubble: {
+                content: (
+                    <ToggleListContent
+                        advance={enqueueNext}
+                        footnote={t('adBlocking_footnote')}
+                        rows={[
+                            {
+                                id: 'youTubeAdBlocking',
+                                icon: 'v4/youtube-ad-blocking.svg',
+                                title: t('adBlocking_youTubeAdBlocking_title'),
+                                initial: values.youTubeAdBlocking,
+                                onChange: (enabled) => setSetting('setAdBlocking', enabled),
+                            },
+                            {
+                                id: 'cookiePopUpProtection',
+                                icon: 'v4/cookie-reject.svg',
+                                title: t('adBlocking_cookiePopUpProtection_title'),
+                                subtitle: t('adBlocking_cookiePopUpProtection_subtitle'),
+                                initial: values.cookiePopUpProtection,
+                                onChange: (enabled) => setSetting('setCookiePopUpProtection', enabled),
+                            },
+                            {
+                                id: 'acceptSomeCookies',
+                                icon: 'v4/cookie-accept.svg',
+                                title: t('adBlocking_acceptSomeCookies_title'),
+                                subtitle: t('adBlocking_acceptSomeCookies_subtitle'),
+                                initial: values.acceptSomeCookies,
+                                dependsOn: 'cookiePopUpProtection',
+                                onChange: (enabled) => setSetting('setAcceptSomeCookies', enabled),
+                            },
+                        ]}
+                    />
                 ),
             },
             showProgress: true,
@@ -252,6 +335,14 @@ export const stepDefinitions = {
     },
     downloadReason: {
         id: 'downloadReason',
+        kind: 'info',
+    },
+    aiSearchSettings: {
+        id: 'aiSearchSettings',
+        kind: 'info',
+    },
+    adBlocking: {
+        id: 'adBlocking',
         kind: 'info',
     },
     topSitesPicker: {

@@ -249,6 +249,42 @@ export class OnboardingPage {
     }
 
     /**
+     * Sent when the user toggles Search Assist on the aiSearchSettings step.
+     *
+     * @param {import('../types/onboarding.ts').SystemValue} params
+     */
+    setSearchAssist(params) {
+        this.messaging.notify('setSearchAssist', params);
+    }
+
+    /**
+     * Sent when the user toggles hiding AI-generated images on the aiSearchSettings step.
+     *
+     * @param {import('../types/onboarding.ts').SystemValue} params
+     */
+    setHideAIImages(params) {
+        this.messaging.notify('setHideAIImages', params);
+    }
+
+    /**
+     * Sent when the user toggles rejecting optional cookies on the adBlocking step.
+     *
+     * @param {import('../types/onboarding.ts').SystemValue} params
+     */
+    setCookiePopUpProtection(params) {
+        this.messaging.notify('setCookiePopUpProtection', params);
+    }
+
+    /**
+     * Sent when the user toggles accepting some cookies on the adBlocking step.
+     *
+     * @param {import('../types/onboarding.ts').SystemValue} params
+     */
+    setAcceptSomeCookies(params) {
+        this.messaging.notify('setAcceptSomeCookies', params);
+    }
+
+    /**
      * Sent when the user selects their Address Bar Mode preference -- Search only or Search & Duck.ai
      *
      * @param {import('../types/onboarding.ts').SystemValue} params

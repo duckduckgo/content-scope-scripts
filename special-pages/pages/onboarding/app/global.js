@@ -364,6 +364,9 @@ export function GlobalProvider({
             if (msg.kind === 'preview-theme') {
                 messaging.setThemeVariant({ themeVariant: msg.themeVariant });
             }
+            if (msg.kind === 'set-setting') {
+                messaging[msg.method]({ enabled: msg.enabled });
+            }
             if (msg.kind === 'request-chrome-extension') {
                 messaging.requestChromeExtensionInstall();
             }
