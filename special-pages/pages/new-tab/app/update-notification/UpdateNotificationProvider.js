@@ -73,7 +73,7 @@ function UpdateNotificationWithInitial({ updateNotification, children }) {
 
 /**
  * @param {UpdateNotificationData} initial
- * @return {import("preact").RefObject<UpdateNotificationService>}
+ * @return {import("preact").RefObject<UpdateNotificationService | null>}
  */
 export function useService(initial) {
     const service = useRef(/** @type {UpdateNotificationService|null} */ (null));

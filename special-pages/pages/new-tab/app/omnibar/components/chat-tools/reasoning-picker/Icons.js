@@ -1,7 +1,7 @@
 import { h } from 'preact';
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function FastReasoningIcon(props) {
     return (
@@ -15,7 +15,7 @@ export function FastReasoningIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ReasoningEffortIcon(props) {
     return (
@@ -29,7 +29,7 @@ export function ReasoningEffortIcon(props) {
 }
 
 /**
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ExtendedReasoningIcon(props) {
     return (

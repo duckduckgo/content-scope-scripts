@@ -2,7 +2,7 @@ import { h } from 'preact';
 
 /**
  * From DesignResourcesKit Search-Find-16.svg (NTP rebrand).
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function SearchFind(props) {
     return (

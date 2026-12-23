@@ -26,7 +26,7 @@ import { useEnv } from '../../../../../shared/components/EnvironmentProvider';
  * @template {HTMLElement} [T=HTMLElement]
  * @param {boolean} show
  * @param {ExitConfig} exitConfig
- * @returns {[import('preact').RefObject<T>, boolean]}
+ * @returns {[import('preact').RefObject<T | null>, boolean]}
  */
 export function usePresence(show, exitConfig) {
     const ref = useRef(/** @type {T|null} */ (null));

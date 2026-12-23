@@ -14,7 +14,7 @@ import styles from './ReasoningPicker.module.css';
 /**
  * @typedef {import('../../../../../types/new-tab.js').ReasoningEffort} ReasoningEffort
  *
- * @typedef {import('preact').ComponentType<import('preact').JSX.SVGAttributes<SVGSVGElement>>} ReasoningEffortIconComponent
+ * @typedef {import('preact').ComponentType<import('preact').SVGAttributes<SVGSVGElement>>} ReasoningEffortIconComponent
  *
  * @typedef {object} ReasoningEffortOptionView
  * @property {ReasoningEffort} id - Server key; round-tripped on submit

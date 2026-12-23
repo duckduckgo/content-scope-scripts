@@ -12,7 +12,7 @@ import { useEnv } from '../../../../../../shared/components/EnvironmentProvider.
  *
  * @param {object} params
  * @param {TabId[]} params.tabIds - Tabs currently shown, in order. A tab that drops out while open is closed, so it stays closed if it comes back.
- * @param {import('preact').RefObject<HTMLElement>} params.containerRef
+ * @param {import('preact').RefObject<HTMLElement | null>} params.containerRef
  */
 export function useSuggestedPromptTabs({ tabIds, containerRef }) {
     const { isReducedMotion } = useEnv();
@@ -21,7 +21,7 @@ export function useSuggestedPromptTabs({ tabIds, containerRef }) {
     const [exitingTabId, setExitingTabId] = useState(/** @type {TabId | null} */ (null));
     /** Previous tab's content sliding out while the newly selected one slides in. */
     const [swap, setSwap] = useState(/** @type {{ tabId: TabId, direction: SwapDirection } | null} */ (null));
-    /** @type {import('preact/hooks').MutableRef<Partial<Record<TabId, HTMLButtonElement|null>>>} */
+    /** @type {import('preact').RefObject<Partial<Record<TabId, HTMLButtonElement|null>>>} */
     const tabRefs = useRef({});
 
     const openTabDropped = openTabId !== null && !tabIds.includes(openTabId);

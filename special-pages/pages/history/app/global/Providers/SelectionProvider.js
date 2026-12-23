@@ -53,7 +53,7 @@ export function useSelectionDispatch() {
 
 /**
  * Handle onClick + keydown events to support most interactions with the list.
- * @param {import('preact/hooks').MutableRef<HTMLElement|null>} mainRef
+ * @param {import('preact').RefObject<HTMLElement|null>} mainRef
  */
 export function useRowInteractions(mainRef) {
     const platformName = usePlatformName();

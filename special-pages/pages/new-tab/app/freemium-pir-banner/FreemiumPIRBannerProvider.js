@@ -78,7 +78,7 @@ export function FreemiumPIRBannerProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<FreemiumPIRBannerService>}
+ * @return {import("preact").RefObject<FreemiumPIRBannerService | null>}
  */
 export function useService() {
     const service = useRef(/** @type {FreemiumPIRBannerService|null} */ (null));

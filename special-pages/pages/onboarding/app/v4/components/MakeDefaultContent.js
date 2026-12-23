@@ -46,16 +46,16 @@ export function MakeDefaultContent({ advance, onTitleComplete, updateSystemValue
     const sparkleRef = useRef(null);
 
     // Hook order matters: usePresence removes the skip button from flow before useFlip measures layout
-    /** @type {[import('preact').RefObject<HTMLHeadingElement>, import('../hooks/useAnimate').AnimateFn]} */
+    /** @type {[import('preact').RefObject<HTMLHeadingElement | null>, import('../hooks/useAnimate').AnimateFn]} */
     const [titleRef, animateTitle] = useAnimate();
 
-    /** @type {[import('preact').RefObject<HTMLButtonElement>, boolean]} */
+    /** @type {[import('preact').RefObject<HTMLButtonElement | null>, boolean]} */
     const [skipButtonRef, skipButtonMounted] = usePresence(showSkipButton, {
         keyframes: [{ opacity: 1 }, { opacity: 0 }],
         options: { duration: 300, easing: 'ease-out' },
     });
 
-    /** @type {import('preact').RefObject<HTMLButtonElement>} */
+    /** @type {import('preact').RefObject<HTMLButtonElement | null>} */
     const primaryButtonRef = useFlip({ duration: 300, easing: 'cubic-bezier(0.17, 0, 0.83, 1)' });
 
     // Reset local animation state when global state returns to idle after an error

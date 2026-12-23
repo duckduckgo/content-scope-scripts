@@ -75,7 +75,7 @@ export function ProtectionsProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<ProtectionsService>}
+ * @return {import("preact").RefObject<ProtectionsService | null>}
  */
 export function useService() {
     const service = useRef(/** @type {ProtectionsService|null} */ (null));

@@ -9,7 +9,7 @@ import { useAdvancedInfoHeading, useAdvancedInfoContent } from '../hooks/ErrorSt
 import styles from './AdvancedInfo.module.css';
 
 function useScrollTarget() {
-    /** @type {import("preact/hooks").MutableRef<HTMLAnchorElement|null>} */
+    /** @type {import("preact").RefObject<HTMLAnchorElement|null>} */
     const linkRef = useRef(null);
     return {
         ref: linkRef,
@@ -21,7 +21,7 @@ function useScrollTarget() {
 
 /**
  * @param {object} props
- * @param {import("preact/hooks").MutableRef<HTMLAnchorElement|null>} [props.elemRef]
+ * @param {import("preact").RefObject<HTMLAnchorElement|null>} [props.elemRef]
  */
 export function VisitSiteLink({ elemRef }) {
     const { t } = useTypedTranslation();
