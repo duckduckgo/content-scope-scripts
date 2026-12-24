@@ -192,9 +192,6 @@ export class WebCompat extends ContentFeature {
         if (this.platform.name === 'ios' && this.getFeatureSettingEnabled('fullscreenVideo', 'enabled')) {
             this.fullscreenVideoFix();
         }
-        if (this.getFeatureSettingEnabled('captionBackdrop')) {
-            this.captionBackdropFix();
-        }
         // Used by Android in the non adsjs version
         // This has to be enabled in the config for the injectName='android' now.
         if (this.getFeatureSettingEnabled('viewportWidthLegacy', 'disabled')) {
@@ -212,26 +209,6 @@ export class WebCompat extends ContentFeature {
         // Re-apply viewport width fix if viewport settings might have changed
         if (this.getFeatureSettingEnabled('viewportWidth')) {
             this.viewportWidthFix();
-        }
-    }
-
-    /**
-     * Stop video captions from crashing the page in WebKit before 622 (macOS 14 and 15, iOS 17 and 18).
-     *
-     * `RenderVTTCue::layout()` there casts the caption's backdrop to a block box, so the web process
-     * stops when a page's CSS gives the backdrop any other `display`. Block is the browser's own default.
-     * https://bugs.webkit.org/show_bug.cgi?id=282277 and https://bugs.webkit.org/show_bug.cgi?id=292735
-     *
-     * The `:not(#...)` parts only raise the specificity, to win over the page's own `!important` rules.
-     * A constructed stylesheet isn't subject to the page's CSP. It doesn't reach videos in shadow roots.
-     */
-    captionBackdropFix() {
-        try {
-            const sheet = new CSSStyleSheet();
-            sheet.replaceSync('video:not(#ddg#ddg#ddg)::-webkit-media-text-track-display-backdrop { display: block !important; }');
-            document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-        } catch {
-            // Constructed stylesheets need Safari 16.4
         }
     }
 
