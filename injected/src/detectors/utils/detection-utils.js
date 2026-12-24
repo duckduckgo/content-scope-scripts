@@ -1,3 +1,6 @@
+// eslint-disable-next-line no-redeclare
+import { Reflect } from '../../captured-globals.js';
+
 /**
  * @param {string[]} [selectors]
  * @returns {boolean}
