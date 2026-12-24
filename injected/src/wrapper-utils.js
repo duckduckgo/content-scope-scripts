@@ -1,4 +1,6 @@
 import {
+    // eslint-disable-next-line no-redeclare
+    Reflect,
     functionToString,
     getOwnPropertyDescriptor,
     getOwnPropertyDescriptors,

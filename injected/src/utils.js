@@ -1,5 +1,5 @@
 /* eslint-disable no-redeclare, no-global-assign */
-import { Set } from './captured-globals.js';
+import { Set, Reflect } from './captured-globals.js';
 import { platformSupport, featureConfigDependencies } from './features.js';
 
 // Only use globalThis for testing this breaks window.wrappedJSObject code in Firefox
