@@ -26,6 +26,10 @@ export type StepID =
   | "keepDuckAI"
   | "newTabMode";
 /**
+ * A browser colour theme. The same values as the New Tab Page's theme variants.
+ */
+export type ThemeVariant = "default" | "coolGray" | "slateBlue" | "green" | "violet" | "rose" | "orange" | "desert";
+/**
  * Shared OnboardingDownloadReason value selected on downloadReason.
  */
 export type DownloadReason = "browserPrivately" | "privateAIChat" | "noAI" | "blockAds";
@@ -43,18 +47,15 @@ export interface OnboardingMessages {
     | RequestChromeExtensionInstallNotification
     | SetAcceptSomeCookiesNotification
     | SetAdBlockingNotification
-    | SetAiModelNotification
     | SetBookmarksBarNotification
     | SetCookiePopUpProtectionNotification
-    | SetDownloadReasonNotification
-    | SetDuckAiEnabledNotification
     | SetDuckAiInAddressBarNotification
     | SetHideAIImagesNotification
-    | SetNewTabOpensDuckAiNotification
     | SetOnboardingInstallOptionsNotification
     | SetSearchAssistNotification
     | SetSessionRestoreNotification
     | SetShowHomeButtonNotification
+    | SetThemeVariantNotification
     | StepCompletedNotification
     | SubmitQueryNotification
     | TelemetryEventNotification;
@@ -67,6 +68,10 @@ export interface OnboardingMessages {
     | RequestImportRequest
     | RequestSearchOrChatModeRequest
     | RequestSetAsDefaultRequest
+    | SetAiModelRequest
+    | SetDownloadReasonRequest
+    | SetDuckAiEnabledRequest
+    | SetNewTabOpensDuckAiRequest
     | ShouldShowTopSitesPickerRequest;
   subscriptions: OnConfigUpdateSubscription;
 }
@@ -177,22 +182,6 @@ export interface SetAdBlockingNotification {
   params: SystemValue;
 }
 /**
- * Generated from @see "../messages/setAiModel.notify.json"
- */
-export interface SetAiModelNotification {
-  method: "setAiModel";
-  params: SetAIModel;
-}
-/**
- * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat.
- */
-export interface SetAIModel {
-  /**
-   * The id of the picked model, from requestAIModels
-   */
-  model: string;
-}
-/**
  * Generated from @see "../messages/setBookmarksBar.notify.json"
  */
 export interface SetBookmarksBarNotification {
@@ -210,29 +199,6 @@ export interface SetCookiePopUpProtectionNotification {
   params: SystemValue;
 }
 /**
- * Generated from @see "../messages/setDownloadReason.notify.json"
- */
-export interface SetDownloadReasonNotification {
-  method: "setDownloadReason";
-  params: SetDownloadReason;
-}
-/**
- * Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults.
- */
-export interface SetDownloadReason {
-  reason: DownloadReason;
-}
-/**
- * Generated from @see "../messages/setDuckAiEnabled.notify.json"
- */
-export interface SetDuckAiEnabledNotification {
-  method: "setDuckAiEnabled";
-  /**
-   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle.
-   */
-  params: SystemValue;
-}
-/**
  * Generated from @see "../messages/setDuckAiInAddressBar.notify.json"
  */
 export interface SetDuckAiInAddressBarNotification {
@@ -246,16 +212,6 @@ export interface SetHideAIImagesNotification {
   method: "setHideAIImages";
   /**
    * Sent on toggle in aiSearchSettings.
-   */
-  params: SystemValue;
-}
-/**
- * Generated from @see "../messages/setNewTabOpensDuckAi.notify.json"
- */
-export interface SetNewTabOpensDuckAiNotification {
-  method: "setNewTabOpensDuckAi";
-  /**
-   * Sent when the user presses a button on the newTabMode step.
    */
   params: SystemValue;
 }
@@ -293,6 +249,19 @@ export interface SetSessionRestoreNotification {
 export interface SetShowHomeButtonNotification {
   method: "setShowHomeButton";
   params: SystemValue;
+}
+/**
+ * Generated from @see "../messages/setThemeVariant.notify.json"
+ */
+export interface SetThemeVariantNotification {
+  method: "setThemeVariant";
+  params: SetThemeVariant;
+}
+/**
+ * Sent each time the user picks a colour on the customize step's theme row, so the browser previews it straight away. When the user skips the row after changing the colour, it is sent once more with the colour the row started on. Native applies each one as the NTP customizer does, without changing light or dark mode.
+ */
+export interface SetThemeVariant {
+  themeVariant: ThemeVariant;
 }
 /**
  * Generated from @see "../messages/stepCompleted.notify.json"
@@ -343,7 +312,7 @@ export interface TelemetryEventNotification {
   params: TelemetryEvent;
 }
 export interface TelemetryEvent {
-  attributes: DockInstructionsShown | RowShown | RowSkipped | DuckPlayerToggled;
+  attributes: DockInstructionsShown | RowShown | RowSkipped | RowCompleted | DuckPlayerToggled;
 }
 export interface DockInstructionsShown {
   name: "dock_instructions_shown";
@@ -359,6 +328,13 @@ export interface RowSkipped {
   name: "row_skipped";
   /**
    * The row ID that was skipped
+   */
+  value: string;
+}
+export interface RowCompleted {
+  name: "row_completed";
+  /**
+   * The row ID that the user accepted, by clicking its action button or Next
    */
   value: string;
 }
@@ -401,8 +377,19 @@ export interface InitResponse {
  * Per-step overrides keyed by step ID, for example `{ "systemSettings": { "rows": ["dock", "import"] } }`. Each entry is merged over the page's default definition for that step. Entries for steps that aren't in the running order are ignored.
  */
 export interface StepDefinitions {
+  customize?: CustomizeStep;
   topSitesPicker?: TopSitesPickerStep;
   [k: string]: unknown;
+}
+/**
+ * Overrides for the customize step. Each field is merged over the page's default. themeVariant is the browser's current colour theme, and the theme row starts on it. A missing themeVariant means default.
+ */
+export interface CustomizeStep {
+  /**
+   * The rows to show, in order. The theme row shows only when this lists "theme".
+   */
+  rows?: string[];
+  themeVariant?: ThemeVariant;
 }
 /**
  * Overrides for the topSitesPicker step. Each field replaces the page's default as a whole.
@@ -581,6 +568,67 @@ export interface SearchOrChatMode {
  */
 export interface RequestSetAsDefaultRequest {
   method: "requestSetAsDefault";
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Generated from @see "../messages/setAiModel.request.json"
+ */
+export interface SetAiModelRequest {
+  method: "setAiModel";
+  params: SetAIModel;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Sent on aiModel Next, even if the selection is unchanged. Native resolves the family ID to the model used for the onboarding chat, then replies {}. The page waits for the reply, up to 2 seconds, before its next message.
+ */
+export interface SetAIModel {
+  /**
+   * The id of the picked model, from requestAIModels
+   */
+  model: string;
+}
+/**
+ * Generated from @see "../messages/setDownloadReason.request.json"
+ */
+export interface SetDownloadReasonRequest {
+  method: "setDownloadReason";
+  params: SetDownloadReason;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Sent on Next on the downloadReason step, before stepCompleted. With a single reason in paths, sent when the user leaves getStarted instead. Native stores the reason for resume and applies its defaults, then replies {}. The page waits for the reply, up to 2 seconds, before sending stepCompleted.
+ */
+export interface SetDownloadReason {
+  reason: DownloadReason;
+}
+/**
+ * Generated from @see "../messages/setDuckAiEnabled.request.json"
+ */
+export interface SetDuckAiEnabledRequest {
+  method: "setDuckAiEnabled";
+  /**
+   * Sent on a keepDuckAI button press. Also updates the address bar Duck.ai toggle. Native replies {} once both are applied; the page waits for the reply, up to 2 seconds, before its next message.
+   */
+  params: SystemValue;
+  result: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * Generated from @see "../messages/setNewTabOpensDuckAi.request.json"
+ */
+export interface SetNewTabOpensDuckAiRequest {
+  method: "setNewTabOpensDuckAi";
+  /**
+   * Sent when the user presses a button on the newTabMode step. Native replies {} once it's applied; the page waits for the reply, up to 2 seconds, before its next message.
+   */
+  params: SystemValue;
   result: {
     [k: string]: unknown;
   };
