@@ -389,6 +389,8 @@ test.describe('onboarding v4', () => {
             await expect(page.getByText(/\d of \d/)).toHaveCount(0);
             await onboarding.didFireStepCompleted({ id: 'addressBarMode', next: 'searchOrChat' });
             await expect(page.getByRole('button', { name: 'Start Browsing' })).toHaveCount(0);
+            // outside the segmented flow, the page keeps choosing the searchOrChat version itself
+            expect(await onboarding.sentMessages(['requestSearchOrChatMode'])).toEqual([]);
         });
 
         test('When a config update removes searchOrChat, addressBarMode goes back to Start Browsing', async ({ page }, workerInfo) => {
@@ -423,6 +425,20 @@ test.describe('onboarding v4', () => {
             await onboarding.startBrowsing();
         });
 
+        test('Without steps, customize advances to addressBarMode and the picker never shows', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({ stepDefinitions: null, exclude: [] });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+            await onboarding.skippedBookmarksBar();
+            await onboarding.skippedSessionRestore();
+            await onboarding.skippedShowHomeButton();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'addressBarMode' });
+        });
+
         test('Shows only the listed steps in the page order, ignoring unknown entries and exclude', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             onboarding.withInitData({
@@ -438,6 +454,313 @@ test.describe('onboarding v4', () => {
             // counts only the listed steps
             await expect(page.getByText('1 of 1')).toBeVisible();
             await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'addressBarMode' });
+        });
+    });
+
+    test.describe('init.paths.downloadReason', () => {
+        test('Without a known reason, getStarted goes on to today’s steps and no reason is sent', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons(
+                { somethingNew: { steps: ['customize'] } },
+                { steps: ['welcome', 'getStarted', 'downloadReason', 'addressBarMode'] },
+            );
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await expect(page.getByText('1 of 1')).toBeVisible();
+            expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'addressBarMode' } },
+            ]);
+        });
+
+        test('With one known reason, getStarted goes straight into its steps and sends that reason first', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons({
+                somethingNew: { steps: ['customize'] },
+                noAI: { steps: ['addressBarMode', 'notAStep', 'customize'] },
+            });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s customize a few things…' }).waitFor({ timeout: 1000 });
+            await expect(page.getByText('1 of 2')).toBeVisible();
+            expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'noAI' } },
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'customize' } },
+            ]);
+        });
+
+        test('A reason with no step the page can show counts as unknown', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons({
+                privateAIChat: { steps: ['aiModel', 'newTabMode'] },
+                noAI: { steps: ['customize'] },
+            });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+            await page.getByRole('heading', { name: 'Let’s customize a few things…' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'noAI' } },
+                { method: 'stepCompleted', params: { id: 'getStarted', next: 'customize' } },
+            ]);
+        });
+
+        test('When a config update excludes the path step the user is on, Next doesn’t send the reason again', async ({
+            page,
+        }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToGetStartedWithReasons({ noAI: { steps: ['addressBarMode', 'searchOrChat'] } });
+            await page.getByRole('button', { name: 'Let’s get started!' }).click();
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+
+            await onboarding.pushConfigUpdate({ exclude: ['addressBarMode'] });
+            await expect(page.getByText('1 of 1')).toBeVisible();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Try a search or AI chat' }).waitFor({ timeout: 1000 });
+            expect(await onboarding.sentMessages(['setDownloadReason'])).toEqual([
+                { method: 'setDownloadReason', params: { reason: 'noAI' } },
+            ]);
+        });
+
+        test.describe('With two or more known reasons', () => {
+            const reasons = {
+                blockAds: { steps: ['searchOrChat', 'addressBarMode'] },
+                browserPrivately: { steps: ['customize', 'addressBarMode', 'searchOrChat'] },
+            };
+
+            test('getStarted leads to the reason screen, with one choice per reason in the page’s order, none picked and no counter', async ({
+                page,
+            }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+
+                await page.getByRole('heading', { name: 'Set things up your way' }).waitFor({ timeout: 1000 });
+                const choices = page.getByRole('radiogroup', { name: 'Set things up your way' }).getByRole('radio');
+                await expect(choices).toHaveCount(2);
+                await expect(choices.nth(0)).toHaveAccessibleName('Search and browse privately');
+                await expect(choices.nth(1)).toHaveAccessibleName('Block ads and pop-ups');
+                await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+                await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+                await expect(page.getByText(/\d of \d/)).toHaveCount(0);
+                await onboarding.didFireStepCompleted({ id: 'getStarted', next: 'downloadReason' });
+            });
+
+            test('When a config update removes the selected reason, Next waits for another choice', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await onboarding.goToGetStartedWithReasons({ ...reasons, noAI: { steps: ['customize'] } });
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByText('Disable AI features').click();
+                const next = page.getByRole('button', { name: 'Next' });
+                await expect(next).toBeEnabled();
+
+                await onboarding.pushConfigUpdate({ exclude: ['customize'] });
+                await expect(page.getByRole('radio', { name: 'Disable AI features' })).toHaveCount(0);
+                await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+                await expect(next).toBeDisabled();
+
+                await page.getByText('Block ads and pop-ups').click();
+                await next.click();
+                await expect(page.getByRole('heading', { name: 'Want easy access to private AI Chat?' })).toBeVisible();
+                expect(await onboarding.sentMessages(['setDownloadReason'])).toEqual([
+                    { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                ]);
+            });
+
+            test('Picking a reason sends it, then shows its steps and counts only those', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByText('Block ads and pop-ups').click();
+                await expect(page.getByRole('radio', { name: 'Block ads and pop-ups' })).toBeChecked();
+                await page.getByRole('button', { name: 'Next' }).click();
+
+                await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+                await expect(page.getByText('1 of 1')).toBeVisible();
+
+                await page.getByRole('button', { name: 'Next' }).click();
+                await page.getByRole('heading', { name: 'Try a search or AI chat' }).waitFor({ timeout: 1000 });
+
+                expect(await onboarding.sentMessages(['setDownloadReason', 'requestSearchOrChatMode', 'stepCompleted'])).toEqual([
+                    { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                    { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                    { method: 'stepCompleted', params: { id: 'downloadReason', next: 'addressBarMode' } },
+                    { method: 'requestSearchOrChatMode', params: {} },
+                    { method: 'stepCompleted', params: { id: 'addressBarMode', next: 'searchOrChat' } },
+                ]);
+            });
+
+            for (const [request, excluded] of [
+                ['setDownloadReason', 'addressBarMode'],
+                ['shouldShowTopSitesPicker', 'topSitesPicker'],
+            ]) {
+                test(`Excluding ${excluded} while waiting for ${request} prepares and reports searchOrChat`, async ({
+                    page,
+                }, workerInfo) => {
+                    test.skip(workerInfo.project.name !== 'windows', 'excludeBeforeReply uses the Windows transport');
+                    const onboarding = OnboardingV4Page.create(page, workerInfo);
+                    onboarding.excludeBeforeReply(request, [excluded]);
+                    onboarding.withSearchOrChatModeAnswer({ mode: 'duckAi' });
+                    await onboarding.goToGetStartedWithReasons({ ...reasons, blockAds: { steps: [excluded, 'searchOrChat'] } });
+                    await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                    await page.getByText('Block ads and pop-ups').click();
+                    await page.getByRole('button', { name: 'Next' }).click();
+
+                    await expect(page.getByRole('heading', { name: 'Now, try a private AI chat!' })).toBeVisible();
+                    expect(await onboarding.sentMessages(['setDownloadReason', 'requestSearchOrChatMode', 'stepCompleted'])).toEqual([
+                        { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                        { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                        { method: 'requestSearchOrChatMode', params: {} },
+                        { method: 'stepCompleted', params: { id: 'downloadReason', next: 'searchOrChat' } },
+                    ]);
+                });
+            }
+
+            test('Next waits for native to reply to setDownloadReason, and moves on after the timeout when it doesn’t', async ({
+                page,
+            }, workerInfo) => {
+                test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                onboarding.holdRequests(['setDownloadReason']);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByText('Block ads and pop-ups').click();
+                await page.getByRole('button', { name: 'Next' }).click();
+
+                // without a reply, the page is still on the reason screen and hasn't reported the step
+                await expect
+                    .poll(() => onboarding.sentMessages(['setDownloadReason', 'stepCompleted']), { timeout: 1000 })
+                    .toEqual([
+                        { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                        { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                    ]);
+                await expect(page.getByRole('heading', { name: 'Set things up your way' })).toBeVisible();
+
+                await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 4000 });
+                expect(await onboarding.sentMessages(['setDownloadReason', 'stepCompleted'])).toEqual([
+                    { method: 'stepCompleted', params: { id: 'getStarted', next: 'downloadReason' } },
+                    { method: 'setDownloadReason', params: { reason: 'blockAds' } },
+                    { method: 'stepCompleted', params: { id: 'downloadReason', next: 'addressBarMode' } },
+                ]);
+            });
+
+            test('When requestSearchOrChatMode gets no answer, the search version of searchOrChat shows after the timeout', async ({
+                page,
+            }, workerInfo) => {
+                test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                onboarding.holdRequests(['requestSearchOrChatMode']);
+                await onboarding.goToGetStartedWithReasons(reasons);
+                await page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await page.getByText('Block ads and pop-ups').click();
+                await page.getByRole('button', { name: 'Next' }).click();
+                await page.getByRole('button', { name: 'Next' }).click();
+
+                await page.getByRole('heading', { name: 'Now, try a private search!' }).waitFor({ timeout: 4000 });
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                const sent = await onboarding.sentMessages(['stepCompleted']);
+                expect(sent[sent.length - 1]).toEqual({ method: 'stepCompleted', params: { id: 'addressBarMode', next: 'searchOrChat' } });
+            });
+        });
+    });
+
+    test.describe('Given the Top Sites picker is in steps', () => {
+        const gmail = { id: 'gmail', url: 'https://mail.google.com', title: 'Gmail' };
+        const youtube = { id: 'youtube', url: 'https://www.youtube.com', title: 'YouTube' };
+        const netflix = { id: 'netflix', url: 'https://www.netflix.com', title: 'Netflix' };
+
+        test('Existing favorites start unpicked, and Add leaves them out of the picks it sends', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: true, existingFavorites: ['https://www.youtube.com'] });
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            const youtubeSwitch = page.getByRole('switch', { name: 'YouTube', exact: true });
+            await expect(youtubeSwitch).toBeEnabled();
+            await expect(youtubeSwitch).toHaveAttribute('aria-checked', 'false');
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'topSitesPicker' });
+
+            await youtubeSwitch.click();
+            await page.getByRole('switch', { name: 'Netflix', exact: true }).click();
+            await page.getByRole('switch', { name: 'Gmail', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didAddFavorites([gmail, netflix]);
+        });
+
+        test('Picking only existing favorites moves on without adding favorites', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: true, existingFavorites: ['https://www.youtube.com'] });
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await page.getByRole('button', { name: 'Next' }).click();
+            await page.getByRole('switch', { name: 'YouTube', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didNotAddFavorites();
+        });
+
+        test('Skip moves on without adding favorites', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToTopSitesPicker();
+            await page.getByRole('switch', { name: 'YouTube', exact: true }).click();
+            await page.getByRole('button', { name: 'Skip' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await onboarding.didFireStepCompleted({ id: 'topSitesPicker', next: 'addressBarMode' });
+            await onboarding.didNotAddFavorites();
+        });
+
+        test('As the last step, Add finishes onboarding', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToTopSitesPicker({ steps: ['welcome', 'getStarted', 'customize', 'topSitesPicker'] });
+            await page.getByRole('switch', { name: 'YouTube', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await onboarding.didAddFavorites([youtube]);
+            await onboarding.didDismissToAddressBar();
+        });
+
+        test('Amazon points at the store for init.region', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToTopSitesPicker({ region: 'GB' });
+            await page.getByRole('switch', { name: 'Amazon', exact: true }).click();
+            await page.getByRole('button', { name: 'Add to Favorites' }).click();
+
+            await onboarding.didAddFavorites([{ id: 'amazon', url: 'https://www.amazon.co.uk', title: 'Amazon' }]);
+        });
+
+        test('A no skips the picker and shrinks the counter', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: false });
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await expect(page.getByText('1 of 3')).toBeVisible();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 1000 });
+            await expect(page.getByText('2 of 2')).toBeVisible();
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'addressBarMode' });
+        });
+
+        test('A no with nothing after the picker finishes onboarding', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withTopSitesPickerAnswer({ show: false });
+            await onboarding.goToStepBeforeTopSitesPicker({ steps: ['welcome', 'getStarted', 'customize', 'topSitesPicker'] });
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await onboarding.didDismissToAddressBar();
+        });
+
+        test('No answer skips the picker after the timeout', async ({ page }, workerInfo) => {
+            test.skip(workerInfo.project.name !== 'windows', 'holdRequests works on the Windows transport only');
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.holdRequests(['shouldShowTopSitesPicker']);
+            await onboarding.goToStepBeforeTopSitesPicker();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            await page.getByRole('heading', { name: 'Want easy access to private AI Chat?' }).waitFor({ timeout: 4000 });
+            await onboarding.didFireStepCompleted({ id: 'customize', next: 'addressBarMode' });
         });
     });
 
@@ -493,6 +816,58 @@ test.describe('onboarding v4', () => {
             await input.press('Enter');
             await onboarding.didSubmitQuery({ mode: 'duckAi', query: 'what is a duck?', source: 'typed' });
             await expect(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+        });
+
+        test.describe('In the segmented flow, native’s requestSearchOrChatMode answer picks the version', () => {
+            /**
+             * @param {OnboardingV4Page} onboarding
+             * @param {unknown} answer
+             */
+            async function goToSegmentedSearchOrChat(onboarding, answer) {
+                onboarding.withSearchOrChatModeAnswer(/** @type {any} */ (answer));
+                await onboarding.goToGetStartedWithReasons({ blockAds: { steps: ['searchOrChat'] } });
+                await onboarding.page.getByRole('button', { name: 'Let’s get started!' }).click();
+                await onboarding.page.getByRole('textbox').waitFor({ timeout: 1000 });
+            }
+
+            test('search offers search alone', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'search' });
+                await expect(page.getByRole('heading', { name: 'Now, try a private search!' })).toBeVisible();
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                await expect(page.getByPlaceholder('Search Privately')).toBeFocused();
+
+                await page.getByRole('button', { name: 'What’s "duck" in 10 languages' }).click();
+                await onboarding.didSubmitQuery({ mode: 'search', query: 'What’s "duck" in 10 languages', source: 'suggestion' });
+            });
+
+            test('both offers search and Duck.ai, starting on search', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'both' });
+                await expect(page.getByRole('heading', { name: 'Ready to get started? Try a search or AI chat!' })).toBeVisible();
+                await expect(page.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true');
+                await expect(page.getByRole('tab', { name: 'Ask AI' })).toBeVisible();
+            });
+
+            test('duckAi offers Duck.ai alone, and suggestions send chats', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'duckAi' });
+                await expect(page.getByRole('heading', { name: 'Now, try a private AI chat!' })).toBeVisible();
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                await expect(page.getByPlaceholder('Ask anything privately')).toBeFocused();
+                await expect(page.getByRole('button', { name: 'Explain the stock market like I’m 10' })).toBeVisible();
+
+                await page.getByRole('button', { name: 'Plan a perfect day in London' }).click();
+                await onboarding.didSubmitQuery({ mode: 'duckAi', query: 'Plan a perfect day in London', source: 'suggestion' });
+            });
+
+            test('An answer it can’t read falls back to the search version', async ({ page }, workerInfo) => {
+                const onboarding = OnboardingV4Page.create(page, workerInfo);
+                await goToSegmentedSearchOrChat(onboarding, { mode: 'chat' });
+                await expect(page.getByRole('heading', { name: 'Now, try a private search!' })).toBeVisible();
+                await expect(page.getByRole('tablist')).toHaveCount(0);
+                await expect(page.getByPlaceholder('Search Privately')).toBeVisible();
+            });
         });
 
         test('After Search Only on addressBarMode, it offers search alone', async ({ page }, workerInfo) => {
@@ -578,7 +953,11 @@ test.describe('onboarding v4', () => {
             await onboarding.showDockInstructions();
             await onboarding.dismissDockInstructions();
 
-            await onboarding.didFireTelemetryEvents([{ name: 'dock_instructions_shown' }, { name: 'row_shown', value: 'import' }]);
+            await onboarding.didFireTelemetryEvents([
+                { name: 'dock_instructions_shown' },
+                { name: 'row_completed', value: 'dock-instructions' },
+                { name: 'row_shown', value: 'import' },
+            ]);
         });
 
         test('When I skip dock-instructions, it sends row_shown for import', async ({ page }, workerInfo) => {
@@ -718,6 +1097,24 @@ test.describe('onboarding v4', () => {
             await onboarding.keepInTaskbar();
         });
 
+        test('The primary button comes first on Windows and last on macOS', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: null,
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'systemSettings' });
+            const isWindows = workerInfo.project.name === 'windows';
+            const primary = await page.getByRole('button', { name: isWindows ? 'Pin to Taskbar' : 'Keep in Dock' }).boundingBox();
+            const skip = await page.getByRole('button', { name: 'Skip' }).boundingBox();
+            if (!primary || !skip) throw new Error('settings row buttons not rendered');
+            if (isWindows) {
+                expect(primary.x).toBeLessThan(skip.x);
+            } else {
+                expect(primary.x).toBeGreaterThan(skip.x);
+            }
+        });
+
         test('When I have skipped add to dock/taskbar', async ({ page }, workerInfo) => {
             const onboarding = OnboardingV4Page.create(page, workerInfo);
             onboarding.withInitData({
@@ -779,6 +1176,113 @@ test.describe('onboarding v4', () => {
 
             // ▶️ Then I can still see the import button
             await onboarding.importUserDataFailedGracefully();
+        });
+    });
+
+    test.describe('Given native lists the theme row on the customize step', () => {
+        test('When I pick colours and press Next, then the browser previews each one and keeps the last', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'violet' });
+
+            // ▶️ The row starts on the browser's colour, and the page takes on a colour only once I pick one
+            await onboarding.themeIsSelected('Violet');
+            await expect(page.locator('body')).not.toHaveAttribute('data-theme-variant');
+
+            await page.getByRole('radio', { name: 'Green' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await page.getByRole('button', { name: 'Next' }).click();
+
+            // ▶️ Each new pick is sent once, and Next sends nothing more
+            await onboarding.didSetThemeVariants(['green', 'rose']);
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_completed', value: 'theme' },
+            ]);
+        });
+
+        test('When I pick a colour and then skip, then the browser goes back to its colour', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: /** @type {any} */ ('teal') });
+
+            // ▶️ A colour the page doesn't know starts the row on the default
+            await onboarding.themeIsSelected('Default');
+
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'rose');
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'default']);
+            await expect(page.locator('body')).toHaveAttribute('data-theme-variant', 'default');
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'session-restore' },
+                { name: 'row_skipped', value: 'session-restore' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+                { name: 'row_shown', value: 'theme' },
+                { name: 'row_skipped', value: 'theme' },
+            ]);
+        });
+
+        test('When I skip without picking, then nothing is sent', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            await onboarding.goToThemeRow({ themeVariant: 'green' });
+
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants([]);
+        });
+
+        test('When native sends the colour in a config update, then the row starts on it and Skip restores it', async ({
+            page,
+        }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            // ▶️ The colour arrives after init, as Windows sends it
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'violet' } } });
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+            await onboarding.themeIsSelected('Violet');
+
+            // ▶️ An update once the row shows doesn't move the colour Skip restores
+            await page.getByRole('radio', { name: 'Rose' }).click();
+            await onboarding.pushConfigUpdate({ stepDefinitions: { customize: { themeVariant: 'green' } } });
+            await onboarding.skippedCurrent();
+
+            await onboarding.didSetThemeVariants(['rose', 'violet']);
+        });
+    });
+
+    test.describe('Given native lists a row this page does not know', () => {
+        test('Then the page leaves it out and shows the rest', async ({ page }, workerInfo) => {
+            const onboarding = OnboardingV4Page.create(page, workerInfo);
+            onboarding.withInitData({
+                stepDefinitions: { customize: { rows: ['bookmarks', 'future-row', 'home-shortcut'] } },
+            });
+            await onboarding.reducedMotion();
+            await onboarding.openPage({ env: 'app', page: 'customize' });
+
+            await onboarding.skippedCurrent();
+            await onboarding.skippedCurrent();
+
+            await onboarding.didFireTelemetryEvents([
+                { name: 'row_skipped', value: 'bookmarks' },
+                { name: 'row_shown', value: 'home-shortcut' },
+                { name: 'row_skipped', value: 'home-shortcut' },
+            ]);
         });
     });
 

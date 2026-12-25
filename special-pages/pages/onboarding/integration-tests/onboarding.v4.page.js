@@ -172,6 +172,11 @@ export class OnboardingV4Page extends OnboardingPage {
     async startBrowsing() {
         const { page } = this;
         await page.getByRole('button', { name: 'Start Browsing' }).click();
+        await this.didDismissToAddressBar();
+    }
+
+    async didDismissToAddressBar() {
+        await this.mocks.waitForCallCount({ method: 'dismissToAddressBar', count: 1 });
         const calls = await this.mocks.outgoing({ names: ['dismissToAddressBar'] });
         expect(calls).toMatchObject([
             {
@@ -203,6 +208,88 @@ export class OnboardingV4Page extends OnboardingPage {
     }
 
     /**
+     * @param {import('../types/onboarding.ts').AddFavorites['favorites']} favorites
+     */
+    async didAddFavorites(favorites) {
+        const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
+        expect(calls).toMatchObject([
+            {
+                payload: {
+                    context: 'specialPages',
+                    featureName: 'onboarding',
+                    method: 'addFavorites',
+                    params: { favorites },
+                },
+            },
+        ]);
+    }
+
+    /**
+     * @param {{ themeVariant?: string }} [options]
+     */
+    async goToThemeRow({ themeVariant } = {}) {
+        this.withInitData({
+            stepDefinitions: {
+                customize: {
+                    rows: ['bookmarks', 'session-restore', 'home-shortcut', 'theme'],
+                    ...(themeVariant ? { themeVariant } : {}),
+                },
+            },
+        });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'customize' });
+        await this.skippedCurrent();
+        await this.skippedCurrent();
+        await this.skippedCurrent();
+        await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor();
+    }
+
+    /**
+     * @param {string} name - the colour's label, such as 'Violet'
+     */
+    async themeIsSelected(name) {
+        await expect(this.page.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+    }
+
+    /**
+     * Waits for the theme row to finish, then checks every colour it sent.
+     *
+     * @param {string[]} themeVariants - every colour sent, in order
+     */
+    async didSetThemeVariants(themeVariants) {
+        await this.page.getByRole('radiogroup', { name: 'Pick a color theme that suits you' }).waitFor({ state: 'detached' });
+        const calls = await this.mocks.outgoing({ names: ['setThemeVariant'] });
+        expect(calls.map((call) => call.payload.params)).toStrictEqual(themeVariants.map((themeVariant) => ({ themeVariant })));
+    }
+
+    async didNotAddFavorites() {
+        const calls = await this.mocks.outgoing({ names: ['addFavorites'] });
+        expect(calls).toHaveLength(0);
+    }
+
+    /**
+     * @param {{ steps?: string[], region?: string }} [options]
+     */
+    async goToTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'], region } = {}) {
+        this.withInitData({ stepDefinitions: null, steps, region });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'topSitesPicker' });
+        await this.page.getByRole('button', { name: 'Skip' }).waitFor({ timeout: 1000 });
+    }
+
+    /**
+     * @param {{ steps?: string[] }} [options]
+     */
+    async goToStepBeforeTopSitesPicker({ steps = ['welcome', 'getStarted', 'customize', 'topSitesPicker', 'addressBarMode'] } = {}) {
+        this.withInitData({ stepDefinitions: null, steps });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'customize' });
+        await this.skippedBookmarksBar();
+        await this.skippedSessionRestore();
+        await this.skippedShowHomeButton();
+    }
+
+    /**
      * Opens the addressBarMode step with searchOrChat listed after it, optionally picks Search Only, and moves on.
      * @param {{ searchOnly?: boolean }} [options]
      */
@@ -216,6 +303,26 @@ export class OnboardingV4Page extends OnboardingPage {
         }
         await page.getByRole('button', { name: 'Next' }).click();
         await page.getByRole('textbox').waitFor({ timeout: 1000 });
+    }
+
+    /**
+     * Opens getStarted with downloadReason in steps and the given reasons in `paths.downloadReason`.
+     * @param {Record<string, { steps: string[] }>} downloadReasonPaths
+     * @param {{ steps?: string[] }} [options]
+     */
+    async goToGetStartedWithReasons(downloadReasonPaths, { steps = ['welcome', 'getStarted', 'downloadReason'] } = {}) {
+        this.withInitData({ stepDefinitions: null, steps, paths: { downloadReason: downloadReasonPaths } });
+        await this.reducedMotion();
+        await this.openPage({ env: 'app', page: 'getStarted' });
+    }
+
+    /**
+     * The named messages the page sent, in the order it sent them.
+     * @param {string[]} names
+     */
+    async sentMessages(names) {
+        const calls = await this.mocks.outgoing({ names });
+        return calls.map((call) => ({ method: call.payload.method, params: call.payload.params }));
     }
 
     async hasAdditionalInformationV4() {
