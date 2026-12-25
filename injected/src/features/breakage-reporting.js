@@ -86,9 +86,9 @@ export default class BreakageReporting extends ContentFeature {
                 breakageDataPayload.detectorData = result.detectorData;
             }
 
-            // Exact webDetection timing accumulated in this frame
+            // Exact webDetection timing accumulated in this frame for the slowest detectors
             // (detectorPerf events are bucketed; the report carries exact values).
-            const detectorPerfStats = await this.callFeatureMethod('detectorPerf', 'getStats');
+            const detectorPerfStats = await this.callFeatureMethod('detectorPerf', 'getBreakageReportStats');
             if (!(detectorPerfStats instanceof CallFeatureMethodError) && detectorPerfStats != null) {
                 breakageDataPayload.detectorPerf = detectorPerfStats;
             }

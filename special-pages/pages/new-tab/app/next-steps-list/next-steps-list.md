@@ -37,11 +37,11 @@ The Next Steps List widget provides an alternative UI for the Next Steps feature
 This widget uses the **same message names** as the `nextSteps` widget. See the [Next Steps documentation](../next-steps/next-steps.md) for full details.
 
 ### Requests (reuses nextSteps_*)
-- `nextSteps_getData` - Returns `{content: null}` or `{content: Array<{id: string}>}`
+- `nextSteps_getData` - Returns `{content: null}` or a `content` array of [cards](#supported-item-ids)
 - `nextSteps_getConfig` - Returns `{expansion: 'expanded' | 'collapsed'}`
 
 ### Subscriptions (reuses nextSteps_*)
-- `nextSteps_onDataUpdate` - Data updates
+- `nextSteps_onDataUpdate` - Uses the same payload as `nextSteps_getData`
 - `nextSteps_onConfigUpdate` - Config updates
 
 ### Notifications (reuses nextSteps_*)
@@ -51,16 +51,36 @@ This widget uses the **same message names** as the `nextSteps` widget. See the [
 
 ## Supported Item IDs
 
-The following IDs are supported for the Next Steps List:
+Each card in `content` requires an `id`. Native supplies values for placeholders in the card's copy through `replacements`, a map of placeholder names to non-empty strings. Omit `replacements` for cards with no placeholders.
 
-| ID | Description |
-|----|-------------|
-| `pinAppToTaskbarWindows` | Pin to Taskbar (Windows) |
-| `addAppToDockMac` | Add to Dock (Mac) |
-| `personalizeBrowser` | Personalize Your Browser |
-| `duckplayer` | Duck Player |
-| `emailProtection` | Email Protection |
-| `bringStuff` | Import Bookmarks and Passwords |
-| `defaultApp` | Set as Default Browser |
-| `subscription` | DuckDuckGo Subscription |
-| `sync` | Sync Across Devices |
+| ID | Description | Required `replacements` keys |
+|----|-------------|------------------------------|
+| `pinAppToTaskbarWindows` | Pin to Taskbar (Windows) | None |
+| `addAppToDockMac` | Add to Dock (Mac) | None |
+| `personalizeBrowser` | Personalize Your Browser | None |
+| `duckplayer` | Duck Player | None |
+| `youtubeAdBlocking` | Watch YouTube Without Ads | None |
+| `emailProtection` | Email Protection | None |
+| `bringStuff` | Import Bookmarks and Passwords | None |
+| `defaultApp` | Set as Default Browser | None |
+| `subscription` | DuckDuckGo Subscription | None |
+| `sync` | Sync Across Devices | None |
+| `passwordManagerDiscover` | View supported password managers | None |
+| `passwordManagerInstall` | Install a password manager used in another browser | `extensionName` |
+
+The widget skips `passwordManagerInstall` if `extensionName` is missing or empty. The following payload gives the card the English summary “Extensions like 1Password now work in DuckDuckGo.”
+
+```json
+{
+  "content": [
+    {
+      "id": "passwordManagerInstall",
+      "replacements": {
+        "extensionName": "1Password"
+      }
+    }
+  ]
+}
+```
+
+Placeholder names are part of the native API. Coordinate additions, renames, and removals with native clients and update this table when changing placeholders in the copy.

@@ -78,12 +78,17 @@ export default defineConfig({
                 'integration-test/duckplayer-mobile-drawer.spec.js',
                 'integration-test/duckplayer-native.spec.js',
                 'integration-test/favicon.spec.js',
+                'integration-test/site-permissions-policy.spec.js',
             ],
             use: { injectName: 'apple-isolated', platform: 'ios', ...devices['iPhone 13'] },
         },
         {
             name: 'ios-main-world',
-            testMatch: ['integration-test/page-context-root-selection.spec.js', 'integration-test/text-selection.spec.js'],
+            testMatch: [
+                'integration-test/page-context-root-selection.spec.js',
+                'integration-test/text-selection.spec.js',
+                'integration-test/site-permissions.spec.js',
+            ],
             use: { injectName: 'apple', platform: 'ios', ...devices['iPhone 13'] },
         },
         {
@@ -124,6 +129,7 @@ export default defineConfig({
                 'integration-test/pages.spec.js',
                 'integration-test/utils.spec.js',
                 'integration-test/web-compat.spec.js',
+                'integration-test/message-bridge-extension.spec.js',
             ],
             use: { injectName: 'chrome-mv3', platform: 'extension', ...devices['Desktop Chrome'] },
         },
