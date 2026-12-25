@@ -15,6 +15,8 @@ load({
     site: computeLimitedSiteObject(),
     // @ts-expect-error https://app.asana.com/0/1201614831475344/1203979574128023/f
     bundledConfig: $BUNDLED_CONFIG$,
+    // Needed at load on privileged domains.
+    messageSecret: secret,
     messagingContextName: 'contentScopeScripts',
 });
 

@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Prompt Suggestions Shown",
+  "description": "Sent each time a row of prompt suggestion chips appears under the Duck.ai input.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["set"],
+  "properties": {
+    "set": { "$ref": "./types/prompt-suggestion-set.json" }
+  }
+}

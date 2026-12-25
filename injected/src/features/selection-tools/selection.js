@@ -265,7 +265,11 @@ function isHidden(element, seen) {
         // display: contents have no box of their own to go by.
         const hasOwnBox = element !== document.documentElement && element !== document.body && style.display !== 'contents';
         const box = element.getBoundingClientRect();
+        // Engines without checkVisibility, such as WebKit before Safari 17.4, reach here with display: none and
+        // visibility: hidden still unchecked.
         hidden =
+            style.display === 'none' ||
+            style.visibility !== 'visible' ||
             parseFloat(style.fontSize) < MIN_READABLE_FONT_PX ||
             (alphaOf(style.color) < MIN_VISIBLE_ALPHA && !clippedToText) ||
             parseFloat(style.opacity) < MIN_VISIBLE_ALPHA ||
@@ -578,10 +582,18 @@ export function isEditingFocused() {
 }
 
 /**
+ * A code block, not inline code: pages also mark up prompts, commands, paths and key names as inline code, so for those
+ * only the text itself can say whether it's code. Outside pre, code or samp is a block when it shows more than one
+ * line. Its display can't say: a flex or grid item is laid out as a block even when it reads as a line of text.
  * @param {Element | null} element
  */
-export function isInCode(element) {
-    return closestComposed(element, 'pre, code, kbd, samp') !== null;
+export function isInCodeBlock(element) {
+    if (closestComposed(element, 'pre')) return true;
+    const code = closestComposed(element, 'code, samp');
+    if (!code) return false;
+    const { whiteSpace } = getComputedStyle(code);
+    const keepsLineBreaks = whiteSpace.startsWith('pre') || whiteSpace === 'break-spaces';
+    return keepsLineBreaks && (code.textContent ?? '').trim().includes('\n');
 }
 
 /**
