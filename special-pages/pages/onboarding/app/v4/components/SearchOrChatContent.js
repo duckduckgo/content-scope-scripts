@@ -45,13 +45,13 @@ export function suggestionsFor(mode, variant, t) {
  * a text input and three suggestions. Submitting sends the query to native, which ends onboarding.
  *
  * @param {object} props
- * @param {SearchOrChatVariant} props.variant - 'searchOnly' hides the toggle and Duck.ai
+ * @param {SearchOrChatVariant} props.variant - 'searchOnly' and 'duckAiOnly' hide the toggle and offer that mode alone
  * @param {(params: SubmitQueryParams) => void} props.submitQuery
  */
 export function SearchOrChatContent({ variant, submitQuery }) {
     const { t } = useTypedTranslation();
     const { activeStepVisible } = useGlobalState();
-    const [mode, setMode] = useState(/** @type {QueryMode} */ ('search'));
+    const [mode, setMode] = useState(/** @type {QueryMode} */ (variant === 'duckAiOnly' ? 'duckAi' : 'search'));
     const [text, setText] = useState('');
     const [submitted, setSubmitted] = useState(false);
     const inputRef = useRef(/** @type {HTMLTextAreaElement|null} */ (null));

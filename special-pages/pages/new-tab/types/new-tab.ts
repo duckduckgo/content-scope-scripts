@@ -340,14 +340,37 @@ export type NextStepsCardTypes =
   | "addAppToDockMac"
   | "pinAppToTaskbarWindows"
   | "subscription"
-  | "youtubeAdBlocking";
+  | "youtubeAdBlocking"
+  | "passwordManagerDiscover"
+  | "passwordManagerInstall";
 export type NextStepsCards = {
   id: NextStepsCardTypes;
+  /**
+   * Values for the placeholders in the card's copy
+   */
+  replacements?: {
+    [k: string]: string;
+  };
+  /**
+   * An image to show in place of the card's own illustration
+   */
+  iconUri?: string;
 }[];
 /**
  * Canonical AI chat model identifiers Duck.ai treats specially.
  */
 export type CustomModel = "voice-mode" | "image-generation";
+export type InspectPDFResponse =
+  | {
+      status: "readable";
+      pageCount: number;
+    }
+  | {
+      status: "encrypted";
+    }
+  | {
+      status: "unreadable";
+    };
 export type RMFMessage = SmallMessage | MediumMessage | BigSingleActionMessage | BigTwoActionMessage;
 export type RMFIcon =
   | "Announce"
@@ -390,6 +413,7 @@ export interface NewTabMessages {
     | NextStepsActionNotification
     | NextStepsDismissNotification
     | NextStepsSetConfigNotification
+    | OmnibarAttachmentErrorShownNotification
     | OmnibarAttachmentPrivacyDisclaimerShownNotification
     | OmnibarDismissCreateImageModelSwitchNotification
     | OmnibarDismissLauncherPromoNotification
@@ -447,6 +471,7 @@ export interface NewTabMessages {
     | OmnibarGetOpenTabsRequest
     | OmnibarGetSuggestionsRequest
     | OmnibarGetTabContentRequest
+    | OmnibarInspectPdfRequest
     | ProtectionsGetConfigRequest
     | ProtectionsGetDataRequest
     | RmfGetDataRequest
@@ -769,6 +794,41 @@ export interface NextStepsConfig {
   animation?: Animation;
 }
 /**
+ * Generated from @see "../messages/omnibar_attachmentErrorShown.notify.json"
+ */
+export interface OmnibarAttachmentErrorShownNotification {
+  method: "omnibar_attachmentErrorShown";
+  params: AttachmentErrorShown;
+}
+/**
+ * Sent when an attachment error becomes visible in the New Tab Page notice drawer.
+ */
+export interface AttachmentErrorShown {
+  error:
+    | "attachmentsUnavailable"
+    | "characterLimit"
+    | "fileLimit"
+    | "fileTooLarge"
+    | "fileTooManyPages"
+    | "fileUnreadable"
+    | "fileUnsupported"
+    | "imageLimit"
+    | "imageRead"
+    | "messageTooLong"
+    | "pageRead"
+    | "promptLength"
+    | "screenshot"
+    | "tabLimit";
+  reason:
+    | "capture_failed"
+    | "count_exceeded"
+    | "length_exceeded"
+    | "size_exceeded"
+    | "unavailable"
+    | "unreadable"
+    | "unsupported_type";
+}
+/**
  * Generated from @see "../messages/omnibar_attachmentPrivacyDisclaimerShown.notify.json"
  */
 export interface OmnibarAttachmentPrivacyDisclaimerShownNotification {
@@ -1043,6 +1103,14 @@ export interface OmnibarSetConfigNotification {
   params: OmnibarConfig;
 }
 export interface OmnibarConfig {
+  /**
+   * Whether the server is temporarily unable to accept file attachments.
+   */
+  fileAttachmentsUnavailable?: boolean;
+  /**
+   * Enables native PDF inspection before attachment. The omnibar sends inspection requests only when this is true.
+   */
+  enablePdfInspection?: boolean;
   mode: OmnibarMode;
   isEligibleForFreeTrial?: IsEligibleForFreeTrial;
   enableAi?: EnableDuckAi;
@@ -1212,7 +1280,7 @@ export interface AttachmentLimits {
      */
     maxTotalFileSizeBytes: number;
     /**
-     * Maximum number of pages allowed in a single file (e.g. PDF). Not enforced web-side.
+     * Maximum number of pages allowed in a single file (e.g. PDF).
      */
     maxPagesPerFile: number;
   };
@@ -1229,7 +1297,7 @@ export interface AttachmentLimits {
      */
     maxPerConversation: number;
     /**
-     * Maximum prompt length (characters) when attachments are present. Not enforced web-side.
+     * Maximum prompt length (characters) when attachments are present.
      */
     maxInputCharsWithAttachments: number;
   };
@@ -1432,6 +1500,14 @@ export interface PageContext {
    */
   url: string;
   favicon: Favicon;
+  /**
+   * MIME type of the document when native returns binary page context
+   */
+  mimeType?: string;
+  /**
+   * Base64-encoded document bytes when native returns binary page context
+   */
+  data?: string;
   /**
    * Markdown-formatted extracted page content. Empty string is allowed for pages with no extractable content.
    */
@@ -2185,9 +2261,30 @@ export interface GetTabContentRequest {
 }
 export interface GetTabContentResponse {
   /**
+   * Why native rejected the tab. Older native versions may send a null pageContext without an error.
+   */
+  error?: "fileTooLarge";
+  /**
    * Extracted page context for the requested tab, or null if the tab has issues (closed, restricted page, extraction failure, etc).
    */
   pageContext: null | PageContext;
+}
+/**
+ * Generated from @see "../messages/omnibar_inspectPdf.request.json"
+ */
+export interface OmnibarInspectPdfRequest {
+  method: "omnibar_inspectPdf";
+  params: InspectPDFRequest;
+  result: InspectPDFResponse;
+}
+/**
+ * Asks native to inspect a PDF attachment.
+ */
+export interface InspectPDFRequest {
+  /**
+   * Base64-encoded PDF bytes without a data URL prefix.
+   */
+  data: string;
 }
 /**
  * Generated from @see "../messages/protections_getConfig.request.json"

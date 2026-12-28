@@ -46,6 +46,20 @@
         },
         {
           "type": "object",
+          "title": "Row Completed",
+          "required": ["name", "value"],
+          "properties": {
+            "name": {
+              "const": "row_completed"
+            },
+            "value": {
+              "type": "string",
+              "description": "The row ID that the user accepted, by clicking its action button or Next"
+            }
+          }
+        },
+        {
+          "type": "object",
           "title": "Duck Player Toggled",
           "required": ["name"],
           "properties": {

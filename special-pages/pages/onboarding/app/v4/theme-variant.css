@@ -1,0 +1,23 @@
+@import url("../../../../shared/styles/theme-mappings.css");
+
+/* The orange CTA (--ds-accent-button-*) stays onboarding's brand colour */
+body[data-theme-variant]:not([data-theme-variant="default"]) main[data-theme] {
+    --ds-surface-backdrop: var(--ds-color-theme-surface-backdrop);
+    --ds-surface-primary: var(--ds-color-theme-surface-primary);
+    --ds-surface-secondary: var(--ds-color-theme-surface-secondary);
+    --ds-surface-tertiary: var(--ds-color-theme-surface-tertiary);
+    --ds-surface-decoration-primary: var(--ds-color-theme-surface-decoration-primary);
+    --ds-surface-decoration-secondary: var(--ds-color-theme-surface-decoration-secondary);
+    --ds-text-primary: var(--ds-color-theme-text-primary);
+    --ds-text-secondary: var(--ds-color-theme-text-secondary);
+    --ds-accent-primary: var(--ds-color-theme-accent-primary);
+    --ds-accent-secondary: var(--ds-color-theme-accent-secondary);
+    --ds-accent-primary-text-color: var(--ds-color-theme-accent-text-primary);
+    --ds-accent-primary-content-color: var(--ds-color-theme-accent-content-primary);
+    --ds-accent-alt-primary: var(--ds-color-theme-accent-alt-primary);
+    --ds-accent-alt-glow-primary: var(--ds-color-theme-accent-glow-primary);
+    --ds-accent-alt-glow-secondary: var(--ds-color-theme-accent-glow-secondary);
+    --ds-control-primary-border-color: var(--ds-color-theme-control-border-primary);
+    --ds-control-primary-background-color: var(--ds-color-theme-control-fill-primary);
+    --ds-control-secondary-background-color: var(--ds-color-theme-control-fill-secondary);
+}
