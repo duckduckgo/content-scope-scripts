@@ -7,11 +7,11 @@ const { useStateWithLocalPersistence } = OpenTabsList;
 
 /**
  * @typedef {import('../../../../../types/new-tab.js').TabMetadata} TabMetadata
- * @typedef {{ openTabs: TabMetadata[], isLoadingTabs: boolean, refetchTabs: () => Promise<void> }} OpenTabsValue
+ * @typedef {{ openTabs: TabMetadata[], hasFetched: boolean, isLoadingTabs: boolean, refetchTabs: () => Promise<void> }} OpenTabsValue
  */
 
 export const OpenTabsContext = createContext(
-    /** @type {OpenTabsValue} */ ({ openTabs: [], isLoadingTabs: false, refetchTabs: async () => {} }),
+    /** @type {OpenTabsValue} */ ({ openTabs: [], hasFetched: false, isLoadingTabs: false, refetchTabs: async () => {} }),
 );
 
 /**
@@ -58,7 +58,7 @@ export function OpenTabsProvider({ tabId, enabled, children }) {
         return () => document.removeEventListener('visibilitychange', handler);
     }, [enabled, refetchTabs]);
 
-    const value = useMemo(() => ({ openTabs, isLoadingTabs, refetchTabs }), [openTabs, isLoadingTabs, refetchTabs]);
+    const value = useMemo(() => ({ openTabs, hasFetched, isLoadingTabs, refetchTabs }), [openTabs, hasFetched, isLoadingTabs, refetchTabs]);
 
     return <OpenTabsContext.Provider value={value}>{children}</OpenTabsContext.Provider>;
 }

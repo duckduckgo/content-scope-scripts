@@ -35,6 +35,39 @@
     }
 }
 
+/* Match the Duck.ai chat input drawer exit. */
+.exitingError {
+    --error-exit-duration: 280ms;
+    --error-exit-easing: cubic-bezier(0.2, 0, 0, 1);
+    animation: collapseError var(--error-exit-duration) var(--error-exit-easing) both;
+    display: grid;
+    pointer-events: none;
+}
+
+.exitingErrorClip {
+    min-height: 0;
+    overflow: hidden;
+
+    > * {
+        animation: slideErrorOut var(--error-exit-duration) var(--error-exit-easing) both;
+    }
+}
+
+@keyframes collapseError {
+    from { grid-template-rows: 1fr; }
+    to { grid-template-rows: 0fr; }
+}
+
+@keyframes slideErrorOut {
+    to { transform: translateY(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .exitingError {
+        display: none;
+    }
+}
+
 .card {
     background: var(--ds-color-theme-surface-secondary);
     border-radius: 0 0 12px 12px;
@@ -135,6 +168,22 @@
     line-height: 16px;
     margin: 0;
     min-width: 0;
+}
+
+.error {
+    color: var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-light-destructive-text-primary));
+
+    [data-main-scroller][data-theme='dark'] & {
+        color: var(--ds-color-theme-destructive-text-primary, var(--ds-color-theme-default-dark-destructive-text-primary));
+    }
+
+    .message {
+        color: inherit;
+    }
+
+    .alertTriangle {
+        fill: currentColor;
+    }
 }
 
 .primary {

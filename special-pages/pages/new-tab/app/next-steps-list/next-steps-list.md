@@ -66,9 +66,9 @@ Each card in `content` requires an `id`. Native supplies values for placeholders
 | `subscription` | DuckDuckGo Subscription | None |
 | `sync` | Sync Across Devices | None |
 | `passwordManagerDiscover` | View supported password managers | None |
-| `passwordManagerInstall` | Install a password manager used in another browser | `extensionName`, `browserName` |
+| `passwordManagerInstall` | Install a password manager used in another browser | `extensionName` |
 
-The widget skips `passwordManagerInstall` if either value is missing or empty. The following payload gives the card the English title “You used 1Password in Chrome”.
+The widget skips `passwordManagerInstall` if `extensionName` is missing or empty. The following payload gives the card the English summary “Extensions like 1Password now work in DuckDuckGo.”
 
 ```json
 {
@@ -76,8 +76,7 @@ The widget skips `passwordManagerInstall` if either value is missing or empty. T
     {
       "id": "passwordManagerInstall",
       "replacements": {
-        "extensionName": "1Password",
-        "browserName": "Chrome"
+        "extensionName": "1Password"
       }
     }
   ]
