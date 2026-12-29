@@ -56,6 +56,9 @@ export function useStepConfig() {
     /** @param {import('../../types').DownloadReason} reason */
     const chooseDownloadReason = (reason) => dispatch({ kind: 'choose-download-reason', reason });
 
+    /** @type {(method: import('../../types').SettingMethod, enabled: boolean) => void} */
+    const setSetting = (method, enabled) => dispatch({ kind: 'set-setting', method, enabled });
+
     /** @type {(id: import('../../types').SystemValueId, payload: import('../../types').SystemValue, current: boolean) => void} */
     const updateSystemValue = (id, payload, current) =>
         dispatch({
@@ -79,6 +82,7 @@ export function useStepConfig() {
         onTitleComplete,
         chooseDownloadReason,
         updateSystemValue,
+        setSetting,
         isShortViewport,
     };
 

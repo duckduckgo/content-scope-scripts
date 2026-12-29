@@ -35,6 +35,14 @@
 /** @type {{ show: false }} */
 const SKIP = { show: false };
 
+/**
+ * The noAI and blockAds defaults the designs start from, shown when native's answer isn't usable.
+ * @type {AISearchSettings}
+ */
+export const AI_SEARCH_SETTINGS_DEFAULTS = { searchAssist: false, hideAIImages: true };
+/** @type {AdBlockingSettings} */
+export const AD_BLOCKING_DEFAULTS = { youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false };
+
 /** @param {unknown} value */
 const isBoolean = (value) => typeof value === 'boolean';
 
@@ -63,8 +71,7 @@ export const STEP_REQUESTS = {
         segmentedOnly: true,
         ask: (messaging) => messaging.requestAISearchSettings(),
         parse: (answer) => (isBoolean(answer?.searchAssist) && isBoolean(answer?.hideAIImages) ? { show: true, data: answer } : null),
-        // the noAI defaults, which the design starts from
-        fallback: { show: true, data: { searchAssist: false, hideAIImages: true } },
+        fallback: { show: true, data: AI_SEARCH_SETTINGS_DEFAULTS },
     },
     adBlocking: {
         segmentedOnly: true,
@@ -73,8 +80,7 @@ export const STEP_REQUESTS = {
             isBoolean(answer?.youTubeAdBlocking) && isBoolean(answer?.cookiePopUpProtection) && isBoolean(answer?.acceptSomeCookies)
                 ? { show: true, data: answer }
                 : null,
-        // the blockAds defaults, which the design starts from
-        fallback: { show: true, data: { youTubeAdBlocking: true, cookiePopUpProtection: true, acceptSomeCookies: false } },
+        fallback: { show: true, data: AD_BLOCKING_DEFAULTS },
     },
     searchOrChat: {
         segmentedOnly: true,

@@ -1,0 +1,59 @@
+.rows {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    gap: var(--sp-5); /* 20px */
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4); /* 16px */
+}
+
+.icon {
+    width: var(--sp-6); /* 24px */
+    height: var(--sp-6); /* 24px */
+    flex-shrink: 0;
+}
+
+.text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3); /* 12px */
+}
+
+.title,
+.subtitle,
+.footnote {
+    font-family: var(--font-product);
+    margin: 0;
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+}
+
+.title {
+    font-size: calc(16 * var(--px-in-rem));
+    line-height: calc(16 * var(--px-in-rem));
+    color: var(--ds-text-primary);
+}
+
+.subtitle {
+    font-size: calc(14 * var(--px-in-rem));
+    line-height: calc(17 * var(--px-in-rem));
+    color: var(--ds-text-secondary);
+}
+
+.footnote {
+    align-self: stretch;
+    font-size: calc(12 * var(--px-in-rem));
+    line-height: calc(16 * var(--px-in-rem));
+    color: var(--ds-text-secondary);
+}
+
+.divider {
+    height: 1px;
+    align-self: stretch;
+    background: var(--ds-surface-decoration-secondary);
+}
