@@ -13,7 +13,8 @@ const { useStateWithLocalPersistence } = TabAttachments;
  * @typedef {import('../../../../../types/new-tab.js').TabMetadata} TabMetadata
  * @typedef {import('../../../../../types/new-tab.js').PageContext} PageContext
  * @typedef {{ tabId: string, addedAtRelative: number }} AttachedTabEntry
- * @typedef {TabMetadata & { addedAtRelative: number }} AttachedTab
+ * `pdfData` holds the bytes of a tab that shows a PDF, once its read passed the file checks.
+ * @typedef {TabMetadata & { addedAtRelative: number, pdfData?: string }} AttachedTab
  * @typedef {'pageRead' | 'pageFileTooLarge' | NonNullable<Awaited<ReturnType<typeof inspectPdfAttachment>>>} TabReadError
  * @typedef {{ url: string, promise: Promise<PageContext | null | undefined> }} TabRead
  */
@@ -38,7 +39,7 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
     latestAttachedEntries.current = attachedEntries;
     const openUrls = useRef(/** @type {Map<string, string>} */ (new Map()));
     openUrls.current = new Map(openTabs.map((tab) => [tab.tabId, tab.url]));
-    const pdfReads = useRef(new WeakSet()).current;
+    const pdfReads = useRef(/** @type {WeakMap<TabRead, string>} */ (new WeakMap())).current;
     const [, updatePdfCount] = useState(0);
     const [tabReadError, setTabReadError] = useState(/** @type {{ id: TabReadError } | null} */ (null));
     const [shownTabReadError, markTabReadErrorVisible] = useState(/** @type {object | null} */ (null));
@@ -114,8 +115,8 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
                 setTabReadError({ id: result.errorId });
                 return null;
             }
-            if (isPdfPageContext(result.pageContext)) {
-                pdfReads.add(read);
+            if (isPdfPageContext(result.pageContext) && result.pageContext.data) {
+                pdfReads.set(read, result.pageContext.data);
                 updatePdfCount((revision) => revision + 1);
             }
             return { ...result.pageContext, tabId: id };
@@ -200,13 +201,16 @@ export function useTabAttachments(tabId, maxTabs = Number.POSITIVE_INFINITY) {
         return undefined;
     };
 
-    const pdfTabCount = attachedTabs.filter(({ tabId, url }) => {
-        const read = reads.get(tabId);
-        return read?.url === url && pdfReads.has(read);
-    }).length;
+    /** @type {AttachedTab[]} */
+    const attachedTabsWithPdfData = attachedTabs.map((tab) => {
+        const read = reads.get(tab.tabId);
+        const pdfData = read?.url === tab.url ? pdfReads.get(read) : undefined;
+        return pdfData ? { ...tab, pdfData } : tab;
+    });
+    const pdfTabCount = attachedTabsWithPdfData.filter((tab) => tab.pdfData).length;
 
     return {
-        attachedTabs,
+        attachedTabs: attachedTabsWithPdfData,
         pdfTabCount,
         isAttached,
         removeTab,
