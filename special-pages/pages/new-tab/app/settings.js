@@ -18,7 +18,8 @@ export class Settings {
         platform = { name: detectPlatform() },
         customizerDrawer = { state: 'enabled', autoOpen: false },
         adBlocking = { state: 'disabled' },
-        newTabPageRebranding = { state: 'disabled' },
+        // a missing setting means the rebrand; only an explicit 'disabled' keeps the legacy page
+        newTabPageRebranding = { state: 'enabled' },
     }) {
         this.platform = platform;
         this.customizerDrawer = customizerDrawer;
