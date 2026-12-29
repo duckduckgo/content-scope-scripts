@@ -1,0 +1,32 @@
+{
+    "readme": "Config for segmentSkip integration tests: every error event enabled, selectors left to the in-code defaults.",
+    "version": 1,
+    "features": {
+        "segmentSkip": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {}
+        },
+        "webEvents": {
+            "state": "enabled",
+            "exceptions": []
+        },
+        "webInterferenceDetection": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {
+                "interferenceTypes": {
+                    "segmentSkip": {
+                        "state": "enabled",
+                        "fireDetectionEvents": {
+                            "buttonPlacementError": true,
+                            "segmentHighlightError": true,
+                            "segmentSkipError": true
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "unprotectedTemporary": []
+}

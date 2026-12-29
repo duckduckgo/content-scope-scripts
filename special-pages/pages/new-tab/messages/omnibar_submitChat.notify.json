@@ -84,6 +84,16 @@
       "description": "True when the launcherPromo drawer was on screen as the prompt was sent, so native can treat the prompt as passing over it. Omitted otherwise.",
       "type": "boolean"
     },
+    "promptSuggestion": {
+      "description": "The prompt suggestion chip whose text was placed in the input, even if the user then edited it. Omitted for typed prompts.",
+      "type": "object",
+      "required": ["set", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "set": { "$ref": "./types/prompt-suggestion-set.json" },
+        "id": { "type": "string" }
+      }
+    },
     "suggestedPromptId": {
       "description": "Fixed catalog ID of the suggested-prompt chip the prompt came from (e.g. 'jobapplication', 'createcomic'), so native can attribute the submission. Omitted for typed prompts.",
       "type": "string"

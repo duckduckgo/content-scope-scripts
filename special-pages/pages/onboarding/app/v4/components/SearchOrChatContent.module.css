@@ -84,7 +84,7 @@
 
 .submit {
     position: absolute;
-    right: var(--sp-3); /* 12px */
+    right: var(--sp-2); /* 8px: same inset on both sides so it sits square in the corner */
     bottom: var(--sp-2); /* 8px */
     display: flex;
     align-items: center;

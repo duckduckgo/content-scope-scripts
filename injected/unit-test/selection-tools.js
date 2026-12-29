@@ -23,7 +23,7 @@ describe('selectionTools classify', () => {
         expect(classify('One. Two. Three. Four.').shape).toBe('text');
         expect(classify('x'.repeat(500)).shape).toBe('text');
         expect(classify('x'.repeat(501)).shape).toBe('long');
-        expect(classify('plain words', { inCodeElement: true }).shape).toBe('code');
+        expect(classify('plain words', { inCodeBlock: true }).shape).toBe('code');
     });
 
     it('calls a single word in another language a word, in that language', () => {

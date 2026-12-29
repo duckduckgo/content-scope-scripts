@@ -46,7 +46,9 @@ export async function init(onboarding, baseEnvironment) {
         .withPlatformName(baseEnvironment.urlParams.get('platform'))
         .withSteps(init.steps)
         .withSteps(environment.urlParams.getAll('steps'))
+        .withPaths(init.paths)
         .withStepDefinitions(init.stepDefinitions)
+        .withResolvedSiteUrls({ locale: environment.locale, region: environment.urlParams.get('region') ?? init.region })
         .withExcludedScreens(init.exclude)
         .withExcludedScreens(environment.urlParams.getAll('exclude'))
         .withFirst(environment.urlParams.get('page'))
@@ -66,6 +68,8 @@ export async function init(onboarding, baseEnvironment) {
                             order={settings.order}
                             stepDefinitions={settings.stepDefinitions}
                             firstPage={settings.first}
+                            reasonPaths={settings.reasonPaths}
+                            downloadReason={settings.downloadReason}
                         >
                             <App>{environment.env === 'development' && <SkipLink />}</App>
                         </GlobalProvider>

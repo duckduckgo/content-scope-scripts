@@ -83,6 +83,32 @@ export const variants = {
         summary: t('nextStepsList_sync_summary'),
         actionText: t('nextStepsList_sync_actionText'),
     }),
+    /** @param {(translationId: keyof enStrings) => string} t */
+    passwordManagerDiscover: (t) => ({
+        id: 'passwordManagerDiscover',
+        icon: 'extensions',
+        imageSize: 112,
+        title: t('nextStepsList_passwordManagerDiscover_title'),
+        summary: t('nextStepsList_passwordManagerDiscover_summary'),
+        actionText: t('nextStepsList_passwordManagerDiscover_actionText'),
+    }),
+    /** @param {(translationId: keyof enStrings) => string} t */
+    passwordManagerInstall: (t) => ({
+        id: 'passwordManagerInstall',
+        icon: 'extensions',
+        imageSize: 80,
+        title: t('nextStepsList_passwordManagerInstall_title'),
+        summary: t('nextStepsList_passwordManagerInstall_summary'),
+        actionText: t('nextStepsList_passwordManagerInstall_actionText'),
+    }),
+};
+
+/**
+ * Illustrations with a single version, whatever the theme or rebrand state
+ * @type {Readonly<Record<string, string>>}
+ */
+const singleIconPaths = {
+    extensions: './icons/Extension-Feature-112.svg',
 };
 
 /** @type {Readonly<Record<string, string>>} */
@@ -106,6 +132,10 @@ const rebrandIconPaths = {
  * @returns {string} The full path to the icon
  */
 export function getIconPath(iconName, theme, isRebrandEnabled = false) {
+    if (singleIconPaths[iconName]) {
+        return singleIconPaths[iconName];
+    }
+
     if (isRebrandEnabled && rebrandIconPaths[iconName]) {
         return rebrandIconPaths[iconName];
     }

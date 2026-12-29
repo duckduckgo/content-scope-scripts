@@ -1,5 +1,5 @@
 import { Fragment, h } from 'preact';
-import { useCallback, useContext, useRef, useState } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import cn from 'classnames';
 import { ArrowRightIcon, LogoStacked, VoiceIcon } from '../../components/Icons';
 import { eventToTarget } from '../../../../../shared/handlers';
@@ -16,16 +16,14 @@ import { SuggestionsList } from './SuggestionsList';
 import { AiChatsList } from './AiChatsList';
 import { AiChatsProvider, useAiChatsContext } from './AiChatsProvider';
 import { TabSwitcher } from './TabSwitcher';
-import { useQueryWithLocalPersistence } from './PersistentOmnibarValuesProvider.js';
+import { ContextualPromptOrigins, useQueryWithLocalPersistence } from './PersistentOmnibarValuesProvider.js';
 import { Popover } from '../../components/Popover';
 import { useDrawerControls, useDrawerEventListeners } from '../../components/Drawer';
 import { Trans } from '../../../../../shared/components/TranslationsProvider.js';
-import { ImageAttachmentContent } from './chat-tools/image-attachment/ImageAttachmentTool';
 import { usePastedAttachments } from './chat-tools/image-attachment/usePastedAttachments';
-import { useScreenshotCapture } from './chat-tools/image-attachment/useScreenshotCapture';
 import { AttachmentChips } from './chat-tools/attachments/AttachmentChips';
 import { AttachmentsProvider, useAttachmentsContext } from './chat-tools/attachments/AttachmentsProvider';
-import { promptCharacterLimit, promptLength, resolvePastedTextLimits } from './chat-tools/text-pasted/textPasted.js';
+import { resolvePastedTextLimits } from './chat-tools/text-pasted/textPasted.js';
 import { useDroppedAttachments } from './chat-tools/attachments/useDroppedAttachments';
 import { ModelSelectorTool } from './chat-tools/model-selector/ModelSelectorTool';
 import { ReasoningPickerTool } from './chat-tools/reasoning-picker/ReasoningPickerTool';
@@ -34,16 +32,20 @@ import { useToolsMenu } from './chat-tools/tools-menu/useToolsMenu';
 import { useActiveTools } from './chat-tools/useActiveTools';
 import { useSelectedModel } from './useSelectedModel';
 import { useSelectedReasoningEffort } from './useSelectedReasoningEffort';
+import { useModelPick } from './TabModelPick.js';
+import { resolveReasoningEffort } from './modelPick.js';
+import { useAnnounceImageGenerationForShownTab, useSetImageGenerationActive } from './useImageGenerationAnnouncement.js';
 import { AttachMenu } from './chat-tools/tab-attachment/AttachMenu';
 import { MentionPicker } from './chat-tools/tab-attachment/MentionPicker';
 import { OpenTabsProvider } from './chat-tools/tab-attachment/OpenTabsProvider';
 import { useMentionPicker } from './chat-tools/tab-attachment/useMentionPicker';
-import { useTabAttachments } from './chat-tools/tab-attachment/useTabAttachments';
 import { NoticeDrawer } from './NoticeDrawer';
 import { TERMS_DISCLAIMER_ID, useTermsButtonLabel } from './useTermsDisclaimerNotice';
 import { useKeyboardFocusWithin } from './useKeyboardFocusWithin.js';
 import { SuggestedPrompts } from './suggested-prompts/SuggestedPrompts.js';
 import { fitToOneLine } from '../utils.js';
+import { ContextualPrompts } from './contextual-prompts/ContextualPrompts.js';
+import { useContextualPrompts } from './contextual-prompts/useContextualPrompts.js';
 
 /**
  * @typedef {typeof import('../strings.json')} Strings
@@ -74,6 +76,15 @@ function isComposerTextarea(target) {
     return target instanceof HTMLTextAreaElement && !target.closest('[data-text-pasted-modal]');
 }
 
+/** @param {Parameters<typeof OmnibarContent>[0]} props */
+export function Omnibar(props) {
+    return (
+        <OpenTabsProvider tabId={props.tabId} enabled={props.mode === 'ai' && (props.enableAttachTabs ?? false)}>
+            <OmnibarContent {...props} />
+        </OpenTabsProvider>
+    );
+}
+
 /**
  * @param {object} props
  * @param {OmnibarConfig['mode']} props.mode
@@ -88,7 +99,7 @@ function isComposerTextarea(target) {
  * @param {boolean} [props.showSuggestedPrompts]
  * @param {string|null|undefined} props.tabId
  */
-export function Omnibar({
+function OmnibarContent({
     mode,
     setMode,
     enableAi,
@@ -108,10 +119,23 @@ export function Omnibar({
     const launcherPromoVisibleRef = useRef(false);
     const [usageLimitsRevealed, setUsageLimitsRevealed] = useState(false);
     const [noticeReservedHeight, setNoticeReservedHeight] = useState(0);
+    const [contextualPromptsReservedHeight, setContextualPromptsReservedHeight] = useState(0);
+    const contextualPromptsShown = contextualPromptsReservedHeight > 0;
 
     const [query, setQuery] = useQueryWithLocalPersistence(tabId);
+    /** The chip whose text is in the draft; it stays the origin through edits until the draft is cleared. */
+    const [contextualPromptOrigin, setContextualPromptOrigin] = ContextualPromptOrigins.useStateWithLocalPersistence(tabId);
     /** Text of the hovered or focused suggested prompt, previewed in the composer while it's empty. */
     const [promptPlaceholder, setPromptPlaceholder] = useState(/** @type {string|null} */ (null));
+    /** Every edit of the draft goes through here, so clearing it also forgets the chip it came from. */
+    const setDraft = useCallback(
+        /** @param {string} value */
+        (value) => {
+            setQuery(value);
+            if (value === '' && contextualPromptOrigin) setContextualPromptOrigin(null);
+        },
+        [setQuery, contextualPromptOrigin, setContextualPromptOrigin],
+    );
     const [resetKey, setResetKey] = useState(0);
     const [autoFocus, setAutoFocus] = useState(false);
     /*
@@ -119,16 +143,16 @@ export function Omnibar({
      * 1. .popup wraps whichever form is mounted, so both the search input and the Duck.ai
      *    textarea get the keyboard-only focus ring for free via the existing generic
      *    `input:focus, textarea:focus` selectors in Omnibar.module.css — no per-form wiring.
-     * 2. This div remounts on every resetKey bump (search submit, suggestion open, chat
-     *    submit) and on every mode switch; instantiating the hook up here, in Omnibar's own
-     *    render (which doesn't remount), keeps its document listeners attached once instead
-     *    of tearing them down and re-adding them on every submit.
+     * 2. The keyed root remounts on search submit, suggestion open, and chat submit. Keeping
+     *    the hook here keeps its document listeners attached across form resets.
      * `enabled: rebrand` skips listeners on legacy NTP (pill-ring CSS is rebrand-only).
      */
     const rebrand = useNewTabPageRebranding();
     const { keyboardFocusWithinProps } = useKeyboardFocusWithin({ enabled: rebrand });
     const { openSuggestion, submitSearch, submitChat, setShowCustomizePopover } = useContext(OmnibarContext);
-
+    const { hasOwnPick, reasoningEffort } = useModelPick();
+    const { pickedModel } = useSelectedModel();
+    useAnnounceImageGenerationForShownTab();
     const { open: openCustomizer } = useDrawerControls();
     useDrawerEventListeners(
         {
@@ -139,7 +163,7 @@ export function Omnibar({
     );
 
     const resetForm = () => {
-        setQuery('');
+        setDraft('');
         setResetKey((prev) => prev + 1);
     };
 
@@ -169,9 +193,27 @@ export function Omnibar({
         setUsageLimitsRevealed(false);
     };
 
+    /**
+     * A plain chat sent without a model (e.g. Ask Duck.ai from search) still carries the tab's own pick, if it has one.
+     * @type {(params: SubmitChatAction) => SubmitChatAction}
+     */
+    const withTabModelPick = (params) => {
+        if (!hasOwnPick || !pickedModel || params.modelId || params.mode) return params;
+        const effort = resolveReasoningEffort(pickedModel, reasoningEffort);
+        return { ...params, modelId: pickedModel.id, ...(effort && { reasoningEffort: effort }) };
+    };
+
+    /** @type {(params: SubmitChatAction) => void} */
+    const submitChatOnTab = (params) => {
+        const action = withTabModelPick(params);
+        submitChat(launcherPromoVisibleRef.current ? { ...action, launcherPromoVisible: true } : action);
+    };
+
     /** @type {(params: SubmitChatAction) => void} */
     const handleSubmitChat = (params) => {
-        submitChat(launcherPromoVisibleRef.current ? { ...params, launcherPromoVisible: true } : params);
+        // Both modes send the shared draft, so either route carries the chip it came from.
+        const fromDraft = contextualPromptOrigin && params.chat === query;
+        submitChatOnTab(fromDraft ? { ...params, promptSuggestion: contextualPromptOrigin } : params);
         resetForm();
     };
 
@@ -187,7 +229,7 @@ export function Omnibar({
             if (now - lastSameTabSuggestedPromptAt.current < SUGGESTED_PROMPT_REPEAT_GUARD_MS) return;
             lastSameTabSuggestedPromptAt.current = now;
         }
-        submitChat(launcherPromoVisibleRef.current ? { ...params, launcherPromoVisible: true } : params);
+        submitChatOnTab(params);
     };
 
     /** @type {(mode: OmnibarConfig['mode']) => void} */
@@ -221,8 +263,8 @@ export function Omnibar({
                     )}
                 </div>
             )}
-            <SearchFormProvider term={query} setTerm={setQuery} enableAi={enableAi} enableAskAiSuggestion={enableAskAiSuggestion}>
-                <AttachmentsProvider tabId={tabId}>
+            <SearchFormProvider term={query} setTerm={setDraft} enableAi={enableAi} enableAskAiSuggestion={enableAskAiSuggestion}>
+                <AttachmentsProvider tabId={tabId} query={query} enableAttachTabs={enableAttachTabs}>
                     <AiChatsProvider
                         query={query}
                         autoFocus={autoFocus}
@@ -233,7 +275,8 @@ export function Omnibar({
                             ref={spacerRef}
                             // Ease the room open with the drawer revealed on focus; notices open at load take it instantly.
                             class={cn(styles.spacer, usageLimitsRevealed && styles.spacerReserveTransition)}
-                            style={{ marginBottom: noticeReservedHeight }}
+                            // The chips overflow the spacer; with the suggested-prompt tabs below, push those down instead of covering them.
+                            style={{ marginBottom: noticeReservedHeight + (showSuggestedPrompts ? contextualPromptsReservedHeight : 0) }}
                             onFocusCapture={(event) => {
                                 // Toolbar/drawer focus must not reveal the drawer — only the composer itself.
                                 if (!isComposerTextarea(event.target)) return;
@@ -255,20 +298,18 @@ export function Omnibar({
                                         <SuggestionsList onOpenSuggestion={handleOpenSuggestion} onSubmitChat={handleSubmitChat} />
                                     </>
                                 ) : (
-                                    <OpenTabsProvider tabId={tabId} enabled={enableAttachTabs}>
-                                        <AiChatContent
-                                            query={query}
-                                            promptPlaceholder={promptPlaceholder}
-                                            autoFocus={autoFocus}
-                                            enableRecentAiChats={enableRecentAiChats}
-                                            enableVoiceChatAccess={enableVoiceChatAccess}
-                                            enableAttachTabs={enableAttachTabs}
-                                            tabId={tabId}
-                                            onChange={setQuery}
-                                            onSubmit={handleSubmitChat}
-                                            omnibarRef={spacerRef}
-                                        />
-                                    </OpenTabsProvider>
+                                    <AiChatContent
+                                        query={query}
+                                        promptPlaceholder={promptPlaceholder}
+                                        autoFocus={autoFocus}
+                                        enableRecentAiChats={enableRecentAiChats}
+                                        enableVoiceChatAccess={enableVoiceChatAccess}
+                                        onChange={setDraft}
+                                        onSubmit={handleSubmitChat}
+                                        omnibarRef={spacerRef}
+                                        onContextualPromptSelect={setContextualPromptOrigin}
+                                        onContextualPromptsReservedHeightChange={setContextualPromptsReservedHeight}
+                                    />
                                 )}
                             </div>
                             {mode === 'ai' && (
@@ -290,6 +331,7 @@ export function Omnibar({
                                 enableVoiceChatAccess={enableVoiceChatAccess}
                                 containerRef={suggestedPromptsRef}
                                 onBlurCapture={hideNoticesOnFocusLeave}
+                                contextualPromptsShown={contextualPromptsShown}
                             />
                         )}
                     </AiChatsProvider>
@@ -306,11 +348,11 @@ export function Omnibar({
  * @param {boolean} [props.autoFocus]
  * @param {boolean} props.enableRecentAiChats
  * @param {boolean} [props.enableVoiceChatAccess]
- * @param {boolean} [props.enableAttachTabs]
- * @param {string|null|undefined} [props.tabId]
  * @param {(query: string) => void} props.onChange
  * @param {(params: SubmitChatAction) => void} props.onSubmit
  * @param {{ current: HTMLElement | null }} props.omnibarRef - Focus staying inside this subtree keeps the chats list open.
+ * @param {(height: number) => void} props.onContextualPromptsReservedHeightChange - Room the chip row needs below the omnibar.
+ * @param {(origin: { set: import('../../../types/new-tab.js').PromptSuggestionSet, id: string }) => void} props.onContextualPromptSelect
  */
 function AiChatContent({
     query,
@@ -318,17 +360,17 @@ function AiChatContent({
     autoFocus,
     enableRecentAiChats,
     enableVoiceChatAccess = false,
-    enableAttachTabs = false,
-    tabId,
     onChange,
     onSubmit,
     omnibarRef,
+    onContextualPromptsReservedHeightChange,
+    onContextualPromptSelect,
 }) {
     const { t } = useTypedTranslationWith(/** @type {Strings} */ ({}));
     const platformName = usePlatformName();
     const { showChats, hideChats, deletionInProgress } = useAiChatsContext();
-    const { state, setImageGenerationActive } = useContext(OmnibarContext);
-    const attachmentLimits = state.config?.attachmentLimits;
+    const { state } = useContext(OmnibarContext);
+    const setImageGenerationActive = useSetImageGenerationActive();
     const blocksPrompt = state.config?.usageLimits?.blocksPrompt === true;
     const requiresAiTermsAcceptance = state.config?.requiresAiTermsAcceptance === true;
     const updatedCreateImageEnabled = state.config?.enableUpdatedCreateImage === true;
@@ -339,40 +381,42 @@ function AiChatContent({
     const containerRef = useRef(/** @type {HTMLDivElement|null} */ (null));
     const hasVisibleImagesRef = useRef(false);
     const submittingRef = useRef(false);
-    const [imageWarning, setImageWarning] = useState(false);
     const [promptCollapsed, setPromptCollapsed] = useState(!autoFocus);
-    const { imageState, fileState, textPastedState } = useAttachmentsContext();
+    const {
+        imageState,
+        fileState,
+        textPastedState,
+        tabAttachments,
+        screenshotCapture,
+        hasBlockingError,
+        maxPromptCharacters,
+        currentPromptLength,
+        canAttachImages,
+        canAttachFiles,
+        canAttachTabs,
+        canAttachText,
+    } = useAttachmentsContext();
 
     const hasAttachedImages = imageState.attachedImages.length > 0;
     const imageGenerationPlaceholder = hasAttachedImages
         ? t('omnibar_imageGenerationWithAttachmentPlaceholder')
         : t('omnibar_imageGenerationPlaceholder');
-    const selectedModelSupportsImages = selectedModel?.supportsImageUpload ?? false;
-    const canAttachImages = selectedModelSupportsImages || imageGenerationActive;
-
-    const canAttachFiles = !imageGenerationActive && (selectedModel?.supportedFileTypes?.length ?? 0) > 0;
-
-    const canAttachTabs = enableAttachTabs && !imageGenerationActive;
-    const pastedTextEnabled = state.config?.enablePastedText === true;
-    const canAttachText = pastedTextEnabled && !imageGenerationActive;
     const pastedTextLimits = resolvePastedTextLimits(state.config?.pastedTextLimits);
     const attachedTextPasted = canAttachText ? textPastedState.attachedTextPasted : [];
     const pastedAttachments = usePastedAttachments({
         imageState,
         canAttachImages,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: state.config?.enablePastedAttachments === true && !blocksPrompt,
     });
     const droppedAttachments = useDroppedAttachments({
         processImages: canAttachImages ? imageState.processFiles : null,
-        processOtherFiles: canAttachFiles ? fileState.processFiles : null,
+        processOtherFiles: fileState.processFiles,
         enabled: !blocksPrompt,
     });
     // Screenshots land in the image list; without an image-capable model the row shows greyed out.
     const screenshotModes = state.config?.screenshotModes ?? [];
     const canCaptureScreenshot = screenshotModes.length > 0;
-    const screenshotCapture = useScreenshotCapture({ imageState });
-    const tabAttachments = useTabAttachments(tabId, attachmentLimits?.tabs?.maxAttached);
     const textareaRef = useRef(/** @type {HTMLTextAreaElement|null} */ (null));
     const mention = useMentionPicker({
         enabled: canAttachTabs && !blocksPrompt,
@@ -384,6 +428,61 @@ function AiChatContent({
         textareaRef,
         anchorRef: containerRef,
     });
+
+    const hasVisibleImages = canAttachImages && hasAttachedImages;
+    useLayoutEffect(() => {
+        if (hasVisibleImagesRef.current === hasVisibleImages) return;
+        hasVisibleImagesRef.current = hasVisibleImages;
+        if (hasVisibleImages) {
+            hideChats();
+        } else if (document.activeElement?.tagName === 'TEXTAREA' && !mention.pickerActive) {
+            showChats();
+        }
+    }, [hasVisibleImages, hideChats, mention.pickerActive, showChats]);
+
+    // A tab read can finish after the composer changed. Send only the draft that
+    // was visible when the user pressed Send.
+    const selectedModelId = selectedModel?.id;
+    const draft = useMemo(
+        () => ({
+            query,
+            selectedModelId,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
+            canAttachTabs,
+            canAttachText,
+            images: imageState.attachedImages,
+            files: fileState.attachedFiles,
+            pendingFiles: fileState.pendingCount,
+            pastes: textPastedState.attachedTextPasted,
+        }),
+        [
+            query,
+            selectedModelId,
+            selectedEffort,
+            activeTool,
+            blocksPrompt,
+            canAttachImages,
+            canAttachFiles,
+            canAttachTabs,
+            canAttachText,
+            imageState.attachedImages,
+            fileState.attachedFiles,
+            fileState.pendingCount,
+            textPastedState.attachedTextPasted,
+        ],
+    );
+    const currentDraft = useRef(/** @type {typeof draft | null} */ (draft));
+    currentDraft.current = draft;
+    useLayoutEffect(
+        () => () => {
+            currentDraft.current = null;
+        },
+        [],
+    );
 
     const clearTool = () => {
         if (updatedCreateImageEnabled && activeTool === 'image-generation') {
@@ -432,13 +531,16 @@ function AiChatContent({
         try {
             const images = canAttachImages ? imageState.getImagesForSubmission() : null;
             const files = canAttachFiles ? fileState.getFilesForSubmission() : null;
-            const pageContext = canAttachTabs ? await tabAttachments.getTabsForSubmission() : null;
+            const tabs = canAttachTabs ? await tabAttachments.getTabsForSubmission(files?.length ?? 0) : { pageContext: [] };
+            if (!tabs || currentDraft.current !== draft) return;
+            const { pageContext } = tabs;
             const textPasted = canAttachText ? textPastedState.getTextPastedForSubmission() : undefined;
+            if (!chat.trim() && !images && !files && !textPasted && pageContext.length === 0) return;
             // The updated flow submits the native-resolved image model through the GenerateImage tool,
             // because native treats mode "image-generation" as the legacy path and drops the model.
             const updatedImageGeneration = imageGenerationActive && updatedCreateImageEnabled;
             const legacyImageGeneration = imageGenerationActive && !updatedCreateImageEnabled;
-            const modelId = legacyImageGeneration ? null : (selectedModel?.id ?? null);
+            const modelId = legacyImageGeneration ? null : (selectedModelId ?? null);
             const reasoningEffort = imageGenerationActive ? null : selectedEffort;
             /** @type {import('../../../types/new-tab.js').SubmitChatAction['toolChoice'] | null} */
             const toolChoice = updatedImageGeneration ? ['GenerateImage'] : webSearchActive ? ['WebSearch'] : null;
@@ -453,7 +555,7 @@ function AiChatContent({
                 ...(toolChoice && { toolChoice }),
                 ...(images && { images }),
                 ...(files && { files }),
-                ...(pageContext && { pageContext }),
+                ...(pageContext.length > 0 && { pageContext }),
                 ...(textPasted && { textPasted }),
                 ...(aiTermsAccepted && { aiTermsAccepted: true }),
             };
@@ -485,32 +587,12 @@ function AiChatContent({
         });
     };
 
-    const fileWarning = canAttachFiles && fileState.fileLimitExceeded;
-    const fileError = canAttachFiles ? fileState.fileError : null;
-    const tabWarning = canAttachTabs && tabAttachments.tabLimitExceeded;
-
-    const imageMessageShowing = !!(canAttachImages && (imageState.imageLimitExceeded || imageState.imageError));
-    const showCaptureError = screenshotCapture.captureError && !imageMessageShowing;
-    const showFileError = !!fileError && !imageMessageShowing && !showCaptureError;
-    const showFileWarning = fileWarning && !imageMessageShowing && !showCaptureError && !showFileError;
-    // Only one attachment message shows at a time; the tab warning falls last in precedence.
-    const showTabWarning = tabWarning && !imageMessageShowing && !showCaptureError && !showFileError && !showFileWarning;
-    // The typed text plus pastes over the limit; the cap only applies with the pasted-text feature on.
-    const currentPromptLength = promptLength(query, attachedTextPasted);
-    const hasAttachment = (canAttachImages && hasAttachedImages) || (canAttachFiles && fileState.attachedFiles.length > 0);
-    const maxPromptCharacters = promptCharacterLimit({
-        maxCharacters: pastedTextLimits.maxCharacters,
-        maxCharactersWithAttachments: hasAttachment ? attachmentLimits?.images?.maxInputCharsWithAttachments : null,
-    });
-    const promptTooLong = pastedTextEnabled && currentPromptLength > maxPromptCharacters;
-    const showPromptTooLong =
-        promptTooLong && !imageMessageShowing && !showCaptureError && !showFileError && !showFileWarning && !showTabWarning;
     const hasSendableAttachments =
         (canAttachImages && hasAttachedImages) ||
         (canAttachFiles && fileState.attachedFiles.length > 0) ||
         (canAttachTabs && tabAttachments.attachedTabs.length > 0) ||
         attachedTextPasted.length > 0;
-    const disabled = blocksPrompt || (!query && !hasSendableAttachments) || imageWarning || fileWarning || tabWarning || promptTooLong;
+    const disabled = blocksPrompt || (!query.trim() && !hasSendableAttachments) || hasBlockingError || fileState.pendingCount > 0;
 
     const isVoiceChatMode =
         enableVoiceChatAccess &&
@@ -537,6 +619,22 @@ function AiChatContent({
         handleVoiceSubmit(eventToTarget(event, platformName));
     };
 
+    const contextualPrompts = useContextualPrompts({
+        composer: {
+            hasText: query.length > 0,
+            imageCount: canAttachImages ? imageState.attachedImages.length : 0,
+            fileCount: canAttachFiles ? fileState.attachedFiles.length : 0,
+            otherAttachmentCount: (canAttachTabs ? tabAttachments.attachedTabs.length : 0) + attachedTextPasted.length,
+            imageGenerationActive,
+        },
+        textareaRef,
+        omnibarRef,
+        containerRef,
+        onChange: handleChange,
+        onSelect: onContextualPromptSelect,
+        onReservedHeightChange: onContextualPromptsReservedHeightChange,
+    });
+
     const showRecentChats = enableRecentAiChats && !imageGenerationActive && !mention.pickerActive;
     const termsButtonLabel = useTermsButtonLabel();
     // A placeholder only shows while the input is empty, so a typed draft hides the preview by itself.
@@ -546,7 +644,7 @@ function AiChatContent({
         <div
             ref={containerRef}
             class={styles.aiChatContent}
-            data-attachment-warning={imageWarning || fileWarning || tabWarning || promptTooLong || undefined}
+            data-attachment-warning={hasBlockingError || undefined}
             onFocusCapture={(event) => {
                 setPromptCollapsed(false);
                 if (!isComposerTextarea(event.target)) return;
@@ -684,46 +782,15 @@ function AiChatContent({
                         onEditTextPasted={textPastedState.updateTextPasted}
                         textPastedLimit={{ promptLength: currentPromptLength, maxCharacters: maxPromptCharacters }}
                     />
-                    {showCaptureError && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_screenshotCaptureError')}
-                        </p>
-                    )}
-                    {showFileError && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_fileTooLargeError', { limit: String(fileState.maxFileSizeMB ?? '') })}
-                        </p>
-                    )}
-                    {showFileWarning && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_fileAttachmentLimitWarning', { limit: String(fileState.maxFiles) })}
-                        </p>
-                    )}
-                    {showTabWarning && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_tabAttachmentLimitWarning', { limit: String(tabAttachments.maxTabs) })}
-                        </p>
-                    )}
-                    {showPromptTooLong && (
-                        <p class={styles.attachmentWarning} role="alert">
-                            {t('omnibar_promptTooLongWarning', { limit: String(maxPromptCharacters) })}
-                        </p>
-                    )}
-                    <ImageAttachmentContent
-                        state={imageState}
-                        supportsImageUpload={canAttachImages}
-                        onVisibleImagesChange={(hasImages) => {
-                            hasVisibleImagesRef.current = hasImages;
-                            if (hasImages) {
-                                hideChats();
-                            } else if (document.activeElement?.tagName === 'TEXTAREA' && !mention.pickerActive) {
-                                showChats();
-                            }
-                        }}
-                        onImageWarningChange={setImageWarning}
-                    />
                 </AiChatForm>
             </ResizingContainer>
+            {contextualPrompts.shown && (
+                <ContextualPrompts
+                    chips={contextualPrompts.chips}
+                    onSelect={contextualPrompts.handleSelect}
+                    containerRef={contextualPrompts.chipRowRef}
+                />
+            )}
             {mention.pickerProps && (
                 <div class={styles.tabPickerWrapper} style={mention.wrapperStyle}>
                     <MentionPicker {...mention.pickerProps} />

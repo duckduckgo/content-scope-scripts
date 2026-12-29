@@ -64,7 +64,7 @@ export function usePastedAttachments({ imageState, canAttachImages, processOther
         }
 
         const images = canAttachImages ? files.filter((file) => file.type.startsWith('image/')) : [];
-        const others = processOtherFiles ? files.filter((file) => !file.type.startsWith('image/')) : [];
+        const others = processOtherFiles ? files.filter((file) => !canAttachImages || !file.type.startsWith('image/')) : [];
         if (images.length === 0 && others.length === 0) return;
         event.preventDefault();
 

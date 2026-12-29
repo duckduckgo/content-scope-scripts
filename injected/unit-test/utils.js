@@ -1137,6 +1137,7 @@ describe('Helpers checks', () => {
 
         it('keeps detection and its telemetry dependencies loaded when protections are globally disabled', () => {
             expect(platformSpecificFeatures).toContain('webDetection');
+            expect(platformSpecificFeatures).toContain('webDetectionMainWorld');
             expect(platformSpecificFeatures).toContain('webEvents');
             expect(platformSpecificFeatures).toContain('detectorPerf');
         });

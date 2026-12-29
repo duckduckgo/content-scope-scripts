@@ -181,7 +181,7 @@
     "description" : "First line of the Duck.ai terms disclaimer shown under the Duck.ai chat input until the user accepts Duck.ai's terms. Followed on the next line by omnibar_termsDisclaimerAgree."
   },
   "omnibar_termsDisclaimerAgree" : {
-    "title" : "Facendo clic su “'{'actionLabel'}'”, accetti la nostra <a>Privacy policy e i Termini di servizio</a>.",
+    "title" : "Facendo clic su “{actionLabel}”, accetti la nostra <a>privacy policy e i Termini di servizio</a>.",
     "note" : "Second line of the Duck.ai terms disclaimer, shown below omnibar_termsDisclaimerAnonymized. {actionLabel} is replaced with the label of the send button: omnibar_termsAskButtonLabel ('Ask') for chat, or omnibar_termsCreateButtonLabel ('Create') for image creation. Keep {actionLabel} unchanged, inside your language's quotation marks. The <a> tag is a link to the Privacy Policy and Terms of Service page, please preserve it."
   },
   "omnibar_termsAskButtonLabel" : {
@@ -261,16 +261,16 @@
     "description" : "Accessible label for the AI model selector dropdown."
   },
   "omnibar_imageAttachmentLimitWarning" : {
-    "title" : "Puoi allegare solo {limit} immagini alla volta.",
-    "description" : "Warning shown when user attaches more images than the allowed maximum."
+    "title" : "Puoi aggiungere solo {limit} immagini alla volta.",
+    "note" : "Warning shown when the user adds too many images. {limit} is the maximum number of images allowed at a time."
   },
   "omnibar_fileAttachmentLimitWarning" : {
     "title" : "Puoi allegare solo {limit} file alla volta.",
     "description" : "Warning shown when user attaches more files than the allowed maximum."
   },
   "omnibar_tabAttachmentLimitWarning" : {
-    "title" : "Puoi allegare solo {limit} schede alla volta.",
-    "description" : "Warning shown when user attaches more open tabs than the allowed maximum."
+    "title" : "Puoi aggiungere solo {limit} schede alla volta.",
+    "note" : "Warning shown when the user adds too many open tabs. {limit} is the maximum number of tabs allowed at a time."
   },
   "omnibar_imageTooLargeError" : {
     "title" : "L'immagine è troppo grande. Utilizza un'immagine di dimensioni inferiori a 10.000×10.000 pixel.",
@@ -663,6 +663,14 @@
   "omnibar_suggestedPromptsImageDesignSpacePrompt" : {
     "title" : "Immagina un soggiorno moderno.",
     "description" : "The message sent to Duck.ai's image generator when the Design Your Space card is selected."
+  },
+  "omnibar_modelBadgePlus" : {
+    "title" : "Plus",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
+  },
+  "omnibar_modelBadgePro" : {
+    "title" : "Pro",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
   },
   "nextStepsList_sectionTitle" : {
     "title" : "Passaggi successivi",
@@ -1112,12 +1120,56 @@
     "title" : "Nascondi altro",
     "note" : "Button label that hides the expanded browsing history items."
   },
-  "omnibar_modelBadgePlus" : {
-    "title" : "Plus",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
+  "omnibar_attachmentFileLimit" : {
+    "title" : "Puoi aggiungere solo {limit} file per conversazione.",
+    "note" : "Warning shown when the user adds too many files. {limit} is the maximum number of files allowed per conversation."
   },
-  "omnibar_modelBadgePro" : {
-    "title" : "Pro",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
+  "omnibar_attachmentFileTooLarge" : {
+    "title" : "Questo file è troppo grande. La dimensione massima del file è {limit} MB.",
+    "description" : "Shown when a file exceeds the size limit in megabytes."
+  },
+  "omnibar_attachmentFileTooManyPages" : {
+    "title" : "Uno dei file aggiunti ha più pagine di quante ne supportiamo. Aggiungi file con un massimo di {limit} pagine.",
+    "note" : "Error shown when a PDF has too many pages. {limit} is the maximum number of pages allowed per file."
+  },
+  "omnibar_attachmentFileEncrypted" : {
+    "title" : "Non possiamo leggere i file aggiunti perché almeno uno di essi è crittografato.",
+    "note" : "Error shown when Duck.ai cannot read an encrypted PDF added from the file picker or from an open tab."
+  },
+  "omnibar_attachmentFileUnreadable" : {
+    "title" : "Non riusciamo a leggere uno dei file allegati. Verifica che non sia danneggiato e riprova.",
+    "description" : "Shown when an attached file cannot be read."
+  },
+  "omnibar_attachmentFileUnsupported" : {
+    "title" : "Questo tipo di file non è supportato. Aggiungi un {types}.",
+    "note" : "Error shown when a selected file type is unsupported. {types} is one format or a list of supported formats, such as PDF or PNG, JPG, WebP or PDF."
+  },
+  "omnibar_attachmentFileUnsupportedGeneric" : {
+    "title" : "Questo tipo di file non è supportato.",
+    "note" : "Error shown when a file type is unsupported and there are no known formats to suggest."
+  },
+  "omnibar_attachmentFileSupportedTypes" : {
+    "title" : "{types} o {last}",
+    "note" : "List of supported file formats in an unsupported-file-type error. {types} contains every format except the final one, separated by commas. {last} is the final format. Example: PNG, JPG, WebP or PDF."
+  },
+  "omnibar_featureUnavailable" : {
+    "title" : "Questa funzione è temporaneamente non disponibile. Riprova in seguito.",
+    "note" : "Notice shown when a Duck.ai feature is temporarily unavailable and the user can try again later."
+  },
+  "omnibar_attachmentMessageTooLong" : {
+    "title" : "Il messaggio è troppo lungo per essere inviato con allegati.",
+    "description" : "Shown when a message exceeds the shorter limit for prompts with attachments."
+  },
+  "omnibar_attachmentCharacterLimit" : {
+    "title" : "{over} caratteri oltre il limite, inclusi il testo incollato e i file.",
+    "description" : "Shown when the combined prompt and attachments exceed the character limit."
+  },
+  "omnibar_attachmentShorterMessage" : {
+    "title" : "Prova a scrivere un messaggio più breve. {used}/{limit}",
+    "description" : "Shown when the message exceeds the character limit, with characters used and total allowed."
+  },
+  "omnibar_tabReadError" : {
+    "title" : "Impossibile leggere questa pagina. Prova ad aggiungerla di nuovo.",
+    "note" : "Error shown when the contents of an open tab cannot be read while adding the page to a Duck.ai message."
   }
 }

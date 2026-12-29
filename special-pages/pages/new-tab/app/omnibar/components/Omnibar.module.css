@@ -124,18 +124,6 @@
     }
 }
 
-.attachmentWarning {
-    align-self: stretch;
-    color: var(--color-red-50);
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    font-size: 13px;
-    margin: 0;
-    order: -1;
-    padding: var(--sp-2) var(--sp-3) 0;
-}
-
 /* Suggestions list visible (search only). AI mode keeps rest width — focusing
  * the textarea opens recent chats (also data-omnibar-list) and must not jump wider. */
 .root:not([data-mode='ai']):has([data-omnibar-list]) .popup {

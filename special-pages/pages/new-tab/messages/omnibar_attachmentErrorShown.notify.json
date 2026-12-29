@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Attachment Error Shown",
+  "description": "Sent when an attachment error becomes visible in the New Tab Page notice drawer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "error",
+    "reason"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "enum": [
+        "attachmentsUnavailable",
+        "characterLimit",
+        "fileLimit",
+        "fileTooLarge",
+        "fileTooManyPages",
+        "fileUnreadable",
+        "fileUnsupported",
+        "imageLimit",
+        "imageRead",
+        "messageTooLong",
+        "pageRead",
+        "promptLength",
+        "screenshot",
+        "tabLimit"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "capture_failed",
+        "count_exceeded",
+        "length_exceeded",
+        "size_exceeded",
+        "unavailable",
+        "unreadable",
+        "unsupported_type"
+      ]
+    }
+  }
+}
