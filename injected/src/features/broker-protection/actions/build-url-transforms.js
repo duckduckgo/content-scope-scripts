@@ -63,7 +63,9 @@ const optionalTransforms = new Map([
     [
         'ageRange',
         (value, _, action) => {
-            if (!action.ageRange) return value;
+            if (!action.ageRange) {
+                return value;
+            }
             const ageNumber = Number(value);
             // find matching age range
             const ageRange = action.ageRange.find((range) => {

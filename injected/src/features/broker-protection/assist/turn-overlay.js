@@ -96,7 +96,9 @@ export function clear() {
 function hasContentAbove(widget) {
     const rect = widget.getBoundingClientRect();
     const badgeSpace = BADGE_HEIGHT + BADGE_GAP;
-    if (rect.top < badgeSpace) return false;
+    if (rect.top < badgeSpace) {
+        return false;
+    }
     // Sample a small grid of points across where the badge would go.
     const xs = [4, 40, 80].map((dx) => rect.left + Math.min(dx, rect.width));
     const ys = [2, badgeSpace / 2, badgeSpace - 2].map((dy) => rect.top - dy);

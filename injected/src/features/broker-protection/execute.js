@@ -85,7 +85,9 @@ function profileForMatching(inputData) {
  * @param {string} defaultSource
  */
 function data(action, data, defaultSource) {
-    if (!data) return null;
+    if (!data) {
+        return null;
+    }
     const source = action.dataSource || defaultSource;
     if (Object.prototype.hasOwnProperty.call(data, source)) {
         return data[source];

@@ -15,7 +15,9 @@ export function isSameName(fullNameExtracted, userFirstName, userMiddleName, use
     }
 
     // these fields should never be absent. If they are we cannot continue
-    if (!userFirstName || !userLastName) return false;
+    if (!userFirstName || !userLastName) {
+        return false;
+    }
 
     fullNameExtracted = fullNameExtracted.toLowerCase().trim().replace('.', '');
     userFirstName = userFirstName.toLowerCase();
@@ -220,6 +222,8 @@ export function getFullNames(name, nicknames) {
  * @return {input is string}
  */
 function noneEmptyString(input) {
-    if (typeof input !== 'string') return false;
+    if (typeof input !== 'string') {
+        return false;
+    }
     return input.trim().length > 0;
 }

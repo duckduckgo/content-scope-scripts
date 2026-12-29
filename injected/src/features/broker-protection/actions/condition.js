@@ -12,8 +12,12 @@ export function condition(action, root = document) {
     // filter out good results + silent failures, leaving only fatal errors
     const errors = results
         .filter((x, index) => {
-            if (x.result === true) return false;
-            if (action.expectations[index].failSilently) return false;
+            if (x.result === true) {
+                return false;
+            }
+            if (action.expectations[index].failSilently) {
+                return false;
+            }
             return true;
         })
         .map((x) => {

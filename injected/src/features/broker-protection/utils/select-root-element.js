@@ -12,7 +12,9 @@ import { PirError } from '../types.js';
  * @return {Document | HTMLElement | PirError}
  */
 export function selectRootElement(elementConfig, userData, root = document) {
-    if (!elementConfig.parent) return root;
+    if (!elementConfig.parent) {
+        return root;
+    }
 
     if (elementConfig.parent.profileMatch) {
         const extraction = extractProfiles(elementConfig.parent.profileMatch, userData, root);

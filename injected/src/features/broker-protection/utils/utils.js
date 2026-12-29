@@ -89,11 +89,15 @@ function matchesXPath(element, selector) {
  * @returns {boolean}
  */
 function isXpath(selector) {
-    if (!(typeof selector === 'string')) return false;
+    if (!(typeof selector === 'string')) {
+        return false;
+    }
 
     // see: https://www.w3.org/TR/xpath20/
     // "When the context item is a node, it can also be referred to as the context node. The context item is returned by an expression consisting of a single dot"
-    if (selector === '.') return true;
+    if (selector === '.') {
+        return true;
+    }
     return selector.startsWith('//') || selector.startsWith('./') || selector.startsWith('(');
 }
 
@@ -161,7 +165,9 @@ function safeQuerySelectorAllXpath(element, selector) {
             const matchedNodes = [];
             for (let i = 0; i < xpathResult.snapshotLength; i++) {
                 const item = xpathResult.snapshotItem(i);
-                if (item) matchedNodes.push(/** @type {HTMLElement} */ (item));
+                if (item) {
+                    matchedNodes.push(/** @type {HTMLElement} */ (item));
+                }
             }
             return /** @type {HTMLElement[]} */ (matchedNodes);
         }
@@ -191,8 +197,12 @@ export function generateRandomInt(min, max) {
  */
 export function cleanArray(input, prev = []) {
     if (!Array.isArray(input)) {
-        if (input === null) return prev;
-        if (input === undefined) return prev;
+        if (input === null) {
+            return prev;
+        }
+        if (input === undefined) {
+            return prev;
+        }
         // special case for empty strings
         if (typeof input === 'string') {
             const trimmed = input.trim();
@@ -219,7 +229,9 @@ export function cleanArray(input, prev = []) {
  * @return {boolean} - True if the input is a non-empty string, false otherwise.
  */
 export function nonEmptyString(input) {
-    if (typeof input !== 'string') return false;
+    if (typeof input !== 'string') {
+        return false;
+    }
     return input.trim().length > 0;
 }
 
@@ -243,8 +255,12 @@ export function capitalize(s) {
  * @return {boolean} - Returns true if the strings are a matching pair, false otherwise.
  */
 export function matchingPair(a, b) {
-    if (!nonEmptyString(a)) return false;
-    if (!nonEmptyString(b)) return false;
+    if (!nonEmptyString(a)) {
+        return false;
+    }
+    if (!nonEmptyString(b)) {
+        return false;
+    }
     return a.toLowerCase().trim() === b.toLowerCase().trim();
 }
 
@@ -280,7 +296,9 @@ export function dedupeAddresses(addresses) {
 
     const unique = new Map();
     for (const address of addresses) {
-        if (!hasExtras(address) && cityStatesWithExtras.has(cityStateKey(address))) continue;
+        if (!hasExtras(address) && cityStatesWithExtras.has(cityStateKey(address))) {
+            continue;
+        }
         unique.set(addressDedupKey(address), address);
     }
     return [...unique.values()];

@@ -8,7 +8,9 @@ export const names = {
      * @return {Record<string, string[]>}
      */
     get nicknames() {
-        if (this._memo !== null) return this._memo;
+        if (this._memo !== null) {
+            return this._memo;
+        }
         this._memo = {
             aaron: ['erin', 'ronnie', 'ron'],
             abbigail: ['nabby', 'abby', 'gail', 'abbe', 'abbi', 'abbey', 'abbie'],
