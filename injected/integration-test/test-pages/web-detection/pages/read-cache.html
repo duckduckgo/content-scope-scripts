@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Read Cache Test</title>
+</head>
+<body>
+    <h1>Read Cache Test</h1>
+    <p id="content">nothing yet</p>
+    <div id="host"></div>
+    <script>
+        (() => {
+            const shadowRoot = document.getElementById('host').attachShadow({ mode: 'open' });
+            shadowRoot.innerHTML = '<p>nothing yet</p>';
+            // Between the auto runs at 100ms and 200ms, change text in the document
+            setTimeout(() => {
+                document.getElementById('content').firstChild.data = 'page text changed';
+            }, 150);
+            // Between the auto runs at 200ms and 300ms, change text inside the shadow root only
+            setTimeout(() => {
+                shadowRoot.querySelector('p').firstChild.data = 'shadow text changed';
+            }, 250);
+        })();
+    </script>
+</body>
+</html>
