@@ -446,3 +446,53 @@ describe('wrapToString', () => {
         expect(wrapped.toString()).toBe('custom toString');
     });
 });
+
+describe('wrappers on pages that replace globalThis.Reflect', () => {
+    const originalReflect = globalThis.Reflect;
+
+    beforeEach(() => {
+        // Haxe-compiled sites (e.g. secretlair.wizards.com) define their own global `Reflect` without `get` or `apply`
+        // @ts-expect-error - deliberately incompatible
+        globalThis.Reflect = function () {};
+    });
+
+    afterEach(() => {
+        globalThis.Reflect = originalReflect;
+    });
+
+    it('wrapMethod keeps working', () => {
+        const object = {
+            open(method) {
+                return `opened ${method}`;
+            },
+        };
+        const nativeSource = object.open.toString();
+        wrapMethod(
+            object,
+            'open',
+            function (original, ...args) {
+                return original.call(this, ...args);
+            },
+            Object.defineProperty,
+        );
+
+        expect(object.open('GET')).toBe('opened GET');
+        // the way pages chain onto a method that is already wrapped
+        const { open } = object;
+        expect(open.call(object, 'GET')).toBe('opened GET');
+        expect(object.open.toString()).toBe(nativeSource);
+        expect(object.open.toString.toString()).toContain('[native code]');
+    });
+
+    it('wrapFunction keeps working', () => {
+        /** @type {any} */
+        const wrapped = wrapFunction(
+            (a, b) => a + b,
+            function add() {},
+        );
+
+        expect(wrapped(1, 2)).toBe(3);
+        expect(wrapped.apply({}, [1, 2])).toBe(3);
+        expect(wrapped.name).toBe('add');
+    });
+});
