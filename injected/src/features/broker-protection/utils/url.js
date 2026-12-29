@@ -1,4 +1,4 @@
-import { safeCall } from './safe-call';
+import { safeCall } from './safe-call.js';
 
 /**
  * Get a URL parameter from a URL string
