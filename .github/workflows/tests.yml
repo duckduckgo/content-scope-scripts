@@ -57,6 +57,8 @@ jobs:
                   node-version-file: '.nvmrc'
             - name: Dependabot Anthropic gate helpers
               run: node --test .github/scripts/dependabot-anthropic-gate.test.mjs .github/scripts/anthropic-config.test.mjs .github/scripts/semver-analysis.test.mjs
+            - name: Approvers
+              run: node --test .github/scripts/approvers.test.mjs .github/scripts/approvers-workflow.test.mjs
 
     unit:
         runs-on: ${{ matrix.os }}
