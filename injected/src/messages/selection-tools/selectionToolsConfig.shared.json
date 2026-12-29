@@ -60,6 +60,10 @@
           "type": "number"
         }
       }
+    },
+    "selectionId": {
+      "type": "integer",
+      "description": "Which selection a report is for. The same id as the last report means the same selection, reported again, as when a key press reports it after a click that kept it cleared the report. A different id means the user selected something else, or selected the same text again. A counter that starts afresh with each page. In contextMenuOpened, present with rect."
     }
   }
 }

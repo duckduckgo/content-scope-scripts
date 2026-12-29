@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SelectionChangedParams",
-  "description": "A selection gesture ended on text the tools can act on, while enabled and showToolbar is on, so native can show its toolbar for it and pick the actions that fit. Sent again when the same text is reselected: native drops repeats. Not sent for selections in a modal dialog, popover or fullscreen element.",
+  "description": "A selection gesture ended on text the tools can act on, while enabled and showToolbar is on, so native can show its toolbar for it and pick the actions that fit. Sent again for the same selection, with the same selectionId. Not sent for selections in a modal dialog, popover or fullscreen element.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,7 +9,8 @@
     "editable",
     "selectionType",
     "rect",
-    "devicePixelRatio"
+    "devicePixelRatio",
+    "selectionId"
   ],
   "properties": {
     "text": {
@@ -32,6 +33,9 @@
     "devicePixelRatio": {
       "type": "number",
       "description": "The page's window.devicePixelRatio, which includes page zoom."
+    },
+    "selectionId": {
+      "$ref": "selectionToolsConfig.shared.json#/definitions/selectionId"
     }
   }
 }

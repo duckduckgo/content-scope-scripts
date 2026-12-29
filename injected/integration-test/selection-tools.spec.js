@@ -114,6 +114,39 @@ function boxOf(page, selector) {
     });
 }
 
+/**
+ * Adds a rich-text editor holding `text`, with a Bold button that keeps the selection as editors' buttons do.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} text
+ */
+async function addEditor(page, text) {
+    await page.evaluate((text) => {
+        const editor = document.createElement('div');
+        editor.id = 'editor';
+        editor.contentEditable = 'true';
+        editor.textContent = text;
+        const bold = document.createElement('button');
+        bold.id = 'bold';
+        bold.type = 'button';
+        bold.textContent = 'Bold';
+        bold.addEventListener('mousedown', (event) => event.preventDefault());
+        bold.addEventListener('click', () => document.execCommand('bold'));
+        document.body.prepend(editor, bold);
+    }, text);
+}
+
+/**
+ * Puts the caret in the editor's text at `offset`.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} offset
+ */
+async function placeCaret(page, offset) {
+    await page.locator('#editor').evaluate((editor, offset) => {
+        editor.focus();
+        window.getSelection()?.collapse(editor.firstChild, offset);
+    }, offset);
+}
+
 const anyRect = { left: expect.any(Number), top: expect.any(Number), right: expect.any(Number), bottom: expect.any(Number) };
 
 test.describe('selectionTools', () => {
@@ -137,6 +170,7 @@ test.describe('selectionTools', () => {
             language: 'en',
             rect: anyRect,
             devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+            selectionId: expect.any(Number),
         });
         // The text's own boxes, which sit a little inside the paragraph's line boxes.
         const paragraph = await boxOf(page, '#english');
@@ -426,7 +460,7 @@ test.describe('selectionTools', () => {
         expect((await sent(collector, 'selectionCleared')).slice(clears)).toEqual([{}]);
     });
 
-    test('reports the same selection again, for native to drop', async ({ page }, testInfo) => {
+    test('reports the same selection again with the same id', async ({ page }, testInfo) => {
         const collector = await setup(page, testInfo);
         await page.locator('#field').focus();
         await page.keyboard.press('ControlOrMeta+A');
@@ -435,6 +469,87 @@ test.describe('selectionTools', () => {
         await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(2);
         const [first, second] = await sent(collector, 'selectionChanged');
         expect(second).toEqual(first);
+    });
+
+    test('keeps the id when a key reports a selection that a click kept but cleared', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await selectParagraph(page, '#english');
+        const first = await reportedWith(collector, ENGLISH);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        const clears = (await sent(collector, 'selectionCleared')).length;
+        await page.locator('#format-menu').click();
+        await expect.poll(() => sent(collector, 'selectionCleared')).toHaveLength(clears + 1);
+        await page.keyboard.press('Shift');
+        await expect.poll(() => sent(collector, 'selectionChanged')).toHaveLength(reports + 1);
+        expect(first.selectionId).toEqual(expect.any(Number));
+        expect(await lastSent(collector, 'selectionChanged')).toMatchObject({ text: first.text, selectionId: first.selectionId });
+    });
+
+    test('gives a new id to the same text selected over another range', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await page.locator('#field').evaluate((/** @type {HTMLTextAreaElement} */ field) => {
+            field.value = 'hellohello';
+            field.focus();
+            field.setSelectionRange(5, 5);
+        });
+        await page.keyboard.press('Shift+End');
+        const first = await reportedWith(collector, 'hello');
+        await settle(page);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        await page.keyboard.press('Shift+Home');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports);
+        expect(await page.locator('#field').evaluate((/** @type {HTMLTextAreaElement} */ field) => field.selectionStart)).toBe(0);
+        const second = await lastSent(collector, 'selectionChanged');
+        expect(second.text).toBe(first.text);
+        expect(second.selectionId).not.toBe(first.selectionId);
+    });
+
+    test('gives a new id to the same text selected over another range in an editor', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await addEditor(page, 'hellohello');
+        await placeCaret(page, 5);
+        await page.keyboard.press('Shift+End');
+        const first = await reportedWith(collector, 'hello');
+        await settle(page);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        await page.keyboard.press('Shift+Home');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports);
+        expect(await page.evaluate(() => window.getSelection()?.getRangeAt(0).startOffset)).toBe(0);
+        const second = await lastSent(collector, 'selectionChanged');
+        expect(second.text).toBe(first.text);
+        expect(second.selectionId).not.toBe(first.selectionId);
+    });
+
+    test('keeps the id when an editor button reformats the selected text', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await addEditor(page, 'Make these words bold please');
+        await placeCaret(page, 5);
+        for (let i = 0; i < 'these words'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+        const first = await reportedWith(collector, 'these words');
+        await settle(page);
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        await page.locator('#bold').click();
+        // The editor wrapped the selected text in new nodes, and kept it selected.
+        await expect(page.locator('#editor b')).toHaveText('these words');
+        expect(await page.evaluate(() => String(window.getSelection()))).toBe('these words');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports);
+        await page.keyboard.press('Shift');
+        await expect.poll(async () => (await sent(collector, 'selectionChanged')).length).toBeGreaterThan(reports + 1);
+        for (const report of (await sent(collector, 'selectionChanged')).slice(reports)) {
+            expect(report).toMatchObject({ text: first.text, selectionId: first.selectionId });
+        }
+    });
+
+    test('gives a new id to the same word selected again', async ({ page }, testInfo) => {
+        const collector = await setup(page, testInfo);
+        await page.locator('#word').dblclick();
+        const first = await reportedWith(collector, 'serendipity');
+        const reports = (await sent(collector, 'selectionChanged')).length;
+        // The first click collapses the selection, and the second selects the word again.
+        await page.locator('#word').dblclick();
+        const second = await reportedWith(collector, 'serendipity', reports);
+        expect(second.text).toBe(first.text);
+        expect(second.selectionId).not.toBe(first.selectionId);
     });
 
     test('sends nothing for password fields or selections in a modal dialog', async ({ page }, testInfo) => {
@@ -617,6 +732,8 @@ test.describe('selectionTools', () => {
             // For the toolbar native shows, collapsed, once the menu closes.
             rect: anyRect,
             devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+            // The selection the toolbar was already shown for.
+            selectionId: (await lastSent(collector, 'selectionChanged')).selectionId,
         });
         // Native hides its own toolbar for the menu, so the right-click leaves the report in place and sends no other.
         await settle(page);
