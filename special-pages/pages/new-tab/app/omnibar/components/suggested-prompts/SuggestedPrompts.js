@@ -57,7 +57,7 @@ const TABS = [
  * @param {(text: string|null) => void} [props.onPreview] - Previews a hovered or focused chat suggestion in the empty composer; `null` ends it.
  * @param {boolean} [props.animateIn] - Plays the chips' enter animation; set when the user switched to Duck.ai, not on page load.
  * @param {boolean} [props.enableVoiceChatAccess] - Adds a Voice Chat chip, shown on narrow windows only.
- * @param {import('preact').RefObject<HTMLDivElement>} [props.containerRef] - Lets the omnibar treat focus in the chips as its own.
+ * @param {import('preact').RefObject<HTMLDivElement | null>} [props.containerRef] - Lets the omnibar treat focus in the chips as its own.
  * @param {(event: FocusEvent) => void} [props.onBlurCapture]
  * @param {boolean} [props.contextualPromptsShown] - The composer's contextual prompt chips are showing, so only How Duck.ai Works stays.
  */

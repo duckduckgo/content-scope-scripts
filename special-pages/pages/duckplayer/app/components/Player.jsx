@@ -87,7 +87,7 @@ export function PlayerError({ kind, layout }) {
  * @param {string} src - the iframe `src` attribute
  * @param {EmbedSettings} embed
  * @return {{
- *   ref: import("preact/hooks").MutableRef<HTMLIFrameElement|null>,
+ *   ref: import("preact").RefObject<HTMLIFrameElement|null>,
  *   didLoad: () => void
  * }}
  */

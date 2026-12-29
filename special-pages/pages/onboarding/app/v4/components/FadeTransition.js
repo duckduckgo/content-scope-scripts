@@ -26,7 +26,7 @@ export function FadeTransition({ transitionKey, children }) {
         }
     }
 
-    /** @param {import('preact').JSX.TargetedAnimationEvent<HTMLDivElement>} e */
+    /** @param {import('preact').TargetedAnimationEvent<HTMLDivElement>} e */
     const advance = (e) => {
         if (e.target !== e.currentTarget) return;
         if (phase === 'exiting') {

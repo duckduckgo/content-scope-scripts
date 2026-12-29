@@ -12,7 +12,7 @@ import { useEnv } from '../../../../../shared/components/EnvironmentProvider';
  * - Cancels on unmount.
  *
  * @template {Element} [T=Element]
- * @returns {[import('preact').RefObject<T>, (keyframes: Keyframe[], options?: KeyframeAnimationOptions) => Promise<void>]}
+ * @returns {[import('preact').RefObject<T | null>, (keyframes: Keyframe[], options?: KeyframeAnimationOptions) => Promise<void>]}
  */
 export function useAnimate() {
     const ref = useRef(/** @type {T|null} */ (null));

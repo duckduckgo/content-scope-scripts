@@ -55,7 +55,7 @@ export function PrivacyStatsProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<PrivacyStatsService>}
+ * @return {import("preact").RefObject<PrivacyStatsService | null>}
  */
 export function useService() {
     const service = useRef(/** @type {PrivacyStatsService|null} */ (null));

@@ -140,7 +140,7 @@ function VirtualizedGridRows({ WIDGET_ID, rowHeight, favorites, expansion, openF
 
     // get a ref for the favorites' grid, this will allow it to receive drop events,
     // and the ref can also be used for reading the offset (eg: if other elements are above it)
-    const safeAreaRef = /** @type {import("preact").RefObject<HTMLDivElement>} */ (useDropzoneSafeArea());
+    const safeAreaRef = /** @type {import("preact").RefObject<HTMLDivElement | null>} */ (useDropzoneSafeArea());
 
     // prettier-ignore
     const containerHeight = expansion === 'collapsed' || rows.length === 0
@@ -173,7 +173,7 @@ function VirtualizedGridRows({ WIDGET_ID, rowHeight, favorites, expansion, openF
  *
  * @param {object} props
  * @param {Favorite[][]} props.rows
- * @param {import("preact").RefObject<HTMLDivElement>} props.safeAreaRef
+ * @param {import("preact").RefObject<HTMLDivElement | null>} props.safeAreaRef
  * @param {number} props.rowHeight
  * @param {DocumentVisibilityState} props.visibility
  * @param {()=>void} props.add

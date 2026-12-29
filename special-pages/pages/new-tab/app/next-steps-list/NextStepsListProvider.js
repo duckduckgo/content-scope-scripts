@@ -94,7 +94,7 @@ export function NextStepsListProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<NextStepsListService>}
+ * @return {import("preact").RefObject<NextStepsListService | null>}
  */
 export function useService() {
     const service = useRef(/** @type {NextStepsListService|null} */ (null));

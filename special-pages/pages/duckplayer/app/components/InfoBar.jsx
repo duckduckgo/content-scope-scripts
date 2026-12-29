@@ -51,7 +51,7 @@ export function InfoIcon({ debugStyles = false }) {
     const [isVisible, setIsVisible] = useState(debugStyles);
     const [isBottom, setIsBottom] = useState(false);
     /**
-     * @type {import("preact/hooks").MutableRef<HTMLButtonElement|null>}
+     * @type {import("preact").RefObject<HTMLButtonElement|null>}
      */
     const tooltipRef = useRef(null);
 

@@ -45,7 +45,7 @@ function getRowBadgeLabel(model, t) {
  * @param {(type?: 'subscribe' | 'upgrade') => void} props.onUpsell
  * @param {string} [props.className] - Extra class(es) for the dropdown root.
  * @param {string} props.ariaLabel
- * @param {import('preact').RefObject<HTMLUListElement>} [props.dropdownRef]
+ * @param {import('preact').RefObject<HTMLUListElement | null>} [props.dropdownRef]
  * @returns {import('preact').VNode}
  */
 export function ModelDropdown({ sections, selectedModelId, dropdownPos, onClose, onSelect, onUpsell, className, ariaLabel, dropdownRef }) {

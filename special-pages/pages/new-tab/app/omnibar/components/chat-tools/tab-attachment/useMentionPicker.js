@@ -19,8 +19,8 @@ const LISTBOX_ID = 'omnibar-mention-picker';
  * @param {() => void} params.hideChats
  * @param {(tab: TabMetadata) => void} params.onToggleTab
  * @param {(tabId: string) => boolean} params.isAttached
- * @param {import('preact').RefObject<HTMLTextAreaElement>} params.textareaRef
- * @param {import('preact').RefObject<HTMLElement>} params.anchorRef
+ * @param {import('preact').RefObject<HTMLTextAreaElement | null>} params.textareaRef
+ * @param {import('preact').RefObject<HTMLElement | null>} params.anchorRef
  */
 export function useMentionPicker({ enabled, query, onChange, hideChats, onToggleTab, isAttached, textareaRef, anchorRef }) {
     const [anchor, setAnchor] = useState(/** @type {number | null} */ (null));

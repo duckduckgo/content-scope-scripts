@@ -89,7 +89,7 @@ export function reducer(state, event) {
  *   getInitial: () => Promise<{data: D, config: C}>;
  *   destroy: () => void;
  *   name: () => string;
- * }>} params.service
+ * } | null>} params.service
  */
 export function useInitialDataAndConfig({ dispatch, service }) {
     const messaging = useMessaging();
@@ -129,7 +129,7 @@ export function useInitialDataAndConfig({ dispatch, service }) {
  *   getInitial: () => Promise<D>;
  *   destroy: () => void;
  *   name: () => string;
- * }>} params.service
+ * } | null>} params.service
  */
 export function useInitialData({ dispatch, service }) {
     const messaging = useMessaging();
@@ -168,7 +168,7 @@ export function useInitialData({ dispatch, service }) {
  * @param {import("preact/hooks").Dispatch<Events<Data, any>>} params.dispatch
  * @param {import("preact").RefObject<{
  *     onData: (cb: (d: {data:Data})=>void) => () => void
- * }>} params.service
+ * } | null>} params.service
  */
 export function useDataSubscription({ dispatch, service }) {
     useEffect(() => {
@@ -190,7 +190,7 @@ export function useDataSubscription({ dispatch, service }) {
  * @param {import("preact/hooks").Dispatch<Events<any, Config>>} params.dispatch
  * @param {import("preact").RefObject<{
  *    onConfig: (cb: (event: { data: Config, source: InvocationSource}) => void) => () => void;
- * }>} params.service
+ * } | null>} params.service
  */
 export function useConfigSubscription({ dispatch, service }) {
     useEffect(() => {

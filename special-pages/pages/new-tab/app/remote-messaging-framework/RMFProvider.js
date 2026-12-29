@@ -90,7 +90,7 @@ export function RMFProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<RMFService>}
+ * @return {import("preact").RefObject<RMFService | null>}
  */
 export function useService() {
     const service = useRef(/** @type {RMFService|null} */ (null));

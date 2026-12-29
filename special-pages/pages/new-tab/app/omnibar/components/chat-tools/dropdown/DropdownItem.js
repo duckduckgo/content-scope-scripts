@@ -31,7 +31,7 @@ import styles from './Dropdown.module.css';
  * @param {string} [props.ariaDescribedBy]
  * @param {boolean} [props.isActive]
  * @param {string} [props.id]
- * @param {import('preact').RefObject<HTMLLIElement>} [props.elementRef]
+ * @param {import('preact').RefObject<HTMLLIElement | null>} [props.elementRef]
  * @param {(e: MouseEvent) => void} [props.onMouseOver]
  * @param {(e: MouseEvent) => void} [props.onHover]
  * @param {(e: MouseEvent) => void} [props.onClick]

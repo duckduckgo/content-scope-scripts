@@ -129,20 +129,20 @@ function SettingListItem({ item, dispatch, updateSystemValue, onAction, onTransi
 
     // usePresence must be declared before useFlip so its useLayoutEffect runs first, taking
     // elements out of flow before useFlip measures the new layout
-    /** @type {[import('preact').RefObject<HTMLParagraphElement>, boolean]} */
+    /** @type {[import('preact').RefObject<HTMLParagraphElement | null>, boolean]} */
     const [subtitleRef, subtitleMounted] = usePresence(!isExiting, {
         keyframes: [{ opacity: 1 }, { opacity: 0 }],
         options: { duration: 200, easing: 'ease-out' },
     });
 
-    /** @type {[import('preact').RefObject<HTMLDivElement>, boolean]} */
+    /** @type {[import('preact').RefObject<HTMLDivElement | null>, boolean]} */
     const [buttonsRef, buttonsMounted] = usePresence(!isExiting, {
         keyframes: [{ opacity: 1 }, { opacity: 0 }],
         options: { duration: 200, easing: 'ease-out' },
         onComplete: onTransitionEnd,
     });
 
-    /** @type {import('preact').RefObject<HTMLImageElement>} */
+    /** @type {import('preact').RefObject<HTMLImageElement | null>} */
     const iconRef = useFlip();
 
     /** @param {boolean} enabled */

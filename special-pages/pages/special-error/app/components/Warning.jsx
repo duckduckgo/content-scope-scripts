@@ -13,7 +13,7 @@ import styles from './Warning.module.css';
 
 /**
  * @param {object} props
- * @param {import('preact').JSX.MouseEventHandler<EventTarget>} props.onClick
+ * @param {import('preact').MouseEventHandler<EventTarget>} props.onClick
  */
 export function AdvancedInfoButton({ onClick }) {
     const { t } = useTypedTranslation();

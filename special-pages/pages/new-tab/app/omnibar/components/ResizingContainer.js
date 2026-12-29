@@ -2,7 +2,7 @@ import { h } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 /**
- * @param {Omit<import('preact').JSX.HTMLAttributes<HTMLDivElement>, 'style'>} props
+ * @param {Omit<import('preact').HTMLAttributes<HTMLDivElement>, 'style'>} props
  */
 export function ResizingContainer({ children, ...props }) {
     const contentRef = useRef(/** @type {HTMLDivElement|null} */ (null));

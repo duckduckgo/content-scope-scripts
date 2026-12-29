@@ -71,7 +71,7 @@ export function Tooltip({ children, content, className, position = 'above', aria
 
     const isVisible = rect !== null;
 
-    /** @type {import('preact').JSX.CSSProperties | undefined} */
+    /** @type {import('preact').CSSProperties | undefined} */
     let tooltipStyle;
     if (rect) {
         if (position === 'above') {

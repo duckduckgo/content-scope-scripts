@@ -2,7 +2,7 @@ import { h } from 'preact';
 
 /**
  * From DesignResourcesKit Ai-Model-OpenAi-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function OpenAIIcon(props) {
     return (
@@ -24,7 +24,7 @@ export function OpenAIIcon(props) {
 
 /**
  * From DesignResourcesKit Ai-Model-Claude-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function ClaudeIcon(props) {
     return (
@@ -46,7 +46,7 @@ export function ClaudeIcon(props) {
 
 /**
  * From DesignResourcesKit AI-Model-Llama-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function LlamaIcon(props) {
     return (
@@ -58,7 +58,7 @@ export function LlamaIcon(props) {
 
 /**
  * From DesignResourcesKit Ai-Model-Mistral-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function MistralIcon(props) {
     return (
@@ -75,7 +75,7 @@ export function MistralIcon(props) {
 
 /**
  * From DesignResourcesKit AI-Model-OSS-16.svg
- * @param {import('preact').JSX.SVGAttributes<SVGSVGElement>} props
+ * @param {import('preact').SVGAttributes<SVGSVGElement>} props
  */
 export function OSSIcon(props) {
     return (
@@ -104,7 +104,7 @@ export function OSSIcon(props) {
  * gpt-oss and Gemma) to the OSS icon via the provider string. We only
  * receive the model ID here, so we detect the `tinfoil` id prefix instead.
  * @param {string} modelId
- * @returns {import('preact').ComponentType<import('preact').JSX.SVGAttributes<SVGSVGElement>> | null}
+ * @returns {import('preact').ComponentType<import('preact').SVGAttributes<SVGSVGElement>> | null}
  */
 export function getModelIcon(modelId) {
     const normalizedModelId = modelId.toLowerCase();

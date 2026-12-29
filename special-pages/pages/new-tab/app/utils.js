@@ -80,7 +80,7 @@ export function eventToTarget(event, platformName) {
 
 /**
  * Custom hook to handle middle click event on an element. This is required because Preact doens't support the auxclick event.
- * @param {import('preact').RefObject<HTMLElement>} ref - The ref of the element to attach the event listener to.
+ * @param {import('preact').RefObject<HTMLElement | null>} ref - The ref of the element to attach the event listener to.
  * @param {Function} handler - The function to execute on the middle click event.
  */
 export function useOnMiddleClick(ref, handler) {

@@ -37,7 +37,7 @@ export function Debug({ telemetry, isOpen }) {
 }
 
 /**
- * @param {import("preact").RefObject<HTMLTextAreaElement>} ref
+ * @param {import("preact").RefObject<HTMLTextAreaElement | null>} ref
  * @param {import("./telemetry.js").Telemetry} telemetry
  */
 function useEvents(ref, telemetry) {

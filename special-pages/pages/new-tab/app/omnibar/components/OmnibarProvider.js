@@ -547,7 +547,7 @@ export function OmnibarProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<OmnibarService>}
+ * @return {import("preact").RefObject<OmnibarService | null>}
  */
 function useService() {
     const service = useRef(/** @type {OmnibarService|null} */ (null));

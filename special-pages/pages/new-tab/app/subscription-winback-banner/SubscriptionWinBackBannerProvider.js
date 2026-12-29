@@ -80,7 +80,7 @@ export function SubscriptionWinBackBannerProvider(props) {
 }
 
 /**
- * @return {import("preact").RefObject<SubscriptionWinBackBannerService>}
+ * @return {import("preact").RefObject<SubscriptionWinBackBannerService | null>}
  */
 export function useService() {
     const service = useRef(/** @type {SubscriptionWinBackBannerService|null} */ (null));

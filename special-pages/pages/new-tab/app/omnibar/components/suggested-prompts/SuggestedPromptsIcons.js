@@ -2,7 +2,7 @@ import { h } from 'preact';
 
 /**
  * 16px outline icons from @duckduckgo/icons, matching Duck.ai's suggested-prompt chips.
- * @typedef {import('preact').JSX.SVGAttributes<SVGSVGElement>} SvgProps
+ * @typedef {import('preact').SVGAttributes<SVGSVGElement>} SvgProps
  */
 
 /** @param {SvgProps} props */

@@ -16,7 +16,7 @@ import styles from './ThemePicker.module.css';
  */
 export function ThemePicker({ labelledBy, value, onChange, disabled = false }) {
     const { t } = useTypedTranslation();
-    /** @type {import('preact').RefObject<HTMLDivElement>} */
+    /** @type {import('preact').RefObject<HTMLDivElement | null>} */
     const groupRef = useRef(null);
 
     /** @param {KeyboardEvent} e */
