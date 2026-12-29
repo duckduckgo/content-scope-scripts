@@ -311,6 +311,44 @@ test.describe('sitePermissionsMediaCapture', () => {
         const methods = (await collector.outgoingMessages()).map((call) => /** @type {{ method?: string }} */ (call.payload).method);
         expect(methods).not.toContain('requestPermission');
     });
+
+    test('a same-origin iframe added after a script update still gets its parent policy', async ({ page }, testInfo) => {
+        // iOS WebKit has no policy introspection, so frames ask their parent instead. Chromium has it.
+        await page.addInitScript(() => {
+            // @ts-expect-error Chromium-only API
+            delete Document.prototype.featurePolicy;
+            // @ts-expect-error Chromium-only API
+            delete Document.prototype.permissionsPolicy;
+        });
+        const beforeUpdate = ResultsCollector.create(page, testInfo.project.use);
+        beforeUpdate.withUserPreferences({ messageSecret: 'secret-before-update' });
+        beforeUpdate.withMockResponse({ requestPermission: { decision: 'deny' } });
+        await beforeUpdate.load(HTML, CONFIG_ENABLED);
+
+        // iOS makes a new messageSecret on every content-blocking update; only later documents get it.
+        await beforeUpdate.removeInjectedScript();
+        const afterUpdate = ResultsCollector.create(page, testInfo.project.use);
+        afterUpdate.withUserPreferences({ messageSecret: 'secret-after-update' });
+        afterUpdate.withMockResponse({ requestPermission: { decision: 'deny' } });
+        await afterUpdate.setup({ config: CONFIG_ENABLED });
+
+        const requests = await page.evaluate(async (src) => {
+            const frame = document.createElement('iframe');
+            frame.allow = 'camera';
+            frame.src = src;
+            await new Promise((resolve) => {
+                frame.onload = resolve;
+                document.body.append(frame);
+            });
+            const frameWindow = /** @type {Window & typeof globalThis & { __playwright_01: any }} */ (frame.contentWindow);
+            await frameWindow.navigator.mediaDevices.getUserMedia({ video: true }).catch(() => {});
+            return frameWindow.__playwright_01.mocks.outgoing
+                .map((/** @type {any} */ call) => call.payload)
+                .filter((/** @type {any} */ payload) => payload.method === 'requestPermission');
+        }, HTML);
+        expect(requests).toHaveLength(1);
+        expect(requests[0].params).toMatchObject({ isEligible: true, video: true, audio: false });
+    });
 });
 
 test.describe('site permissions in SVG documents', () => {
