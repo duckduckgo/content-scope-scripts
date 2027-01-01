@@ -83,6 +83,15 @@ export default class ContentFeature extends ConfigFeature {
      */
     listenForConfigUpdates = false;
 
+    /**
+     * Set this to true if init() overrides APIs that page scripts can read, or must run before features that do. Such
+     * features start init() in the same call as the injected script instead of after a microtask, in the order they're
+     * listed, so a page that creates a blank iframe and reads its APIs straight away (as fingerprinting scripts do to
+     * borrow unmodified ones) gets the protected values.
+     * @type {boolean}
+     */
+    initImmediately = false;
+
     /** @type {ImportMeta} */
     #importConfig;
 

@@ -4,6 +4,8 @@ import { DDGReflect, getTabHostname, isGloballyDisabled, isUnprotectedDomain } f
 const DUCK_DUCK_GO_BRAND = 'DuckDuckGo';
 
 export default class UaChBrands extends ContentFeature {
+    initImmediately = true;
+
     constructor(featureName, importConfig, features, args) {
         super(featureName, importConfig, features, args);
 
