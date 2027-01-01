@@ -19,6 +19,12 @@
         "type": "string"
       }
     },
+    "paths": {
+      "$ref": "./types/paths.json"
+    },
+    "resume": {
+      "$ref": "./types/resume.json"
+    },
     "env": {
       "type": "string",
       "description": "Optional override for the running environment",

@@ -181,7 +181,7 @@
     "description" : "First line of the Duck.ai terms disclaimer shown under the Duck.ai chat input until the user accepts Duck.ai's terms. Followed on the next line by omnibar_termsDisclaimerAgree."
   },
   "omnibar_termsDisclaimerAgree" : {
-    "title" : "Door op '''{'actionLabel'}'' te klikken, ga je akkoord met ons <a>privacybeleid en onze servicevoorwaarden</a>.",
+    "title" : "Door op ‘{actionLabel}’ te klikken, ga je akkoord met ons <a>privacybeleid en onze servicevoorwaarden</a>.",
     "note" : "Second line of the Duck.ai terms disclaimer, shown below omnibar_termsDisclaimerAnonymized. {actionLabel} is replaced with the label of the send button: omnibar_termsAskButtonLabel ('Ask') for chat, or omnibar_termsCreateButtonLabel ('Create') for image creation. Keep {actionLabel} unchanged, inside your language's quotation marks. The <a> tag is a link to the Privacy Policy and Terms of Service page, please preserve it."
   },
   "omnibar_termsAskButtonLabel" : {
@@ -261,16 +261,16 @@
     "description" : "Accessible label for the AI model selector dropdown."
   },
   "omnibar_imageAttachmentLimitWarning" : {
-    "title" : "Je kunt slechts {limit} afbeeldingen tegelijk bijvoegen.",
-    "description" : "Warning shown when user attaches more images than the allowed maximum."
+    "title" : "Je kunt maximaal {limit} afbeeldingen tegelijk toevoegen.",
+    "note" : "Warning shown when the user adds too many images. {limit} is the maximum number of images allowed at a time."
   },
   "omnibar_fileAttachmentLimitWarning" : {
     "title" : "Je kunt slechts {limit} bestanden tegelijk bijvoegen.",
     "description" : "Warning shown when user attaches more files than the allowed maximum."
   },
   "omnibar_tabAttachmentLimitWarning" : {
-    "title" : "Je kunt slechts {limit} tabbladen tegelijk bijvoegen.",
-    "description" : "Warning shown when user attaches more open tabs than the allowed maximum."
+    "title" : "Je kunt slechts {limit} tabbladen tegelijk toevoegen.",
+    "note" : "Warning shown when the user adds too many open tabs. {limit} is the maximum number of tabs allowed at a time."
   },
   "omnibar_imageTooLargeError" : {
     "title" : "De afbeelding is te groot. Gebruik een afbeelding kleiner dan 10.000×10.000 pixels.",
@@ -663,6 +663,14 @@
   "omnibar_suggestedPromptsImageDesignSpacePrompt" : {
     "title" : "Visualiseer een moderne woonkamer.",
     "description" : "The message sent to Duck.ai's image generator when the Design Your Space card is selected."
+  },
+  "omnibar_modelBadgePlus" : {
+    "title" : "Plus",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
+  },
+  "omnibar_modelBadgePro" : {
+    "title" : "Pro",
+    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
   },
   "nextStepsList_sectionTitle" : {
     "title" : "Volgende stappen",
@@ -1112,12 +1120,56 @@
     "title" : "Aanvullende gegevens verbergen",
     "note" : "Button label that hides the expanded browsing history items."
   },
-  "omnibar_modelBadgePlus" : {
-    "title" : "Plus",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Plus subscription tier."
+  "omnibar_attachmentFileLimit" : {
+    "title" : "Je kunt per gesprek maximaal {limit} bestanden bijvoegen.",
+    "note" : "Warning shown when the user adds too many files. {limit} is the maximum number of files allowed per conversation."
   },
-  "omnibar_modelBadgePro" : {
-    "title" : "Pro",
-    "description" : "Badge shown next to an AI model in the model selector that requires a Pro subscription tier."
+  "omnibar_attachmentFileTooLarge" : {
+    "title" : "Dit bestand is te groot. De maximale bestandsgrootte is {limit} MB.",
+    "description" : "Shown when a file exceeds the size limit in megabytes."
+  },
+  "omnibar_attachmentFileTooManyPages" : {
+    "title" : "Een van de toegevoegde bestanden bevat meer pagina's dan we ondersteunen. Voeg bestanden toe met {limit} pagina's of minder.",
+    "note" : "Error shown when a PDF has too many pages. {limit} is the maximum number of pages allowed per file."
+  },
+  "omnibar_attachmentFileEncrypted" : {
+    "title" : "We kunnen de toegevoegde bestanden niet lezen omdat er minstens één versleuteld is.",
+    "note" : "Error shown when Duck.ai cannot read an encrypted PDF added from the file picker or from an open tab."
+  },
+  "omnibar_attachmentFileUnreadable" : {
+    "title" : "We kunnen een van de bijgevoegde bestanden niet lezen. Controleer of het bestand niet beschadigd is en probeer het opnieuw.",
+    "description" : "Shown when an attached file cannot be read."
+  },
+  "omnibar_attachmentFileUnsupported" : {
+    "title" : "Dit bestandstype wordt niet ondersteund. Voeg een {types} toe.",
+    "note" : "Error shown when a selected file type is unsupported. {types} is one format or a list of supported formats, such as PDF or PNG, JPG, WebP or PDF."
+  },
+  "omnibar_attachmentFileUnsupportedGeneric" : {
+    "title" : "Dit bestandstype wordt niet ondersteund.",
+    "note" : "Error shown when a file type is unsupported and there are no known formats to suggest."
+  },
+  "omnibar_attachmentFileSupportedTypes" : {
+    "title" : "{types} of {last}",
+    "note" : "List of supported file formats in an unsupported-file-type error. {types} contains every format except the final one, separated by commas. {last} is the final format. Example: PNG, JPG, WebP or PDF."
+  },
+  "omnibar_featureUnavailable" : {
+    "title" : "Deze functie is tijdelijk niet beschikbaar. Probeer het later opnieuw.",
+    "note" : "Notice shown when a Duck.ai feature is temporarily unavailable and the user can try again later."
+  },
+  "omnibar_attachmentMessageTooLong" : {
+    "title" : "Dat bericht is te lang om met bijlagen te versturen.",
+    "description" : "Shown when a message exceeds the shorter limit for prompts with attachments."
+  },
+  "omnibar_attachmentCharacterLimit" : {
+    "title" : "{over} tekens boven de limiet, inclusief geplakte tekst en bestanden.",
+    "description" : "Shown when the combined prompt and attachments exceed the character limit."
+  },
+  "omnibar_attachmentShorterMessage" : {
+    "title" : "Probeer een korter bericht. {used}/{limit}",
+    "description" : "Shown when the message exceeds the character limit, with characters used and total allowed."
+  },
+  "omnibar_tabReadError" : {
+    "title" : "Deze pagina kan niet worden gelezen. Probeer deze opnieuw toe te voegen.",
+    "note" : "Error shown when the contents of an open tab cannot be read while adding the page to a Duck.ai message."
   }
 }

@@ -31,6 +31,8 @@ export class OnboardingPage {
             requestDockOptIn: {},
             requestImport: { enabled: true },
             shouldShowTopSitesPicker: { show: true },
+            requestSearchOrChatMode: { mode: 'both' },
+            setDownloadReason: {},
             stepCompleted: {},
             telemetryEvent: {},
             setAdBlocking: {},
@@ -69,6 +71,15 @@ export class OnboardingPage {
         this.heldRequestNames = names;
     }
 
+    /**
+     * Queue a config update immediately before the Windows mock replies to a request.
+     * @param {string} method
+     * @param {string[]} exclude
+     */
+    excludeBeforeReply(method, exclude) {
+        this.exclusion = { method, exclude };
+    }
+
     withInitData(data) {
         this.defaultResponses = { ...this.defaultResponses, init: data };
         this.mocks.defaultResponses(this.defaultResponses);
@@ -79,6 +90,14 @@ export class OnboardingPage {
      */
     withTopSitesPickerAnswer(answer) {
         this.defaultResponses = { ...this.defaultResponses, shouldShowTopSitesPicker: answer };
+        this.mocks.defaultResponses(this.defaultResponses);
+    }
+
+    /**
+     * @param {import('../types/onboarding.ts').SearchOrChatMode} answer
+     */
+    withSearchOrChatModeAnswer(answer) {
+        this.defaultResponses = { ...this.defaultResponses, requestSearchOrChatMode: answer };
         this.mocks.defaultResponses(this.defaultResponses);
     }
 
@@ -104,6 +123,22 @@ export class OnboardingPage {
         await this.mocks.install();
         if (this.heldRequestNames.length > 0) {
             await this.page.addInitScript(holdRequests, { names: this.heldRequestNames });
+        }
+        if (this.exclusion) {
+            await this.page.addInitScript(({ method, exclude }) => {
+                const send = window.windowsInteropPostMessage;
+                window.windowsInteropPostMessage = (input) => {
+                    if (input.Name === method) {
+                        send({
+                            context: input.Feature,
+                            featureName: input.SubFeatureName,
+                            subscriptionName: 'onConfigUpdate',
+                            params: { exclude },
+                        });
+                    }
+                    return send(input);
+                };
+            }, this.exclusion);
         }
         const searchParams = new URLSearchParams({ env, page, willThrow: String(willThrow) });
         if (debugState) {

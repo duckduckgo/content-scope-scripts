@@ -12,6 +12,7 @@ import { FadeTransition } from '../components/FadeTransition';
 import { DockInstructionsContent } from '../components/DockInstructionsContent';
 import { SearchOrChatContent } from '../components/SearchOrChatContent';
 import { TopSitesPickerContent } from '../components/TopSitesPickerContent';
+import { DownloadReasonContent } from '../components/DownloadReasonContent';
 
 /**
  * This sets up individual steps in the v4 (bubbles) version of onboarding
@@ -123,6 +124,24 @@ export const stepsConfig = {
             bounceKey: `${activeStep}-${activeRow}`,
         };
     },
+    // Only shown when native sends two or more reasons in `init.paths.downloadReason`.
+    downloadReason: ({ t, enqueueNext, onTitleComplete, chooseDownloadReason }) => {
+        return {
+            topBubble: {
+                content: (
+                    <StepHeader
+                        title={t('downloadReason_title')}
+                        subtitle={t('downloadReason_subtitle')}
+                        onTitleComplete={onTitleComplete}
+                    />
+                ),
+                tail: 'right',
+            },
+            bottomBubble: {
+                content: <DownloadReasonContent chooseDownloadReason={chooseDownloadReason} advance={enqueueNext} />,
+            },
+        };
+    },
     topSitesPicker: ({ t, globalState, addFavorites, enqueueNext, dismiss, onTitleComplete }) => {
         const { order, activeStep } = globalState;
         const step = /** @type {import('../../types').TopSitesPickerStep} */ (globalState.step);
@@ -162,10 +181,12 @@ export const stepsConfig = {
     },
     // Only shown to clients that list it in `init.steps`.
     searchOrChat: ({ t, globalState, submitQuery, onTitleComplete }) => {
-        // "Search Only" on addressBarMode leaves Duck.ai out. If that step wasn't shown, offer both.
-        /** @type {import('../../types').SearchOrChatVariant} */
-        const variant = globalState.values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
-        const title = variant === 'searchOnly' ? t('searchOrChat_searchOnly_title') : t('searchOrChat_title');
+        const variant = searchOrChatVariant(globalState);
+        const title = {
+            searchOnly: t('searchOrChat_searchOnly_title'),
+            searchAndDuckAi: t('searchOrChat_title'),
+            duckAiOnly: t('searchOrChat_duckAiOnly_title'),
+        }[variant];
         return {
             topBubble: {
                 content: <StepHeader title={title} onTitleComplete={onTitleComplete} />,
@@ -177,117 +198,20 @@ export const stepsConfig = {
     },
 };
 
+/** @type {Record<import('../../../types/onboarding.ts').SearchOrChatMode['mode'], import('../../types').SearchOrChatVariant>} */
+const VARIANT_FOR_MODE = { search: 'searchOnly', both: 'searchAndDuckAi', duckAi: 'duckAiOnly' };
+
 /**
- * @typedef {object} RowData
- * @property {'one-time' | 'toggle'} kind
- * @property {import('../../types').SystemValueId} id
- * @property {import('./data-types').RowIcon} icon
- * @property {string} title
- * @property {string} [secondaryText]
- * @property {string} acceptText
- * @property {string} [acceptTextRecall] - Shown if a user chooses to skip that step. If undefined, acceptText is shown.
+ * The segmented flow asks native which version to show. Without its answer,
+ * "Search Only" on addressBarMode leaves Duck.ai out, and if that step wasn't shown, both are offered.
+ *
+ * @param {import('../../types').GlobalState} globalState
+ * @returns {import('../../types').SearchOrChatVariant}
  */
-
-/** @type {Record<import('../../types').SystemValueId, (t: import('../../types').TranslationFn, platform: ImportMeta['platform']) => RowData>} */
-export const settingsRowItems = {
-    'default-browser': (t) => ({
-        id: 'default-browser',
-        icon: 'v3/Browser-Default-Color-24.svg',
-        title: t('row_default-browser_title_v3'),
-        kind: 'one-time',
-        acceptText: t('row_default-browser_accept'),
-    }),
-    import: (t) => ({
-        id: 'import',
-        icon: 'v4/import.svg',
-        title: t('row_import_title_v3'),
-        secondaryText: t('row_import_summary_v3'),
-        kind: 'one-time',
-        acceptText: t('row_import_accept_v3'),
-        acceptTextRecall: t('row_import_accept'),
-    }),
-    dock: (t, platform) => {
-        const title = platform === 'macos' ? t('row_dock_title_v3') : t('row_taskbar_title_v3');
-        const acceptText = platform === 'macos' ? t('row_dock_macos_accept') : t('row_dock_accept');
-        const secondaryText = platform === 'macos' ? t('row_dock_summary_v3') : t('row_taskbar_summary_v3');
-
-        return {
-            id: 'dock',
-            icon: 'v4/dock.svg',
-            title,
-            secondaryText,
-            kind: 'one-time',
-            acceptText,
-        };
-    },
-    bookmarks: (t) => ({
-        id: 'bookmarks',
-        icon: 'v4/bookmark.svg',
-        title: t('row_bookmarks_title_v3'),
-        kind: 'toggle',
-        acceptText: t('row_bookmarks_accept'),
-    }),
-    'session-restore': (t) => ({
-        id: 'session-restore',
-        icon: 'v4/session-restore.svg',
-        title: t('row_session-restore_title_v3'),
-        kind: 'toggle',
-        acceptText: t('row_session-restore_accept'),
-    }),
-    'home-shortcut': (t) => ({
-        id: 'home-shortcut',
-        icon: 'v4/home.svg',
-        title: t('row_home-shortcut_title_v3'),
-        kind: 'toggle',
-        acceptText: t('row_home-shortcut_accept'),
-    }),
-    'placebo-ad-blocking': (t) => ({
-        id: 'placebo-ad-blocking',
-        icon: 'v3/Ads-Blocked-Color-24.svg',
-        title: t('row_placebo-ad-blocking_title_v3'),
-        secondaryText: t('row_ad-blocking_desc_v3'),
-        kind: 'one-time',
-        acceptText: t('row_ad-blocking_accept_v3'),
-    }),
-    'aggressive-ad-blocking': (t) => ({
-        id: 'aggressive-ad-blocking',
-        icon: 'v3/Ads-Blocked-Color-24.svg',
-        title: t('row_aggressive-ad-blocking_title_v3'),
-        secondaryText: t('row_ad-blocking_desc_v3'),
-        kind: 'one-time',
-        acceptText: t('row_ad-blocking_accept_v3'),
-    }),
-    'youtube-ad-blocking': (t) => ({
-        id: 'youtube-ad-blocking',
-        icon: 'v3/Ads-Blocked-Color-24.svg',
-        title: t('row_youtube-ad-blocking_title_v3'),
-        secondaryText: t('row_youtube-ad-blocking_desc_v3'),
-        kind: 'one-time',
-        acceptText: t('row_youtube-ad-blocking_accept_v3'),
-    }),
-    'address-bar-mode': (t) => ({
-        id: 'address-bar-mode',
-        icon: 'v3/Ai-Chat-Color-24.svg',
-        title: t('addressBarMode_title'),
-        kind: 'toggle',
-        acceptText: t('startBrowsing'),
-    }),
-    'dock-instructions': (t) => ({
-        id: 'dock-instructions',
-        icon: 'v4/dock.svg',
-        title: t('row_dock_title_v3'),
-        secondaryText: t('row_dock_summary_v3'),
-        kind: 'one-time',
-        acceptText: t('row_dock-instructions_accept'),
-    }),
-    'chrome-extension-install': (t) => ({
-        id: 'chrome-extension-install',
-        icon: 'v3/Browser-Default-Color-24.svg',
-        title: t('getStarted_chromeExtension_label'),
-        kind: 'one-time',
-        acceptText: t('getStarted_chromeExtension_label'),
-    }),
-};
+function searchOrChatVariant({ stepData, values }) {
+    if (stepData.searchOrChat) return VARIANT_FOR_MODE[stepData.searchOrChat.mode];
+    return values['address-bar-mode']?.enabled === false ? 'searchOnly' : 'searchAndDuckAi';
+}
 
 /** @type {import('../../types').StepDefinitions} */
 export const stepDefinitions = {
@@ -324,6 +248,10 @@ export const stepDefinitions = {
     },
     searchOrChat: {
         id: 'searchOrChat',
+        kind: 'info',
+    },
+    downloadReason: {
+        id: 'downloadReason',
         kind: 'info',
     },
     topSitesPicker: {

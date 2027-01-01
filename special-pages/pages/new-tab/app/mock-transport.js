@@ -7,6 +7,7 @@ import { updateNotificationExamples } from './update-notification/mocks/update-n
 import { customizerData, customizerMockTransport } from './customizer/mocks.js';
 import { freemiumPIRDataExamples } from './freemium-pir-banner/mocks/freemiumPIRBanner.data.js';
 import { subscriptionWinBackBannerDataExamples } from './subscription-winback-banner/mocks/subscriptionWinBackBanner.data.js';
+import { passwordManagerInstallExamples } from './next-steps-list/mocks/passwordManagerInstall.data.js';
 import { activityMockTransport } from './activity/mocks/activity.mock-transport.js';
 import { protectionsMockTransport } from './protections/mocks/protections.mock-transport.js';
 import { omnibarMockTransport } from './omnibar/mocks/omnibar.mock-transport.js';
@@ -461,7 +462,11 @@ export function mockTransport() {
                     if (ids.length) {
                         /** @type {NextStepsData} */
                         data = {
-                            content: ids.map((id) => ({ id: /** @type {any} */ (id) })),
+                            content: ids.map((id) => ({
+                                id: /** @type {any} */ (id),
+                                ...(id === 'passwordManagerInstall' &&
+                                    passwordManagerInstallExamples[url.searchParams.get('pm-install') ?? 'onePassword']),
+                            })),
                         };
                         write('nextSteps_data', data);
                     }

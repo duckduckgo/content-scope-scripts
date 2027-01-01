@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Prompt Suggestion Set",
+  "description": "Which `promptSuggestions` set a chip belongs to.",
+  "type": "string",
+  "enum": ["image", "file", "createImage"]
+}

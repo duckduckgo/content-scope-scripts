@@ -20,6 +20,14 @@
     "favicon": {
       "$ref": "./favicon.json"
     },
+    "mimeType": {
+      "description": "MIME type of the document when native returns binary page context",
+      "type": "string"
+    },
+    "data": {
+      "description": "Base64-encoded document bytes when native returns binary page context",
+      "type": "string"
+    },
     "content": {
       "description": "Markdown-formatted extracted page content. Empty string is allowed for pages with no extractable content.",
       "type": "string"
