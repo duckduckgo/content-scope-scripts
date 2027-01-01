@@ -94,5 +94,5 @@ export const otherText = {
 const cardsWithConfirmationText = ['addAppToDockMac'];
 
 export const additionalCardStates = {
-    hasConfirmationText: (/** @type {keyof variants} */ variantId) => cardsWithConfirmationText.includes(variantId),
+    hasConfirmationText: (/** @type {NextStepsCardTypes} */ variantId) => cardsWithConfirmationText.includes(variantId),
 };

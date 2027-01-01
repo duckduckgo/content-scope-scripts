@@ -48,6 +48,13 @@ const checks = {
             { kind: 'containsString', text: 'Copyright 2019 David Bau.', includes: true },
         ],
     },
+    'chrome-mv3-isolated': {
+        file: join(BUILD, 'chrome-mv3/isolated.js'),
+        tests: [
+            { kind: 'maxFileSize', value: CSS_OUTPUT_SIZE },
+            { kind: 'containsString', text: 'ddg-secret', includes: true },
+        ],
+    },
     firefox: {
         file: join(BUILD, 'firefox/inject.js'),
         tests: [

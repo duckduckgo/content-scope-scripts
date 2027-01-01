@@ -13,6 +13,7 @@ import { resolveReasoningEffort } from './components/modelPick.js';
  * @typedef {import("../../types/new-tab.js").GetOpenTabsResponse} GetOpenTabsResponse
  * @typedef {import("../../types/new-tab.js").PageContext} PageContext
  * @typedef {import("../../types/new-tab.js").ConfirmDeleteAIChatResponse} ConfirmDeleteAIChatResponse
+ * @typedef {import("../../types/new-tab.js").PromptSuggestionSet} PromptSuggestionSet
  */
 
 export class OmnibarService {
@@ -280,6 +281,21 @@ export class OmnibarService {
         this.ntp.messaging.notify('omnibar_dismissLauncherPromo', {});
     }
 
+    /** @param {PromptSuggestionSet} set */
+    contextualPromptsShown(set) {
+        this.ntp.messaging.notify('omnibar_promptSuggestionsShown', { set });
+    }
+
+    /** @param {{ set: PromptSuggestionSet, id: string }} params */
+    contextualPromptClicked(params) {
+        this.ntp.messaging.notify('omnibar_promptSuggestionClicked', params);
+    }
+
+    /** @param {import('../../types/new-tab.js').AttachmentErrorShown} params */
+    attachmentErrorShown(params) {
+        this.ntp.messaging.notify('omnibar_attachmentErrorShown', params);
+    }
+
     /** @param {'image' | 'file'} kind */
     attachmentPrivacyDisclaimerShown(kind) {
         this.ntp.messaging.notify('omnibar_attachmentPrivacyDisclaimerShown', { kind });
@@ -355,14 +371,20 @@ export class OmnibarService {
         return this.ntp.messaging.request('omnibar_getOpenTabs');
     }
 
+    /** @param {string} data */
+    inspectPdf(data) {
+        if (this.configService.data?.enablePdfInspection !== true) return Promise.resolve(null);
+        return this.ntp.messaging.request('omnibar_inspectPdf', { data });
+    }
+
     /**
-     * Requests extracted page content for a tab; resolves `null` if the tab can't be read.
+     * Requests extracted page content and any failure reason native supplied.
      * @param {string} tabId
-     * @returns {Promise<PageContext | null>}
+     * @returns {Promise<import('../../types/new-tab.js').GetTabContentResponse>}
      */
     async getTabContent(tabId) {
         const response = await this.ntp.messaging.request('omnibar_getTabContent', { tabId });
-        return response?.pageContext ?? null;
+        return { pageContext: response?.pageContext ?? null, ...(response?.error && { error: response.error }) };
     }
 
     /**

@@ -1,0 +1,6 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Theme Variant",
+  "description": "A browser colour theme. The same values as the New Tab Page's theme variants.",
+  "enum": ["default", "coolGray", "slateBlue", "green", "violet", "rose", "orange", "desert"]
+}

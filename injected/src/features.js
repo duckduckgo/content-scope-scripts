@@ -54,6 +54,9 @@ const otherFeatures = /** @type {FeatureName[]} */ ([
     'tabSuspension',
     'autofillPasskeys',
     'textSelection',
+    'sitePermissionsGeolocation',
+    'sitePermissionsGeolocationPolicy',
+    'sitePermissionsMediaCapture',
     'chromeWebstorePatching',
     'selectionTools',
     'segmentSkip',
@@ -90,6 +93,8 @@ export const platformSupport = {
         'print',
         'trackerProtection',
         'textSelection',
+        'sitePermissionsGeolocation',
+        'sitePermissionsMediaCapture',
     ],
     'apple-isolated': [
         'webDetection',
@@ -112,6 +117,7 @@ export const platformSupport = {
         'browserUiLock',
         'segmentSkip',
         'selectionTools',
+        'sitePermissionsGeolocationPolicy',
     ],
     'apple-broker-protection': ['brokerProtection'],
     'apple-ai-clear': ['duckAiDataClearing'],
@@ -177,5 +183,6 @@ export const platformSupport = {
     firefox: ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
     chrome: ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
     'chrome-mv3': ['cookie', 'webDetection', ...baseFeatures, 'clickToLoad', 'webEvents', 'webInterferenceDetection', 'breakageReporting'],
+    'chrome-mv3-isolated': ['messageBridge'],
     integration: ['webDetection', ...baseFeatures, ...otherFeatures],
 };

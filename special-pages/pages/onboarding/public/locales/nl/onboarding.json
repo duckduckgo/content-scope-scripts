@@ -627,5 +627,37 @@
   "topSitesPicker_subtitle" : {
     "title" : "Ik houd ze met één klik bereikbaar vanaf je startscherm.",
     "note" : "Line under the title of the Top Sites picker step. The favorites show on the New Tab page."
+  },
+  "theme_variant_default" : {
+    "title" : "Standaard",
+    "note" : "Label for the default theme variant"
+  },
+  "theme_variant_coolGray" : {
+    "title" : "Cool Grey",
+    "note" : "Label for the cool grey theme variant"
+  },
+  "theme_variant_slateBlue" : {
+    "title" : "Leisteen",
+    "note" : "Label for the slate blue theme variant"
+  },
+  "theme_variant_green" : {
+    "title" : "Groen",
+    "note" : "Label for the green theme variant"
+  },
+  "theme_variant_violet" : {
+    "title" : "Violet",
+    "note" : "Label for the violet theme variant"
+  },
+  "theme_variant_rose" : {
+    "title" : "Roze",
+    "note" : "Label for the rose theme variant"
+  },
+  "theme_variant_orange" : {
+    "title" : "Oranje",
+    "note" : "Label for the orange theme variant"
+  },
+  "theme_variant_desert" : {
+    "title" : "Woestijn",
+    "note" : "Label for the desert theme variant"
   }
 }

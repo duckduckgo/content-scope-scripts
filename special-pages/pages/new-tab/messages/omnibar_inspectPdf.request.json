@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Inspect PDF Request",
+  "description": "Asks native to inspect a PDF attachment.",
+  "type": "object",
+  "required": [
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "type": "string",
+      "description": "Base64-encoded PDF bytes without a data URL prefix."
+    }
+  }
+}

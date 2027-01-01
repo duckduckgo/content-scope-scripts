@@ -129,4 +129,45 @@ test.describe('newtab NextStepsList widget', () => {
         // The next step's content is not rendered in the peek shell under rebrand
         await expect(page.getByText('YouTube with Fewer Ads')).not.toBeVisible();
     });
+
+    test('passwordManagerDiscover renders its copy and illustration', async ({ page }, workerInfo) => {
+        const ntp = NewtabPage.create(page, workerInfo);
+        await ntp.reducedMotion();
+        await ntp.openPage({ nextStepsList: 'passwordManagerDiscover' });
+
+        await page.getByText('Add your password manager').waitFor();
+        await page.getByText('Extensions like 1Password now work in DuckDuckGo.').waitFor();
+        await page.getByRole('button', { name: 'View Extensions' }).waitFor();
+        await expect(page.locator('[data-entry-point="nextStepsList"] img')).toHaveAttribute('src', /Extension-Feature-112/);
+    });
+
+    test('passwordManagerInstall shows the extension and icon sent by native', async ({ page }, workerInfo) => {
+        const ntp = NewtabPage.create(page, workerInfo);
+        await ntp.reducedMotion();
+        // The icon is hosted on the CDN; serve it locally so the test doesn't depend on the network
+        await page.route('https://staticcdn.duckduckgo.com/**', (route) =>
+            route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>' }),
+        );
+        await ntp.openPage({ nextStepsList: 'passwordManagerInstall' });
+
+        await page.getByText('Add a password manager').waitFor();
+        await page.getByText('Extensions like 1Password now work in DuckDuckGo.').waitFor();
+        await page.getByRole('button', { name: 'View Extensions' }).waitFor();
+
+        const img = page.locator('[data-entry-point="nextStepsList"] img');
+        // Loaded, so the src below is the icon itself and not one about to be swapped for the fallback
+        await expect(img).toHaveJSProperty('naturalWidth', 80);
+        await expect(img).toHaveAttribute('src', /onepassword-80\.png/);
+    });
+
+    test('passwordManagerInstall falls back to the illustration when the icon fails to load', async ({ page }, workerInfo) => {
+        const ntp = NewtabPage.create(page, workerInfo);
+        await ntp.reducedMotion();
+        await ntp.openPage({ nextStepsList: 'passwordManagerInstall', additional: { 'pm-install': 'broken_icon' } });
+
+        await page.getByText('Extensions like Bitwarden now work in DuckDuckGo.').waitFor();
+        const img = page.locator('[data-entry-point="nextStepsList"] img');
+        await expect(img).toBeVisible();
+        await expect(img).toHaveAttribute('src', /Extension-Feature-112/);
+    });
 });

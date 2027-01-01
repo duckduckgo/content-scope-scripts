@@ -70,37 +70,16 @@
     justify-content: center;
 }
 
+/*
+ * The pill itself is shared with the contextual prompts. The rules below that override its properties name `.chip` too,
+ * so they win over the shared rule whichever stylesheet the bundle emits first.
+ */
 .chip {
-    align-items: center;
-    background: var(--ntp-control-primary-background-color);
-    border: 1px solid transparent;
-    border-radius: var(--ds-radius-full);
-    color: var(--ds-color-theme-text-primary);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: 13px;
-    font-weight: 600;
-    gap: var(--ds-space-x01);
-    height: 28px;
-    padding: 0 var(--ds-space-x03);
-    white-space: nowrap;
-
-    body:not([data-background-kind="default"]) & {
-        backdrop-filter: blur(48px);
-    }
-
-    &:hover {
-        background: var(--ds-color-theme-control-fill-secondary);
-    }
-
-    &:focus-visible {
-        box-shadow: var(--focus-ring);
-        outline: none;
-    }
+    composes: chip from '../Chip.module.css';
 }
 
 /* Narrow windows only, like Duck.ai's Voice Chat chip. */
-.voiceChip {
+.chip.voiceChip {
     display: none;
 }
 
@@ -110,7 +89,7 @@
         display: contents;
     }
 
-    .voiceChip {
+    .chip.voiceChip {
         display: inline-flex;
     }
 
@@ -131,15 +110,14 @@
     }
 }
 
-.chipSelected,
-.chipSelected:hover {
+.chip.chipSelected,
+.chip.chipSelected:hover {
     background: var(--ds-color-theme-accent-glow-secondary);
     border-color: var(--ds-color-theme-accent-primary);
 }
 
 .chipIcon {
-    color: var(--ds-color-theme-icons-primary);
-    flex-shrink: 0;
+    composes: chipIcon from '../Chip.module.css';
 }
 
 .panel {
